@@ -17,3 +17,5 @@
 - 設計文件：DESIGN.md（總規格）、SKILLS.md、ITEMS.md、
   OPPONENTS.md、TOWN.md、TOWN_PROTOTYPE.md、ACHIEVEMENTS.md
 - 規則層測試：`godot --headless --path prototype --script tests/run_tests.gd`
+
+推送到 main 後 GitHub Actions 會自動建置 Windows 版並發佈 Release，遊戲啟動時自動檢查更新。
