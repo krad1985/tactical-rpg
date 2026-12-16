@@ -12,6 +12,14 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
+      - name: Setup export templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          if [ -d /root/.local/share/godot/templates ]; then
+            cp -r /root/.local/share/godot/templates/* ~/.local/share/godot/export_templates/ || true
+          fi
+          ls -R ~/.local/share/godot/export_templates || true
+          godot --version
       - name: Stamp version
         run: |
           VERSION="0.1.${{ github.run_number }}"
