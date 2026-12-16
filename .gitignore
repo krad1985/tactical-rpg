@@ -1,0 +1,6 @@
+build/
+tools/
+screenshots/
+prototype/.godot/
+*.exe
+*.pck
