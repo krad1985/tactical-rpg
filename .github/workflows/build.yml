@@ -14,11 +14,46 @@ jobs:
       - uses: actions/checkout@v4
       - name: Setup export templates
         run: |
-          mkdir -p ~/.local/share/godot/export_templates
-          if [ -d /root/.local/share/godot/templates ]; then
-            cp -r /root/.local/share/godot/templates/* ~/.local/share/godot/export_templates/ || true
+          set -eu
+          DEST="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$DEST"
+          if [ ! -f "$DEST/windows_release_x86_64.exe" ]; then
+            FOUND=""
+            for ROOT in /root /home /usr /opt /github; do
+              [ -d "$ROOT" ] || continue
+              FOUND=$(find "$ROOT" -name windows_release_x86_64.exe -path '*4.3.stable*' 2>/dev/null | head -n 1 || true)
+              [ -n "$FOUND" ] && break
+            done
+            if [ -n "$FOUND" ]; then
+              echo "Found export templates at: $(dirname "$FOUND")"
+              cp -r "$(dirname "$FOUND")/." "$DEST/"
+            else
+              echo "Export templates not found in container, downloading from Godot official release..."
+              TPZ_URL="https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
+              TMPDIR_TPZ=$(mktemp -d)
+              if command -v curl >/dev/null 2>&1; then
+                curl -fL "$TPZ_URL" -o "$TMPDIR_TPZ/templates.tpz"
+              else
+                wget -O "$TMPDIR_TPZ/templates.tpz" "$TPZ_URL"
+              fi
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -o -q "$TMPDIR_TPZ/templates.tpz" -d "$TMPDIR_TPZ"
+              else
+                python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$TMPDIR_TPZ/templates.tpz" "$TMPDIR_TPZ"
+              fi
+              cp -r "$TMPDIR_TPZ/templates/." "$DEST/"
+            fi
           fi
-          ls -R ~/.local/share/godot/export_templates || true
+          for EXE in windows_debug_x86_64.exe windows_release_x86_64.exe; do
+            if [ ! -f "$DEST/$EXE" ]; then
+              echo "ERROR: $DEST/$EXE missing after setup."
+              echo "Search results in container:"
+              find /root /home /usr /opt /github -name 'windows_*_x86_64.exe' 2>/dev/null || true
+              ls -la "$DEST" || true
+              exit 1
+            fi
+          done
+          ls -lh "$DEST/windows_debug_x86_64.exe" "$DEST/windows_release_x86_64.exe"
           godot --version
       - name: Stamp version
         run: |
