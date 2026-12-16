@@ -28,6 +28,7 @@ var selected: Dictionary = {}
 var reachable: Dictionary = {}
 var targets: Array = []
 var moved := false
+var origin_pos := Vector2i.ZERO
 var current_skill := ""
 var skill_tiles_arr: Array = []
 var turn := 1
@@ -179,16 +180,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_finish_presentation()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if state == "skill":
-			_cancel_skill()
-		elif state == "move":
-			_deselect()
+		_cancel_or_undo()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		if state == "skill":
-			_cancel_skill()
-		elif state == "move":
-			_deselect()
+		_cancel_or_undo()
 		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
@@ -231,6 +226,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _select(u: Dictionary) -> void:
 	selected = u
 	moved = false
+	origin_pos = u["pos"]
 	current_skill = ""
 	skill_tiles_arr = []
 	reachable = Rules.move_range(MAP, u, units)
@@ -240,6 +236,26 @@ func _select(u: Dictionary) -> void:
 	_update_status("%s：點藍格移動、點紅框原地%s，或右側選技能" % [u["name"], "治療" if u["healer"] else "攻擊"])
 	_rebuild_menu()
 	queue_redraw()
+
+func _cancel_or_undo() -> void:
+	# 右鍵/Esc：技能選擇中先取消技能；已移動未行動則還原移動；未移動則取消選取。
+	# 已攻擊/行動的單位無法再選取，故不存在攻擊後還原。
+	if state == "skill":
+		_cancel_skill()
+	elif moved and state == "action" and not selected.is_empty():
+		selected["pos"] = origin_pos
+		moved = false
+		current_skill = ""
+		skill_tiles_arr = []
+		reachable = Rules.move_range(MAP, selected, units)
+		targets = Rules.action_targets(selected, units)
+		state = "move"
+		_update_status("%s：已還原移動，重新選擇位置" % selected["name"])
+		_refresh_info(selected)
+		_rebuild_menu()
+		queue_redraw()
+	elif state == "move":
+		_deselect()
 
 func _deselect() -> void:
 	selected = {}
@@ -261,7 +277,7 @@ func _move_selected(tile: Vector2i) -> void:
 	else:
 		state = "action"
 		targets = Rules.action_targets(selected, units)
-		_update_status("%s：點紅框目標%s、右側選技能，或待機" % [selected["name"], "治療" if selected["healer"] else "攻擊"])
+		_update_status("%s：點紅框目標%s、右側選技能、待機，或右鍵還原移動" % [selected["name"], "治療" if selected["healer"] else "攻擊"])
 	_refresh_info(selected)
 	_rebuild_menu()
 	queue_redraw()
