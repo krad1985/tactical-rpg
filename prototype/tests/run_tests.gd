@@ -148,6 +148,29 @@ func _init() -> void:
 	check(shia["hp"] > 12 and ally_cross["hp"] > 10 and ally_diag["hp"] == 10 and shia["mp"] == 20, "範圍治療同時回復十字內我方並扣MP")
 	check(Rules.skill_heal_amount(shia, "heal") > Rules.skill_heal_amount(shia, "minor_heal"), "治療回復量高於初階治療")
 
+	# 小階段一流程：招募抽選與賽程生成
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345
+	var cand := Flow.draw_candidates(rng)
+	check(cand.size() == 3, "開頭招募候選3位")
+	var cand_names: Array = []
+	for c in cand:
+		cand_names.append(c["name"])
+	check(cand_names[0] != cand_names[1] and cand_names[1] != cand_names[2] and cand_names[0] != cand_names[2], "候選不重複")
+	check(Flow.RECRUIT_POOL.size() == 12, "招募池12人")
+	var sched := Flow.make_schedule(rng)
+	check(sched.size() == 5, "賽程5場")
+	check(sched[4]["final"] == true, "決賽為全能強隊")
+	var uniq := {}
+	for m in sched.slice(0, 4):
+		uniq[m["team"]] = true
+	check(uniq.size() == 4, "風格隊不重複")
+	var venues_ok := true
+	for m in sched:
+		if m["venue"] not in Flow.VENUES:
+			venues_ok = false
+	check(venues_ok, "賽程場地合法")
+
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:

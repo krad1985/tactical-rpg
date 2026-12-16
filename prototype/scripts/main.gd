@@ -40,12 +40,23 @@ var menu_label: Label
 var font: Font
 var ui_nodes: Array = []
 var menu_nodes: Array = []
+# 小階段一流程：title -> recruit -> battle_intro -> battle -> schedule -> town
+var screen := "title"
+var rng := RandomNumberGenerator.new()
+var party: Array = []
+var candidates: Array = []
+var chosen: Array = []
+var schedule: Array = []
+var actions_left := 4
+var screen_nodes: Array = []
+var end_nodes: Array = []
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
+	rng.randomize()
 	_make_units()
 	_make_ui()
-	_update_status("我方回合：點選我方單位")
+	_show_title()
 
 ## MP 上限草案（待平衡）：依職業給值；每回合自然回復 Rules.MP_REGEN（+4）。
 func _unit(nm: String, job: String, team: String, x: int, y: int, hp: int, atk: int, dfn: int, mv: int, rmin: int, rmax: int, healer: bool, color: Color, max_mp: int, skills: Array) -> Dictionary:
@@ -57,17 +68,16 @@ func _make_units() -> void:
 		_unit("巴爾特", "重裝", "ally", 1, 2, 34, 9, 9, 4, 1, 1, false, Color(0.20, 0.65, 0.75), 24, ["shield_bash", "taunt"]),
 		_unit("米菈", "弓手", "ally", 0, 6, 20, 10, 3, 5, 2, 3, false, Color(0.35, 0.75, 0.40), 24, ["pin_arrow", "lob"]),
 		_unit("希雅", "治療師", "ally", 0, 3, 20, 8, 3, 5, 1, 2, true, Color(0.95, 0.85, 0.35), 40, ["heal", "cross_heal"]),
-		_unit("敵劍士", "劍士", "enemy", 10, 4, 22, 10, 4, 5, 1, 1, false, Color(0.85, 0.30, 0.30), 20, []),
-		_unit("敵重裝", "重裝", "enemy", 10, 2, 32, 9, 8, 4, 1, 1, false, Color(0.65, 0.25, 0.35), 20, []),
-		_unit("敵弓手", "弓手", "enemy", 11, 6, 18, 9, 2, 5, 2, 3, false, Color(0.90, 0.45, 0.25), 20, []),
-		_unit("敵法師", "元素法師", "enemy", 11, 3, 18, 12, 2, 5, 1, 2, false, Color(0.70, 0.35, 0.85), 20, []),
-		_unit("敵狂戰", "狂戰", "enemy", 9, 7, 24, 13, 2, 5, 1, 1, false, Color(0.95, 0.55, 0.20), 20, []),
+		_unit("雷蒙", "劍士", "enemy", 10, 4, 20, 9, 4, 5, 1, 1, false, Color(0.85, 0.30, 0.30), 20, []),
+		_unit("教官・重裝", "重裝", "enemy", 10, 2, 28, 8, 7, 4, 1, 1, false, Color(0.65, 0.25, 0.35), 20, []),
+		_unit("教官・弓手", "弓手", "enemy", 11, 6, 16, 8, 2, 5, 2, 3, false, Color(0.90, 0.45, 0.25), 20, []),
+		_unit("教官・治療師", "治療師", "enemy", 11, 3, 16, 6, 2, 5, 1, 2, true, Color(0.70, 0.35, 0.85), 20, []),
 	]
 
 func _make_ui() -> void:
 	var title := Label.new()
-	title.text = "最強冒險團對抗賽 — 擂台教學戰（原型 v3・技能）"
-	title.position = Vector2(32, 16)
+	title.text = "最強冒險團對抗賽 — 擂台教學戰"
+	title.position = Vector2(180, 16)
 	title.add_theme_font_size_override("font_size", 28)
 	add_child(title)
 	status_label = Label.new()
@@ -85,7 +95,7 @@ func _make_ui() -> void:
 	menu_label.add_theme_font_size_override("font_size", 17)
 	add_child(menu_label)
 	_button("結束回合", Vector2(830, 556), _on_end_turn)
-	_button("重新開始", Vector2(1030, 556), func() -> void: get_tree().reload_current_scene())
+	_button("重新開始", Vector2(1030, 556), _restart_battle)
 	var help := Label.new()
 	help.text = "操作：點我方單位→藍格移動，或右側選單選行動。\n選技能後紅格=技能範圍、紫格=與移動重疊；\n點紅框目標施放，右鍵或 Esc 取消返回。\nMP：技能耗 MP（不足變灰），每回合回復 +4（待平衡）。\n森林移動成本2、防禦+2；岩石／水域不可通行。\n弓手射程2–3，治療0–2（含自己）。敵方快轉。"
 	help.position = Vector2(830, 602)
@@ -175,6 +185,8 @@ func unit_at(p: Vector2i) -> Dictionary:
 	return {}
 
 func _unhandled_input(event: InputEvent) -> void:
+	if screen != "battle":
+		return
 	if state == "presentation":
 		if (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed and event.keycode == KEY_SPACE):
 			_finish_presentation()
@@ -453,7 +465,8 @@ func _check_end() -> bool:
 	if result == "":
 		return false
 	state = "over"
-	_update_status("勝利！敵方全滅。" if result == "win" else "敗北…我方全滅。")
+	_update_status("勝利！教學戰完成。" if result == "win" else "敗北…教學戰可重打，不扣資源。")
+	_show_end_buttons(result == "win")
 	queue_redraw()
 	return true
 
@@ -476,6 +489,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	if screen != "battle":
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.16, 0.18, 0.28))
+		draw_rect(Rect2(0, 560, 1280, 160), Color(0.24, 0.30, 0.24))
+		return
 	var s := Rules.map_size(MAP)
 	for y in range(s.y):
 		for x in range(s.x):
@@ -527,7 +544,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 300, 1280, 120), Color(0, 0, 0, 0.65))
 		var won := Rules.check_victory(units) == "win"
 		draw_string(font, Vector2(440, 365), "勝利！" if won else "敗北…", HORIZONTAL_ALIGNMENT_CENTER, 400, 48, Color(1, 0.9, 0.4))
-		draw_string(font, Vector2(440, 400), "按右側「重新開始」再打一場", HORIZONTAL_ALIGNMENT_CENTER, 400, 20, Color.WHITE)
+		draw_string(font, Vector2(440, 400), "點下方按鈕繼續", HORIZONTAL_ALIGNMENT_CENTER, 400, 20, Color.WHITE)
 
 func _draw_presentation() -> void:
 	var t: float = pres["t"]
@@ -562,3 +579,184 @@ func _draw_big_figure(center: Vector2, color: Color, label: String, flip: bool) 
 	draw_rect(Rect2(center + Vector2(-44, 82), Vector2(34, 110)), color.darkened(0.3))
 	draw_rect(Rect2(center + Vector2(10, 82), Vector2(34, 110)), color.darkened(0.3))
 	draw_string(font, center + Vector2(-150, 235), label, HORIZONTAL_ALIGNMENT_CENTER, 300, 24, Color.WHITE)
+
+# ===== 小階段一畫面流程 =====
+
+func _set_battle_ui_visible(v: bool) -> void:
+	for n in ui_nodes:
+		n.visible = v
+	for n in menu_nodes:
+		n.visible = v
+
+func _clear_screen() -> void:
+	for n in screen_nodes:
+		n.queue_free()
+	screen_nodes = []
+	for n in end_nodes:
+		n.queue_free()
+	end_nodes = []
+
+func _screen_label(text: String, pos: Vector2, size_px: int, width: float = 1000.0) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.size = Vector2(width, 400)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size_px)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	add_child(l)
+	screen_nodes.append(l)
+	return l
+
+func _screen_button(text: String, pos: Vector2, cb: Callable, disabled: bool = false, w: float = 360.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = pos
+	b.size = Vector2(w, 52)
+	b.disabled = disabled
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(cb)
+	add_child(b)
+	screen_nodes.append(b)
+	return b
+
+func _show_title() -> void:
+	screen = "title"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_screen_label("最強冒險團對抗賽", Vector2(340, 150), 56)
+	_screen_label("王國建國千年慶典・最強冒險團對抗賽\n原團隊 4 人，還缺 2 人才達參賽名額。", Vector2(440, 240), 22, 600)
+	_screen_button("新遊戲", Vector2(460, 360), _start_new_game)
+	_screen_button("讀取存檔（下一階段）", Vector2(460, 430), func() -> void: pass, true)
+	queue_redraw()
+
+func _start_new_game() -> void:
+	party = Flow.ORIGINAL_TEAM.duplicate()
+	chosen = []
+	candidates = Flow.draw_candidates(rng)
+	_show_recruit()
+
+func _show_recruit() -> void:
+	screen = "recruit"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_screen_label("開頭招募：選 2 位加入（可無限刷新）", Vector2(180, 60), 34)
+	_screen_label("已選 %d／2　點卡片勾選或取消；未選者之後城鎮招募仍可能出現。" % chosen.size(), Vector2(180, 115), 19)
+	var colors := [Color(0.30, 0.45, 0.85), Color(0.80, 0.45, 0.30), Color(0.35, 0.70, 0.45)]
+	for i in range(candidates.size()):
+		var c: Dictionary = candidates[i]
+		var x := 110 + i * 370
+		var card := Button.new()
+		card.position = Vector2(x, 180)
+		card.size = Vector2(330, 300)
+		card.add_theme_font_size_override("font_size", 20)
+		var mark := "【已選】\n" if c["name"] in chosen else ""
+		card.text = "%s%s\n%s・%s\n\n%s" % [mark, c["name"], c["branch"], c["job"], c["bg"]]
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = colors[i].darkened(0.25) if c["name"] in chosen else colors[i].darkened(0.55)
+		sb.set_corner_radius_all(12)
+		sb.set_border_width_all(4 if c["name"] in chosen else 1)
+		sb.border_color = Color(1, 0.9, 0.4)
+		card.add_theme_stylebox_override("normal", sb)
+		card.add_theme_stylebox_override("hover", sb)
+		card.add_theme_stylebox_override("pressed", sb)
+		card.pressed.connect(_toggle_candidate.bind(c["name"]))
+		add_child(card)
+		screen_nodes.append(card)
+	_screen_button("換一批（無限刷新）", Vector2(180, 540), func() -> void:
+		candidates = Flow.draw_candidates(rng)
+		_show_recruit())
+	_screen_button("確定加入（%d／2）" % chosen.size(), Vector2(740, 540), _confirm_recruit, chosen.size() != 2)
+	queue_redraw()
+
+func _toggle_candidate(nm: String) -> void:
+	if nm in chosen:
+		chosen.erase(nm)
+	elif chosen.size() < 2:
+		chosen.append(nm)
+	_show_recruit()
+
+func _confirm_recruit() -> void:
+	for c in Flow.RECRUIT_POOL:
+		if c["name"] in chosen:
+			party.append(c)
+	_show_battle_intro()
+
+func _show_battle_intro() -> void:
+	screen = "battle_intro"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	var names: Array = []
+	for m in party:
+		names.append("%s（%s・%s）" % [m["name"], m["branch"], m["job"]])
+	_screen_label("教學戰：擂台", Vector2(180, 80), 38)
+	_screen_label("對手：新手教官隊，隊長雷蒙（劍士）。\n教學戰先由原團隊 4 人上場，新成員觀摩。\n戰敗可重打，不扣任何資源。\n\n隊伍 6 人：\n" + "\n".join(names), Vector2(180, 160), 22, 900)
+	_screen_button("開始戰鬥", Vector2(460, 540), _start_battle)
+	queue_redraw()
+
+func _start_battle() -> void:
+	screen = "battle"
+	_clear_screen()
+	_make_units()
+	turn = 1
+	state = "select"
+	selected = {}
+	_set_battle_ui_visible(true)
+	_refresh_info({})
+	_rebuild_menu()
+	_update_status("教學戰：點選我方單位（藍格移動、紅格攻擊範圍、右鍵還原移動）")
+	queue_redraw()
+
+func _restart_battle() -> void:
+	if screen == "battle":
+		_start_battle()
+
+func _show_end_buttons(won: bool) -> void:
+	for n in end_nodes:
+		n.queue_free()
+	end_nodes = []
+	var b := Button.new()
+	b.text = "查看賽程公告" if won else "重打教學戰"
+	b.position = Vector2(460, 450)
+	b.size = Vector2(360, 56)
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(_show_schedule if won else _start_battle)
+	add_child(b)
+	end_nodes.append(b)
+
+func _show_schedule() -> void:
+	screen = "schedule"
+	if schedule.is_empty():
+		schedule = Flow.make_schedule(rng)
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	var lines: Array = ["教學戰完成！完整賽程公布（場地＋對手風格，不公布完整編成）：", ""]
+	for m in schedule:
+		var label := "決賽" if m["final"] else "第 %d 輪" % m["round"]
+		lines.append("%s　場地：%s　對手：%s（%s，隊長 %s）" % [label, m["venue"], m["team"], m["style"], m["captain"]])
+	lines.append("")
+	lines.append(Flow.VENUE_ADVICE[schedule[0]["venue"]])
+	_screen_label("賽程公告", Vector2(180, 60), 38)
+	_screen_label("\n".join(lines), Vector2(180, 140), 22, 980)
+	_screen_button("前往城鎮（休息一晚，恢復完畢）", Vector2(400, 560), _show_town, false, 480)
+	queue_redraw()
+
+func _show_town() -> void:
+	screen = "town"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	var next_m: Dictionary = schedule[0]
+	_screen_label("城鎮", Vector2(180, 50), 38)
+	_screen_label("剩餘行動：%d 次　下一場：%s・%s（%s）" % [actions_left, next_m["venue"], next_m["team"], next_m["style"]], Vector2(180, 110), 22, 980)
+	var names: Array = []
+	for m in party:
+		names.append("%s（%s・%s）" % [m["name"], m["branch"], m["job"]])
+	_screen_label("隊伍 %d 人：\n%s" % [party.size(), "\n".join(names)], Vector2(700, 170), 20, 480)
+	var items := ["隊伍整裝", "招募", "神殿", "訓練（行動 -1）", "外出戰鬥（行動 -1）", "支線事件（行動 -1）", "出發"]
+	var y := 170
+	for it in items:
+		_screen_button(it + "（下一階段）", Vector2(180, y), func() -> void: pass, true, 420)
+		y += 62
+	_screen_button("賽程與建議", Vector2(180, y), _show_schedule, false, 420)
+	queue_redraw()

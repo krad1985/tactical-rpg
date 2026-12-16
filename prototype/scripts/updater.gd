@@ -11,17 +11,26 @@ var download_url := ""
 var new_version := ""
 
 func _ready() -> void:
-	if OS.has_feature("editor"):
-		return
+	# 版本號常駐左上角：深色底白字、最高圖層，所有畫面都看得到（編輯器內也顯示，只跳過更新檢查）
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
+	var panel := Panel.new()
+	panel.position = Vector2(6, 6)
+	panel.size = Vector2(150, 34)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0.65)
+	sb.set_corner_radius_all(6)
+	panel.add_theme_stylebox_override("panel", sb)
+	layer.add_child(panel)
 	label = Label.new()
-	label.position = Vector2(8, 4)
-	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color(0.2, 0.2, 0.2, 0.75))
-	label.text = "v" + _current_version()
+	label.position = Vector2(14, 10)
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.text = "版本 v" + _current_version()
 	layer.add_child(label)
+	if OS.has_feature("editor"):
+		return
 	http = HTTPRequest.new()
 	add_child(http)
 	http.request_completed.connect(_on_check_completed)
@@ -54,7 +63,7 @@ func _on_check_completed(result: int, code: int, _headers: PackedStringArray, bo
 		return
 	new_version = str(data.get("tag_name", "")).trim_prefix("v")
 	if not version_greater(new_version, _current_version()):
-		label.text += "（已是最新版）"
+		label.text += "（最新）"
 		return
 	for asset in data.get("assets", []):
 		if str(asset.get("name", "")) == ASSET_NAME:
