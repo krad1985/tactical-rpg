@@ -1,0 +1,31 @@
+name: Build Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp version
+        run: |
+          VERSION="0.1.${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s|^config/version=.*|config/version=\"$VERSION\"|" prototype/project.godot
+          grep 'config/version' prototype/project.godot
+      - name: Export Windows
+        run: |
+          mkdir -p build
+          godot --headless --path prototype --export-release "Windows Desktop" ../build/tactical-rpg.exe
+          ls -lh build/
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: v${{ env.VERSION }}
+          files: build/tactical-rpg.exe
