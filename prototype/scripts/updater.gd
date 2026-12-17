@@ -1,13 +1,16 @@
 extends Node
-## 自動更新：啟動時檢查 GitHub Releases 最新版，有新版就下載、
-## 用批次檔在遊戲關閉後替換 exe 並重啟。編輯器內執行時跳過。
+## 自動更新：啟動時檢查 GitHub Releases 最新版。發現新版後不自己下載，
+## 而是啟動外部 PowerShell 更新助手、遊戲立即關閉；助手等原程序結束後
+## 才下載新版、驗證、替換 exe 並啟動新版，失敗則啟動舊版並寫 update.log。
+## 這樣下載與替換時原 exe 不被執行中程序鎖定（舊版批次 move 失敗的主因）。
 ## 防迴圈：記錄已嘗試更新的版本（user://update_attempt.cfg）；
-## 同一版本只自動嘗試一次，替換失敗重開舊版時不再下載，改顯示手動下載提示。
-## 批次檔會重試 move 直到成功或逾時，成功才啟動新版，失敗則啟動舊版並留下標記。
+## 同一版本只自動嘗試一次，失敗重開舊版時不再下載，改顯示手動下載提示。
+## 編輯器內執行時跳過。
 
 const REPO := "krad1985/tactical-rpg"
 const ASSET_NAME := "tactical-rpg.exe"
 const ATTEMPT_PATH := "user://update_attempt.cfg"
+const HELPER_NAME := "update_helper.ps1"
 
 var label: Label
 var http: HTTPRequest
@@ -83,7 +86,7 @@ func _on_check_completed(result: int, code: int, _headers: PackedStringArray, bo
 		label.text += "（最新）"
 		return
 	if not should_update(_current_version(), new_version, _attempted_version()):
-		# 上次更新此版本失敗（替換未成功），不再自動重試，避免無限下載重開
+		# 上次更新此版本失敗，不再自動重試，避免無限下載重開
 		label.text = "v%s（新版 v%s 自動更新失敗，請至 GitHub Releases 手動下載）" % [_current_version(), new_version]
 		return
 	for asset in data.get("assets", []):
@@ -91,17 +94,16 @@ func _on_check_completed(result: int, code: int, _headers: PackedStringArray, bo
 			download_url = str(asset.get("browser_download_url", ""))
 	if download_url == "":
 		return
-	label.text = "發現新版 v%s，下載中…" % new_version
-	var dl := HTTPRequest.new()
-	add_child(dl)
-	dl.download_file = _exe_dir().path_join("tactical-rpg-new.exe")
-	dl.request_completed.connect(_on_download_completed)
-	dl.request(download_url, ["User-Agent: tactical-rpg-updater"])
+	if not OS.has_feature("windows"):
+		label.text = "v%s（發現新版 v%s，請手動下載）" % [_current_version(), new_version]
+		return
+	_launch_helper()
 
 func _exe_dir() -> String:
 	return OS.get_executable_path().get_base_dir()
 
-## 下載檔完整性粗檢：大小 > 1MB 且開頭為 MZ（Windows exe）
+## 下載檔完整性粗檢：大小 > 1MB 且開頭為 MZ（Windows exe）。
+## 實際下載驗證在更新助手內做，這裡保留給測試與未來用途。
 static func is_valid_exe(path: String) -> bool:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
@@ -111,35 +113,100 @@ static func is_valid_exe(path: String) -> bool:
 	var head := f.get_buffer(2)
 	return head.size() == 2 and head[0] == 0x4D and head[1] == 0x5A
 
-func _on_download_completed(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
-	var new_path := _exe_dir().path_join("tactical-rpg-new.exe")
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or not is_valid_exe(new_path):
-		label.text = "v%s（新版下載失敗，繼續使用目前版本）" % _current_version()
-		return
-	# 先記錄嘗試版本：即使替換失敗重開舊版，也不會再自動下載同一版
-	_record_attempt(new_version)
-	label.text = "下載完成，重新啟動更新中…"
-	var dir := _exe_dir()
-	var bat_path := dir.path_join("update.bat")
-	var exe_name := OS.get_executable_path().get_file()
-	# 批次檔：等舊程序結束、重試 move（檔案鎖定/防毒掃描時舊版 move 會靜默失敗，
-	# 之後又啟動舊版偵測新版形成迴圈）；move 成功才啟動，逾時也啟動舊版進遊戲。
-	var bat := "@echo off\r\n"
-	bat += "set tries=0\r\n"
-	bat += ":retry\r\n"
-	bat += "timeout /t 1 /nobreak >nul\r\n"
-	bat += "move /y \"%s\" \"%s\" >nul 2>&1\r\n" % [new_path, dir.path_join(exe_name)]
-	bat += "if not exist \"%s\" goto done\r\n" % new_path
-	bat += "set /a tries+=1\r\n"
-	bat += "if %tries% lss 30 goto retry\r\n"
-	bat += ":done\r\n"
-	bat += "start \"\" \"%s\"\r\n" % dir.path_join(exe_name)
-	bat += "del \"%~f0\"\r\n"
-	var f := FileAccess.open(bat_path, FileAccess.WRITE)
+## 寫出更新助手腳本並啟動，成功後記錄嘗試版本並關閉遊戲。
+## 路徑與網址走命令列參數傳入（Godot 負責引號），腳本本體純 ASCII，
+## 避免 PowerShell 5.1 把無 BOM 的 UTF-8 腳本當 ANSI 讀、中文路徑亂碼。
+func _launch_helper() -> void:
+	var helper_path := _exe_dir().path_join(HELPER_NAME)
+	var f := FileAccess.open(helper_path, FileAccess.WRITE)
 	if f == null:
-		label.text = "v%s（更新失敗：無法寫入更新腳本，請手動下載新版）" % _current_version()
+		label.text = "v%s（更新失敗：無法寫入更新助手，請手動下載新版）" % _current_version()
 		return
-	f.store_string(bat)
+	f.store_string(build_helper_script())
 	f.close()
-	OS.create_process("cmd", ["/c", bat_path])
+	var pid := OS.create_process("powershell.exe", [
+		"-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+		"-File", helper_path,
+		"-GamePid", str(OS.get_process_id()),
+		"-DownloadUrl", download_url,
+		"-ExePath", OS.get_executable_path(),
+	])
+	if pid <= 0:
+		label.text = "v%s（更新失敗：無法啟動更新助手，請手動下載新版）" % _current_version()
+		return
+	# 助手已啟動才記錄嘗試版本：即使更新失敗重開舊版，也不會再自動嘗試同一版
+	_record_attempt(new_version)
+	label.text = "發現新版 v%s，關閉後自動更新…" % new_version
 	get_tree().quit()
+
+## 更新助手 PowerShell 腳本（純 ASCII）。流程：
+## 等原程序 PID 結束 → 下載新版 → 驗證大小與 MZ → 原 exe 改名備份 →
+## 新版改名就位 → 啟動新版、刪備份。任一步失敗：還原備份、啟動舊版。
+## 全程寫 update.log（exe 同目錄）供診斷。
+static func build_helper_script() -> String:
+	var lines := [
+		"param([int]$GamePid, [string]$DownloadUrl, [string]$ExePath)",
+		"$ErrorActionPreference = 'Stop'",
+		"$dir = Split-Path -Parent $ExePath",
+		"$log = Join-Path $dir 'update.log'",
+		"$newExe = Join-Path $dir 'tactical-rpg-new.exe'",
+		"$backup = Join-Path $dir 'tactical-rpg-backup.exe'",
+		"function Log($msg) {",
+		"  try { Add-Content -LiteralPath $log -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $msg) } catch {}",
+		"}",
+		"function Move-WithRetry($src, $dst) {",
+		"  for ($i = 0; $i -lt 20; $i++) {",
+		"    try { Move-Item -LiteralPath $src -Destination $dst -Force; return }",
+		"    catch { Start-Sleep -Milliseconds 500 }",
+		"  }",
+		"  Move-Item -LiteralPath $src -Destination $dst -Force",
+		"}",
+		"try {",
+		"  Log \"update start: pid=$GamePid exe=$ExePath\"",
+		"  # Wait for the game process to exit so the exe is not locked.",
+		"  $deadline = (Get-Date).AddSeconds(60)",
+		"  while ((Get-Date) -lt $deadline) {",
+		"    $proc = Get-Process -Id $GamePid -ErrorAction SilentlyContinue",
+		"    if (-not $proc) { break }",
+		"    try { if ($proc.Path -and $proc.Path -ne $ExePath) { break } } catch {}",
+		"    Start-Sleep -Milliseconds 500",
+		"  }",
+		"  Log 'game exited, downloading'",
+		"  if (Get-Command curl.exe -ErrorAction SilentlyContinue) {",
+		"    & curl.exe -L --fail --retry 3 -o $newExe $DownloadUrl",
+		"    if ($LASTEXITCODE -ne 0) { throw \"curl failed: $LASTEXITCODE\" }",
+		"  } else {",
+		"    Invoke-WebRequest -Uri $DownloadUrl -OutFile $newExe -UseBasicParsing",
+		"  }",
+		"  $item = Get-Item -LiteralPath $newExe",
+		"  if ($item.Length -lt 1MB) { throw \"download too small: $($item.Length)\" }",
+		"  $fs = [System.IO.File]::OpenRead($newExe)",
+		"  try { $b0 = $fs.ReadByte(); $b1 = $fs.ReadByte() } finally { $fs.Close() }",
+		"  if ($b0 -ne 0x4D -or $b1 -ne 0x5A) { throw 'download is not a Windows exe (no MZ header)' }",
+		"  Log \"download ok: $($item.Length) bytes\"",
+		"  if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force }",
+		"  Move-WithRetry $ExePath $backup",
+		"  try {",
+		"    Move-WithRetry $newExe $ExePath",
+		"  } catch {",
+		"    Move-WithRetry $backup $ExePath",
+		"    throw",
+		"  }",
+		"  Log 'replaced, launching new version'",
+		"  Start-Process -FilePath $ExePath -WorkingDirectory $dir",
+		"  Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue",
+		"  Log 'update success'",
+		"} catch {",
+		"  Log \"update failed: $($_.Exception.Message)\"",
+		"  # Restore backup if the original exe is missing, then launch old version.",
+		"  if (-not (Test-Path -LiteralPath $ExePath) -and (Test-Path -LiteralPath $backup)) {",
+		"    try { Move-WithRetry $backup $ExePath } catch { Log \"restore failed: $($_.Exception.Message)\" }",
+		"  }",
+		"  if (Test-Path -LiteralPath $ExePath) {",
+		"    Start-Process -FilePath $ExePath -WorkingDirectory $dir",
+		"  }",
+		"} finally {",
+		"  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue",
+		"}",
+	]
+	return "\r\n".join(lines) + "\r\n"

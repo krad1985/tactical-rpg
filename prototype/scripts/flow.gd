@@ -40,7 +40,7 @@ const STYLE_ADVICE := {
 
 ## 下一場建議（純文字；冒險公會窗口人物與美術劇情後續再做）
 static func next_match_advice(match_entry: Dictionary) -> String:
-	return "下一場建議：%s場地、%s（%s）\n%s\n%s" % [match_entry["venue"], match_entry["team"], match_entry["style"], VENUE_ADVICE.get(match_entry["venue"], ""), STYLE_ADVICE.get(match_entry["style"], "")]
+	return "%s\n%s" % [VENUE_ADVICE.get(match_entry["venue"], ""), STYLE_ADVICE.get(match_entry["style"], "")]
 
 const STYLE_TEAMS := [
 	{"team": "鐵砧傭兵團", "style": "重裝突進", "captain": "葛拉漢"},

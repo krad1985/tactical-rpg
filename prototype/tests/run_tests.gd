@@ -181,6 +181,16 @@ func _init() -> void:
 	check(not UpdaterScript.should_update("0.1.5", "0.1.6", "0.1.6"), "已嘗試同版不再自動更新（防迴圈）")
 	check(UpdaterScript.should_update("0.1.5", "0.1.7", "0.1.6"), "更新的版本可再嘗試")
 	check(not UpdaterScript.is_valid_exe("res://project.godot"), "非 exe 檔完整性檢查不通過")
+	var helper: String = UpdaterScript.build_helper_script()
+	check("Get-Process -Id $GamePid" in helper, "更新助手等原程序結束才下載")
+	check("curl.exe" in helper and "Invoke-WebRequest" in helper, "更新助手下載含 curl 與備援")
+	check("0x4D" in helper and "1MB" in helper, "更新助手驗證大小與 MZ")
+	check("tactical-rpg-backup.exe" in helper and "update.log" in helper, "更新助手備份還原與 log")
+	var helper_ascii := true
+	for i in helper.length():
+		if helper.unicode_at(i) > 127:
+			helper_ascii = false
+	check(helper_ascii, "更新助手腳本純 ASCII（避開 PS5.1 編碼亂碼）")
 
 	# ---- 城鎮/整裝規則 ----
 	check(Data.skill_catalog().size() == 63, "技能目錄63個")
@@ -193,7 +203,7 @@ func _init() -> void:
 		if item_ids.has(e[0]):
 			ids_unique = false
 		item_ids[e[0]] = true
-	check(ids_unique and kind_counts == {"weapon": 18, "armor": 12, "special": 16, "tool": 14}, "道具分類18武器/12防具/16特殊品/14工具且id不重複")
+	check(ids_unique and kind_counts == {"weapon": 18, "armor": 12, "special": 20, "tool": 10}, "道具分類18武器/12防具/20特殊品/10工具且id不重複")
 	# 覆蓋：六弓手特殊品/工具需30格，以60種全池重算可用種類
 	var archer_fill_kinds := 0
 	for e in Data.ITEMS:
@@ -215,6 +225,21 @@ func _init() -> void:
 	check(Data.can_equip_skill(member, Data.skill_by_id("劍士_3")) != "", "本職業3階需4級解鎖")
 	member["level"] = 4
 	check(Data.can_equip_skill(member, Data.skill_by_id("劍士_3")) == "", "4級可裝本職業3階")
+	# 被動池：18種/上限進位/解鎖/數值生效
+	check(Data.PASSIVES.size() == 18, "被動18種")
+	check(Data.passive_cap("弓手") == 2 and Data.passive_cap("重裝") == 2 and Data.passive_cap("劍士") == 3 and Data.passive_cap("元素法師") == 4, "被動上限技能格一半進位")
+	var pmage := Data.make_member({"name": "測法", "branch": "遠攻", "job": "元素法師", "bg": ""})
+	pmage["skills"] = []
+	check(Data.can_equip_passive(pmage, Data.passive_by_id("passive_atk")) == "", "1級被動可裝")
+	check(Data.can_equip_passive(pmage, Data.passive_by_id("passive_move")) != "", "13級被動未解鎖")
+	pmage["level"] = 13
+	pmage["skills"] = ["passive_atk", "passive_hp", "passive_mp", "passive_def"]
+	check(Data.can_equip_passive(pmage, Data.passive_by_id("passive_move")) != "", "被動達上限不可再裝")
+	var base_atk: int = Data.member_stats(pmage)["atk"]
+	pmage["skills"] = []
+	check(base_atk - Data.member_stats(pmage)["atk"] == 4, "攻擊被動數值生效")
+	var forest_unit := {"pos": Vector2i(0, 0), "move": 4, "team": "ally", "hp": 10, "passives": ["passive_forest_walk"]}
+	check(Rules.move_range([".FF"], forest_unit, [forest_unit]).has(Vector2i(2, 0)), "林間行者森林成本1")
 	# 洛恩三系、其他人支線內
 	var lorn_m := Data.make_member({"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": ""})
 	check(Data.allowed_jobs(lorn_m).size() == 9, "洛恩可轉三系九職業")
@@ -252,13 +277,17 @@ func _init() -> void:
 	# 36000=Lv16，一級需求4000，損失上限4000 → 得32000（優於80%=28800）
 	check(Data.temple_gain(36000) == 32000, "神殿損失上限約一級（36000得32000）")
 	check(Data.temple_gain(4000) == 3200, "神殿小額仍80%（4000得3200）")
-	# 掉落統一：教學/主戰/外出全部5選3、優先未持有、滿2件不掉、基礎不進池、章節池開放
+	# 掉落統一：教學/主戰/外出全部6選3、萬寶囊候選+1、優先未持有、滿2件不掉、基礎不進池、稀有度權重（無章節池鎖定）
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 777
-	check(Data.drop_spec("outside_plains") == {"choices": 5, "picks": 3} and Data.drop_spec("main") == {"choices": 5, "picks": 3} and Data.drop_spec("tutorial") == {"choices": 5, "picks": 3}, "掉落規格教學/主戰/外出全部5選3")
-	check(Data.drop_open_pool("tutorial", 0) == 2 and Data.drop_open_pool("main", 0) == 2 and Data.drop_open_pool("outside_cave", 1) == 3 and Data.drop_open_pool("main", 3) == 5 and Data.drop_open_pool("main", 4) == 5, "章節池開放（教學/1輪至2章池、之後逐輪開放、4輪起全開）")
-	var drops := Data.draw_drops(rng2, {"steel_sword": 2}, 2, 5)
-	check(drops.size() == 5, "外出掉落抽5件候選")
+	check(Data.drop_spec("outside_plains") == {"choices": 6, "picks": 3} and Data.drop_spec("main") == {"choices": 6, "picks": 3} and Data.drop_spec("tutorial") == {"choices": 6, "picks": 3}, "掉落規格教學/主戰/外出全部6選3")
+	check(Data.drop_spec("main", true) == {"choices": 7, "picks": 3}, "萬寶囊裝備中掉落候選+1（7選3）")
+	check(absf(Data.drop_weight(5, 0) / Data.drop_weight(1, 0) - 0.10) < 0.001 and absf(Data.drop_weight(5, 3) / Data.drop_weight(1, 3) - 0.50) < 0.001, "稀有度權重最高/最低比第1輪約1/10、第4輪約1/2")
+	check(Data.drop_weight(5, 0) > 0.0, "高階道具第一輪即可能掉（無章節池鎖定）")
+	check(Data.can_equip_achievement({"items": []}, "wanbao") and not Data.can_equip_achievement({"achievement_item": "space_badge", "items": []}, "wanbao"), "成就道具每人最多裝1件")
+	check(Data.party_has_wanbao([{"items": []}, {"achievement_item": "wanbao", "items": []}]) and not Data.party_has_wanbao([{"items": []}]), "萬寶囊裝備判定接口")
+	var drops := Data.draw_drops(rng2, {"steel_sword": 2}, 0, 6)
+	check(drops.size() == 6, "外出掉落抽6件候選")
 	var dup := false
 	for i in range(drops.size()):
 		for j in range(i + 1, drops.size()):
@@ -271,14 +300,14 @@ func _init() -> void:
 		if d in Data.BASIC_ITEMS:
 			basic_in_drop = true
 	check(not basic_in_drop, "低階基礎裝備不進掉落池")
-	# 優先未持有：2章池只剩鋼劍未持有時，候選第一件必為鋼劍，其餘為持有1件者
+	# 優先未持有：只剩鋼劍未持有時，候選第一件必為鋼劍，其餘為持有1件者
 	var nearly := {}
 	for e in Data.ITEMS:
-		if int(e[4]) >= 1 and int(e[4]) <= 2 and e[0] != "steel_sword":
+		if int(e[4]) >= 1 and e[0] != "steel_sword":
 			nearly[e[0]] = 1
-	var prio := Data.draw_drops(rng2, nearly, 2, 5)
-	check(prio.size() == 5 and prio[0] == "steel_sword", "抽選優先未持有種類")
-	# 集滿模擬：起始已收集12種(基礎7+非基礎5)；教學5選3＋每輪外出2次與主戰皆5選3，優先選未持有
+	var prio := Data.draw_drops(rng2, nearly, 0, 6)
+	check(prio.size() == 6 and prio[0] == "steel_sword", "抽選優先未持有種類")
+	# 集滿模擬：起始已收集12種(基礎7+非基礎5)；教學6選3＋每輪外出2次與主戰皆6選3，優先選未持有
 	var sim_inv := {"wind_boots": 1, "magic_spring": 1, "poison_arrow": 1, "mana_stone": 1, "amulet": 1}
 	var sim_rng := RandomNumberGenerator.new()
 	sim_rng.seed = 20261217
@@ -291,14 +320,14 @@ func _init() -> void:
 		events.append(["main", r])
 	for ev in events:
 		var spec := Data.drop_spec(ev[0])
-		var choices := Data.draw_drops(sim_rng, sim_inv, Data.drop_open_pool(ev[0], int(ev[1])), int(spec["choices"]))
+		var choices := Data.draw_drops(sim_rng, sim_inv, int(ev[1]), int(spec["choices"]))
 		for k in range(mini(int(spec["picks"]), choices.size())):
 			sim_inv[choices[k]] = int(sim_inv.get(choices[k], 0)) + 1
 			total_picks += 1
 		if collect_at == "" and Data.collected_kinds(sim_inv) >= 60:
 			collect_at = "%s/round%d" % [ev[0], int(ev[1])]
 	check(Data.collected_kinds(sim_inv) == 60 and collect_at == "main/round4" and total_picks == 48, "集滿模擬每輪外出2次於決賽掉落集齊60種（%s、共選%d件）" % [collect_at, total_picks])
-	# 裝滿模擬：每輪只外出1次，教學＋外出＋主戰全部5選3，整輪33件，足以補典型6人隊18-24件缺口
+	# 裝滿模擬：每輪只外出1次，教學＋外出＋主戰全部6選3，整輪33件，足以補典型6人隊18-24件缺口
 	var fill_picks := 3
 	for r in range(5):
 		fill_picks += 3 + 3
@@ -421,6 +450,14 @@ func _init() -> void:
 	var st6 := Rules.apply_status(st1, "slow", 2, 2)
 	check(st6["poison"]["power"] == 40 and st6["slow"]["power"] == 2, "不同狀態互不影響")
 	check(st1.size() == 1 and st1["poison"]["turns"] == 3, "apply_status 不改原字典")
+
+	# ---- 道具風味說明：60 種各一句 ----
+	var flavor_ok := Data.ITEMS.size() == 60 and Data.ITEM_FLAVOR.size() == 60
+	for e in Data.ITEMS:
+		if Data.item_by_id(e[0]).get("flavor", "") == "":
+			flavor_ok = false
+	check(flavor_ok, "60種道具皆有風味說明")
+	check(Data.item_by_id("trap_tool")["flavor"].contains("絆住敵人的腳") and Data.item_by_id("chainmail")["flavor"].contains("比鐵甲輕"), "風味說明範例（陷阱工具／鎖子甲）")
 
 	if failures == 0:
 		print("ALL TESTS PASSED")

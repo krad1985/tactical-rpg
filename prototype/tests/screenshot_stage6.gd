@@ -27,7 +27,7 @@ func _process(_delta: float) -> bool:
 		scene._on_direct_victory()
 		check(scene.drop_kind == "tutorial", "教學戰結算擷取掉落來源")
 		scene._show_drops()
-		check(scene.drop_choices.size() == 5 and scene.drop_picks == 3, "教學戰掉落5選3")
+		check(scene.drop_choices.size() == 6 and scene.drop_picks == 3, "教學戰掉落6選3")
 		scene._toggle_drop(scene.drop_choices[0])
 		scene._toggle_drop(scene.drop_choices[1])
 		scene._toggle_drop(scene.drop_choices[2])
@@ -47,7 +47,7 @@ func _process(_delta: float) -> bool:
 		scene.drop_kind = "outside_plains"
 		scene.drop_round = scene.round_idx
 		scene._show_drops()
-		check(scene.drop_choices.size() == 5 and scene.drop_picks == 3, "外出掉落5選3")
+		check(scene.drop_choices.size() == 6 and scene.drop_picks == 3, "外出掉落6選3")
 		scene._toggle_drop(scene.drop_choices[0])
 		scene._toggle_drop(scene.drop_choices[1])
 		scene._toggle_drop(scene.drop_choices[2])

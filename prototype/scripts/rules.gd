@@ -43,7 +43,10 @@ static func move_range(map_rows: Array, unit: Dictionary, units: Array) -> Dicti
 				continue
 			if occupied.has(nxt) and occupied[nxt] != unit["team"]:
 				continue
-			var nc: int = cost[cur] + int(t["cost"])
+			var step_cost := int(t["cost"])
+			if String(t["name"]) == "森林" and ("passive_forest_walk" in unit.get("passives", []) or "passive_terrain_free" in unit.get("passives", [])):
+				step_cost = 1
+			var nc: int = cost[cur] + step_cost
 			if nc > budget:
 				continue
 			if not cost.has(nxt) or nc < cost[nxt]:
@@ -67,13 +70,34 @@ static func range_tiles(map_rows: Array, from: Vector2i, min_r: int, max_r: int)
 				tiles.append(p)
 	return tiles
 
+static func _adjacent_terrain(map_rows: Array, pos: Vector2i, terrain_name: String) -> bool:
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var t := terrain_at(map_rows, pos + d)
+		if not t.is_empty() and String(t["name"]) == terrain_name:
+			return true
+	return false
+
 static func damage(map_rows: Array, attacker: Dictionary, defender: Dictionary) -> int:
 	var t := terrain_at(map_rows, defender["pos"])
 	var terrain_def: int = int(t.get("def", 0))
-	return maxi(1, int(attacker["atk"]) - int(defender["def"]) - terrain_def)
+	var atk_bonus := 0
+	var ap: Array = attacker.get("passives", [])
+	var dp: Array = defender.get("passives", [])
+	var at := terrain_at(map_rows, attacker["pos"])
+	if "passive_grass_wind" in ap and not at.is_empty() and String(at["name"]) == "草地":
+		atk_bonus += 2
+	if "passive_water" in ap and _adjacent_terrain(map_rows, attacker["pos"], "水域"):
+		atk_bonus += 3
+	if "passive_lowhp" in ap and int(attacker["hp"]) * 10 < int(attacker["max_hp"]) * 3:
+		atk_bonus += 4
+	if "passive_first_strike" in ap and not bool(attacker.get("struck", false)):
+		atk_bonus += 4
+	if "passive_rock" in dp and _adjacent_terrain(map_rows, defender["pos"], "岩石"):
+		terrain_def += 3
+	return maxi(1, int(attacker["atk"]) + atk_bonus - int(defender["def"]) - terrain_def)
 
 static func heal_amount(healer: Dictionary) -> int:
-	return int(healer["atk"]) + 6
+	return int(healer["atk"]) + 6 + (3 if "passive_heal_up" in healer.get("passives", []) else 0)
 
 ## 治療者可治療自己：有效射程下限為 0（含自身格）；攻擊者照 min_range。
 static func effective_min_range(unit: Dictionary) -> int:
@@ -227,9 +251,9 @@ static func skill_damage(map_rows: Array, attacker: Dictionary, defender: Dictio
 static func skill_heal_amount(unit: Dictionary, skill_id: String) -> int:
 	match skill_id:
 		"minor_heal":
-			return 5 + int(unit["atk"]) / 3
+			return 5 + int(unit["atk"]) / 3 + (3 if "passive_heal_up" in unit.get("passives", []) else 0)
 		"cross_heal":
-			return 4 + int(unit["atk"]) / 3
+			return 4 + int(unit["atk"]) / 3 + (3 if "passive_heal_up" in unit.get("passives", []) else 0)
 		"heal":
 			return heal_amount(unit)
 	return 0
@@ -347,7 +371,7 @@ static func tick_burning(units: Array, burning: Dictionary) -> Dictionary:
 	for p in burning.keys():
 		var cell: Dictionary = burning[p]
 		for u in units:
-			if u["hp"] > 0 and u["pos"] == p:
+			if u["hp"] > 0 and u["pos"] == p and "passive_burn_resist" not in u.get("passives", []):
 				var dmg := BURN_DAMAGE * int(cell["stacks"])
 				u["hp"] = maxi(0, int(u["hp"]) - dmg)
 				effects.append({"unit": u, "text": "-%d 燃燒" % dmg, "kind": "damage"})

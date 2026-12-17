@@ -61,6 +61,79 @@ static func skill_by_id(id: String) -> Dictionary:
 			return s
 	return {}
 
+# 被動技能池【已定】：獨立於9系以外、全職業通用，共18種（數值/地形/觸發各6）
+# 解鎖1級6種、7級6種、13級6種；裝技能格，上限=技能格一半無條件進位
+# fx 為原型尺度（設計尺度約x10，移動不放大）；攻擊被動+4≈設計+40，與武器同尺度
+const PASSIVES := [
+	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "unlock": 1, "fx": {"atk": 4}, "desc": "攻擊+40。不裝武器也能靠修練打出火力。"},
+	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "unlock": 1, "fx": {"hp": 8}, "desc": "HP上限+80。"},
+	{"id": "passive_forest_walk", "name": "林間行者", "cat": "地形", "unlock": 1, "fx": {}, "desc": "在森林格移動成本視為1（不加倍）。"},
+	{"id": "passive_grass_wind", "name": "草原之風", "cat": "地形", "unlock": 1, "fx": {}, "desc": "站在草地格時攻擊+20。"},
+	{"id": "passive_kill_mp", "name": "擊殺回魔", "cat": "觸發", "unlock": 1, "fx": {}, "desc": "擊殺敵人時回復MP（約上限10%）。"},
+	{"id": "passive_heal_up", "name": "治療增幅", "cat": "觸發", "unlock": 1, "fx": {}, "desc": "治療量+30。"},
+	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "unlock": 7, "fx": {"mp": 8}, "desc": "MP上限+80。"},
+	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "unlock": 7, "fx": {"def": 3}, "desc": "防禦+30。"},
+	{"id": "passive_water", "name": "水畔親和", "cat": "地形", "unlock": 7, "fx": {}, "desc": "相鄰有水域格時攻擊+30。"},
+	{"id": "passive_rock", "name": "岩壁掩護", "cat": "地形", "unlock": 7, "fx": {}, "desc": "相鄰有岩石格時防禦+30。"},
+	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "受近戰攻擊時對攻擊者反傷20。"},
+	{"id": "passive_lowhp", "name": "低血奮戰", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "HP低於30%時攻擊+40。"},
+	{"id": "passive_move", "name": "疾行", "cat": "數值", "unlock": 13, "fx": {"move": 1}, "desc": "移動力+1。"},
+	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "unlock": 13, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
+	{"id": "passive_burn_resist", "name": "燃燒耐性", "cat": "地形", "unlock": 13, "fx": {}, "desc": "站在燃燒格不受燃燒傷害。"},
+	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響（森林成本視為1）。"},
+	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "每場戰鬥第一次攻擊傷害+40。"},
+	{"id": "passive_regen", "name": "逆境回復", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "回合開始HP低於50%時回復HP（約上限5%）。"},
+]
+
+static func is_passive(id: String) -> bool:
+	return id.begins_with("passive_")
+
+static func passive_by_id(id: String) -> Dictionary:
+	for p in PASSIVES:
+		if p["id"] == id:
+			return p
+	return {}
+
+## 被動上限=技能格一半無條件進位（弓手2/重裝2/劍士3/狂戰治療3/法師遊俠祝福詛咒4）
+static func passive_cap(job: String) -> int:
+	return int(ceil(float(int(JOBS[job]["skill_slots"])) / 2.0))
+
+static func passive_count(member: Dictionary) -> int:
+	var n := 0
+	for sid in member["skills"]:
+		if is_passive(sid):
+			n += 1
+	return n
+
+static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String:
+	if passive["id"] in member["skills"]:
+		return "已裝備"
+	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
+		return "技能格已滿"
+	if passive_count(member) >= passive_cap(member["job"]):
+		return "被動已達上限（%s最多%d個）" % [member["job"], passive_cap(member["job"])]
+	if int(member["level"]) < int(passive["unlock"]):
+		return "需 %d 級解鎖" % int(passive["unlock"])
+	return ""
+
+# 技能一句話說明（依 SKILLS.md，整裝浮窗用）
+const SKILL_DESC := {
+	"重裝": ["低傷害，擊退目標1格，撞牆或撞單位追加傷害", "本回合防禦提升，移動力歸零原地堅守", "環形2格內敵人下回合優先攻擊自己", "與相鄰隊友交換位置，並替其承受下一次攻擊", "向前推進2格，沿途敵人被擊退並受低傷害", "自身與相鄰隊友防禦大升，免疫擊退／拉近2回合", "生成直向或橫向3格城牆2回合，後方友軍遠程傷害減半"],
+	"狂戰": ["本回合攻擊提升、防禦下降", "中傷害，自身受少量反傷", "跳到2格內空地，落點相鄰敵人受低傷害", "攻擊周圍所有單位（不分敵我），中傷害", "HP越低攻擊越高3回合，期間治療效果減半", "投擲相鄰敵人到3格內空地，落點與相鄰單位受中傷害", "十字2格內所有單位受高傷害，自己HP降至1"],
+	"劍士": ["直線2格低傷害，可打到隔一格的目標", "攻擊後可再移動2格", "中傷害，目標防禦下降2回合", "中傷害，攻擊後與目標交換位置", "連續攻擊兩次各低傷害，第二擊可換相鄰目標", "直線4格穿透所有單位，距離越遠傷害越低", "高傷害；擊殺目標回復全部MP並可再行動一次（每場一次）"],
+	"弓手": ["下一次攻擊射程+1", "環形3–4格越過障礙攻擊，低傷害", "低傷害，目標移動力下降1回合", "對同一目標射兩箭，或分射兩個目標", "十字範圍低傷害並點燃草地；森林只燒命中格1回合", "直線5格穿透所有單位，中傷害距離越遠越低", "指定3×3區域中傷害，地形變泥濘2回合"],
+	"元素法師": ["低火傷害，可點燃草地3回合；森林只燒命中格1回合", "低冰傷害並緩速；水面凍結成可走冰面", "中雷傷害，跳躍到相鄰另一敵人；水中目標傷害提升", "生成1格土牆阻擋移動2回合（無掩護）", "十字中火傷害，點燃草地並沿草地擴散；不進森林", "環形範圍低冰傷害＋緩速，水面大片凍結", "指定3×3區域高傷害，地形變焦土"],
+	"遊俠": ["本回合移動力+2", "標記目標2回合，我方對其傷害提升且位置可見", "低傷害，攻擊後向後移動2格", "放置陷阱，敵人踩上受中傷害＋定身1回合", "在森林格不可被選為目標，持續到攻擊為止", "十字範圍低傷害，範圍內敵人移動力下降", "標記所有敵人2回合，我方移動不受地形成本影響1回合"],
+	"治療師": ["單體低回復，射程0–2含自己", "解除目標一個負面狀態", "單體中回復，射程0–2含自己", "目標獲得吸收一次傷害的護盾2回合", "自身十字2格內我方低回復", "復活倒地隊友（低HP，本回合不可行動）", "3×3區域我方中回復＋解除負面，區域持續2回合"],
+	"祝福者": ["目標攻擊提升2回合", "目標移動力+2，持續2回合", "目標防禦提升2回合", "十字範圍我方攻擊與防禦小幅提升2回合", "環形2格內我方回復MP", "目標本回合可再行動一次（不可連續對同一人）", "全體我方攻擊／防禦／移動提升2回合，解除負面"],
+	"詛咒師": ["目標攻擊下降2回合", "目標移動力下降2回合", "十字範圍中毒，每回合低傷害3回合", "目標2回合內不可使用技能", "目標下回合隨機攻擊最近單位（不分敵我）", "指定3×3區域敵人防禦下降2回合，離開失效", "目標增益全部轉為等量減益，護盾消除"],
+}
+
+static func skill_description(skill: Dictionary) -> String:
+	var arr: Array = SKILL_DESC.get(skill["job"], [])
+	var idx := int(skill["tier"]) - 1
+	return str(arr[idx]) if idx >= 0 and idx < arr.size() else ""
+
 ## 等級解鎖階級：1-2階1級、3階4級、4階7級、5階10級、6階13級、7階16級
 static func tier_unlock_level(tier: int) -> int:
 	return 1 if tier <= 2 else 1 + (tier - 2) * 3
@@ -156,6 +229,8 @@ static func temple_gain(source_exp: int) -> int:
 
 ## 可否裝備技能：格數、通用/專精、等級解鎖、不可重複
 static func can_equip_skill(member: Dictionary, skill: Dictionary) -> String:
+	if skill.has("cat"):
+		return can_equip_passive(member, skill)
 	if skill["id"] in member["skills"]:
 		return "已裝備"
 	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
@@ -229,13 +304,13 @@ const ITEMS := [
 	["fire_oil", "火油瓶", "tool", "全", 3, {}],
 	["freeze_device", "冰凍裝置", "tool", "全", 4, {}],
 	["heal_totem", "治療圖騰", "tool", "全", 4, {}],
-	["teleport_stone", "傳送石", "tool", "全", 5, {}],
-	["small_heal_totem", "小型治療圖騰", "tool", "全", 2, {}],
-	["scout_post", "偵查哨塔", "tool", "全", 2, {}],
+	["hourglass", "時之沙漏", "special", "全", 5, {"move": 1}],
+	["resonance_stone", "共鳴石", "special", "全", 2, {"mp": 5}],
+	["hunter_badge", "獵人徽章", "special", "全", 2, {"atk": 2}],
 	["heavy_trap_tool", "強化陷阱工具", "tool", "全", 4, {}],
 	["dense_fog_device", "濃霧裝置", "tool", "全", 4, {}],
 	["grapple_hook", "鉤索", "tool", "全", 4, {}],
-	["terrain_anchor", "地形固定錨", "tool", "全", 5, {}],
+	["lucky_dice", "幸運骰", "special", "全", 5, {"atk": 1, "hp": 4}],
 ]
 const BASIC_ITEMS := ["iron_sword", "wood_shield", "hunting_bow", "apprentice_staff", "apprentice_heal_staff", "cloth", "leather"]
 
@@ -245,7 +320,6 @@ const ITEM_NOTES := {
 	"trap_tool": "非遊俠：佈置陷阱（120傷＋緩速）。遊俠：不另開行動，「陷阱」傷害+50%、定身2回合",
 	"heavy_trap_tool": "非遊俠：佈置強化陷阱（200傷＋移動歸零）。遊俠：「陷阱」傷害+100%、定身2回合、持續+1回合",
 	"poison_arrow": "攻擊附毒（每回合40傷、3回合）；弓手／遊俠裝備加強為60傷、4回合，法師只基本附毒",
-	"small_heal_totem": "非治療師：放置圖騰，相鄰友軍每回合回復30。治療師：範圍治療回復量+30%",
 	"heal_totem": "非治療師：放置圖騰，範圍內友軍每回合回復50。治療師：範圍治療+60%、聖光領域持續+1回合",
 	"barricade_tool": "非專精：放置路障。法師／重裝：土牆／城牆持續+1回合，城牆寬度3→5格（可選直向／橫向，後方友軍遠程傷害減半）",
 	"fire_oil": "非專精：點燃一格草地（燃燒3回合；森林只燒命中格1回合）。法師：火系技能傷害+30%、燃燒地形持續+1回合",
@@ -256,10 +330,122 @@ const ITEM_NOTES := {
 	"dense_fog_device": "非遊俠：施放濃霧（不可被遠程普通攻擊選為目標）。遊俠：「林間隱匿」不限森林格，被打破後可再觸發一次",
 }
 
+# 道具風味說明（60 種各一句，奇幻輕鬆；顯示於掉落卡名稱下與整裝 hover）
+const ITEM_FLAVOR := {
+	"iron_sword": "鐵匠鋪最常見的一把，砍柴切菜都不在話下。",
+	"steel_sword": "鋼口磨得發亮，揮起來比鐵劍輕快許多。",
+	"mithril_sword": "秘銀打造，輕得像羽毛，利得不像話。",
+	"battle_axe": "沉甸甸的，劈下去的聲音很嚇人。",
+	"wood_shield": "木頭做的，擋箭還行，擋火就別想了。",
+	"iron_shield": "敲起來噹噹響，站在後面莫名安心。",
+	"hunting_bow": "獵人進山必備，拉起來順手得很。",
+	"long_bow": "弓身比人還高，射程遠得讓人羨慕。",
+	"elf_bow": "精靈的手藝，弓弦撥動時像在唱歌。",
+	"apprentice_staff": "學徒人手一根，頂端的水晶偶爾閃一下。",
+	"element_staff": "握著它，空氣裡的元素都聽話了些。",
+	"star_staff": "杖頭嵌著星光，夜裡不用點燈。",
+	"apprentice_heal_staff": "溫溫的，握久了心情會平靜下來。",
+	"holy_heal_staff": "聖光在杖頭流轉，傷口看了都想癒合。",
+	"life_staff": "杖身還長著嫩芽，生命力旺盛得驚人。",
+	"bless_talisman": "紙符上寫滿祝福，字跡意外地工整。",
+	"curse_talisman": "看久了頭皮發麻，還是少盯著它。",
+	"purify_talisman": "帶著淡淡的清香，髒東西都不敢靠近。",
+	"cloth": "透氣好穿，破了縫一縫還能再穿三年。",
+	"silk_robe": "滑溜溜的，穿上走路都自帶貴氣。",
+	"leather": "獵人最愛，耐磨又不礙事。",
+	"hard_leather": "煮過的硬皮，敲起來像木板。",
+	"travel_cloak": "風吹日曬都不怕，口袋還特別多。",
+	"amulet": "家人求來的，戴著總覺得被保佑。",
+	"royal_badge": "閃閃發亮，衛兵看了都會立正。",
+	"shadow_cloth": "黑得像夜色，穿上存在感立刻變低。",
+	"chainmail": "比鐵甲輕，可以提供一定的保護力。",
+	"scale_mail": "一片片鱗甲串成，走起路沙沙作響。",
+	"plate": "整塊鋼板打的，穿上像一座小堡壘。",
+	"knight_armor": "騎士的榮耀，擦亮了能當鏡子照。",
+	"magic_spring": "瓶裡的水永遠喝不完，還冰冰涼涼的。",
+	"mana_stone": "握在手心微微發熱，魔力慢慢回來。",
+	"poison_arrow": "箭頭泛著綠光，千萬別用手去摸。",
+	"pierce_arrow": "箭頭特別尖，鐵甲看了都發抖。",
+	"fire_arrow": "箭桿溫溫的，靠近草堆要小心。",
+	"wind_boots": "穿上腳步變輕，跑起來像有人推你。",
+	"thorn_armor": "甲上長滿尖刺，抱它的人會後悔。",
+	"vampire_fang": "不知道哪隻吸血鬼掉的牙，還很新鮮。",
+	"calm_heart": "貼在胸口，心跳會慢慢穩下來。",
+	"phoenix_feather": "暖洋洋的羽毛，據說能救人一命。",
+	"clear_spring": "小小一瓶泉水，喝一口精神就來了。",
+	"dim_mana_stone": "光芒微弱，但聊勝於無。",
+	"far_sight_lens": "湊近一看，遠方的鳥有幾根毛都數得清。",
+	"scope": "裝在弓上，瞄準時手都不抖了。",
+	"earth_heart": "沉甸甸的石心，握著覺得腳踏實地。",
+	"wind_wings": "背上輕飄飄的，風都繞著你走。",
+	"trap_tool": "不知道誰用過的設置陷阱工具，或許可以用來絆住敵人的腳。",
+	"smoke_tool": "一拉繩子就冒煙，逃跑時很好用。",
+	"rope": "結實的麻繩，綁什麼都牢靠。",
+	"barricade_tool": "展開就是一排木樁，擋路效果一流。",
+	"fire_oil": "油味很重，離火源遠一點。",
+	"freeze_device": "摸起來冰冰的，夏天抱著很舒服。",
+	"heal_totem": "刻著笑臉的圖騰，站在旁邊傷就好得快。",
+	"hourglass": "沙子流得特別慢，總覺得時間變多了。",
+	"resonance_stone": "貼近耳朵，能聽見魔力嗡嗡的回聲。",
+	"hunter_badge": "老獵人的徽章，森林裡的路都記得。",
+	"heavy_trap_tool": "加粗加大的陷阱，連熊都掙不脫。",
+	"dense_fog_device": "霧濃得伸手不見五指，敵人也一樣。",
+	"grapple_hook": "鉤子甩出去，勾住什麼拉什麼。",
+	"lucky_dice": "怎麼擲都是好點數，大概吧。",
+}
+
+# 道具一句話說明（無專精加強註記者；數值型另由 item_fx_text 顯示實際影響）
+const ITEM_DESC := {
+	"magic_spring": "HP上限+70，每回合回復HP上限5%",
+	"mana_stone": "MP上限+70，每回合額外回復MP上限5%",
+	"pierce_arrow": "攻擊無視目標部分防禦",
+	"fire_arrow": "攻擊附帶火焰，可點燃草地格",
+	"wind_boots": "移動力+1",
+	"thorn_armor": "HP上限+80，受近戰攻擊時反傷50",
+	"vampire_fang": "攻擊造成傷害的一部分回復自身HP",
+	"calm_heart": "MP上限+50，負面狀態持續時間縮短",
+	"phoenix_feather": "HP上限+50，倒地時以少量HP站起一次",
+	"clear_spring": "HP上限+40，每回合回復HP上限2.5%",
+	"dim_mana_stone": "MP上限+40，每回合額外回復MP上限2.5%",
+	"far_sight_lens": "看穿隱匿與煙霧，距離2格以上攻擊傷害+30",
+	"scope": "普通攻擊最大射程+1、攻擊+30（射程不與精靈弓疊加）",
+	"earth_heart": "HP上限+60，自己造成的地形／障礙／陷阱持續+1回合",
+	"wind_wings": "移動力+1，移動不受森林等地形成本加倍影響",
+	"heal_totem": "放置圖騰，範圍內友軍每回合回復50",
+	"hourglass": "移動力+1（設計：每場一次攻擊後可再移動，待實作）",
+	"hunter_badge": "攻擊+20，站在森林格時額外攻擊+20（待實作）",
+	"lucky_dice": "攻擊+10、HP上限+40，回合開始隨機小增益（待實作）",
+	"resonance_stone": "MP上限+50，被治療時額外回復MP（待實作）",
+	"bless_talisman": "祝福技能效果加強",
+	"curse_talisman": "詛咒技能效果加強",
+	"purify_talisman": "治療時額外解除一個負面狀態",
+	"shadow_cloth": "在森林格時較不易被選為目標",
+}
+
+## 道具數值實際影響（設計尺度：原型加成×10；移動／射程不放大）
+static func item_fx_text(item: Dictionary) -> String:
+	var names := {"atk": "攻擊", "def": "防禦", "hp": "HP上限", "mp": "MP上限", "move": "移動", "rmax": "最大射程"}
+	var parts: Array = []
+	for k in ["atk", "def", "hp", "mp", "move", "rmax"]:
+		if item["fx"].has(k):
+			var v := int(item["fx"][k])
+			if k not in ["move", "rmax"]:
+				v *= 10
+			parts.append("%s%+d" % [names[k], v])
+	return "、".join(parts)
+
+static func item_description(item: Dictionary) -> String:
+	if item.get("note", "") != "":
+		return item["note"]
+	if ITEM_DESC.has(item["id"]):
+		return ITEM_DESC[item["id"]]
+	var fx := item_fx_text(item)
+	return fx if fx != "" else "特殊效果道具"
+
 static func item_by_id(id: String) -> Dictionary:
 	for e in ITEMS:
 		if e[0] == id:
-			return {"id": e[0], "name": e[1], "kind": e[2], "limit": e[3], "pool": e[4], "fx": e[5], "basic": id in BASIC_ITEMS, "note": ITEM_NOTES.get(id, "")}
+			return {"id": e[0], "name": e[1], "kind": e[2], "limit": e[3], "pool": e[4], "fx": e[5], "basic": id in BASIC_ITEMS, "note": ITEM_NOTES.get(id, ""), "flavor": ITEM_FLAVOR.get(id, "")}
 	return {}
 
 ## 可否裝備道具：格數、支線限制（依當下職業支線）、一武一防、同種一人一件、持有量
@@ -290,8 +476,17 @@ static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dict
 ## 轉職後清理不合法裝備：專精技能（非本職業3階+）與支線不符道具卸下；格數超限從尾端卸下
 static func cleanup_loadout(member: Dictionary) -> void:
 	var kept_skills: Array = []
+	var kept_passives := 0
 	for sid in member["skills"]:
+		if is_passive(sid):
+			if kept_passives >= passive_cap(member["job"]):
+				continue
+			kept_passives += 1
+			kept_skills.append(sid)
+			continue
 		var s := skill_by_id(sid)
+		if s.is_empty():
+			continue
 		if int(s["tier"]) >= 3 and s["job"] != member["job"]:
 			continue
 		kept_skills.append(sid)
@@ -330,39 +525,61 @@ static func gain_exp(member: Dictionary, amount: int) -> bool:
 	member["level"] = level_from_exp(int(member["exp"]))
 	return int(member["level"]) > before
 
-## 掉落規格：教學戰／主戰鬥／外出勝利全部5選3
-static func drop_spec(kind: String) -> Dictionary:
-	return {"choices": 5, "picks": 3}
+## 成就道具 id（8件，跨周回保留、不進掉落池、每人最多裝1件）
+const ACHIEVEMENT_ITEMS := ["iron_wall_emblem", "eagle_eye_lens", "space_badge", "undefeated_banner", "wanbao", "hunter_compass", "dual_swordsman_proof", "strongest_firepower"]
 
-## 章節池開放：教學戰與第1輪開放至第2章池，之後每輪開放下一章池，第4輪起全開（第5章池）
-static func drop_open_pool(kind: String, round_idx: int) -> int:
-	if kind == "tutorial":
-		return 2
-	return clampi(round_idx + 2, 2, 5)
+## 掉落規格：教學戰／主戰鬥／外出勝利全部6選3；萬寶囊裝備中候選+1（7選3）
+static func drop_spec(kind: String, wanbao_equipped: bool = false) -> Dictionary:
+	return {"choices": 7 if wanbao_equipped else 6, "picks": 3}
 
-## 掉落抽選：已開放池（pool<=open_pool）、非基礎、持有未滿2件、不重複；
-## 優先未持有種類（先把候選填滿未持有者，不足才補持有1件者），讓集滿60種各1件在一輪內可能
-static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, open_pool: int, count: int = 5) -> Array:
-	var unowned: Array = []
-	var owned_one: Array = []
+## 成就道具判定接口（裝備系統未實作前先立規則）：每人最多裝1件成就道具
+## member 可用 "achievement_item" 欄位或 items 內的成就道具 id 表示已裝備
+static func achievement_item_of(member: Dictionary) -> String:
+	var aid := str(member.get("achievement_item", ""))
+	if aid != "":
+		return aid
+	for iid in member.get("items", []):
+		if str(iid) in ACHIEVEMENT_ITEMS:
+			return str(iid)
+	return ""
+
+static func can_equip_achievement(member: Dictionary, achievement_id: String) -> bool:
+	var cur := achievement_item_of(member)
+	return cur == "" or cur == achievement_id
+
+## 萬寶囊：任一隊員裝備中，掉落候選+1
+static func party_has_wanbao(party: Array) -> bool:
+	for m in party:
+		if achievement_item_of(m) == "wanbao":
+			return true
+	return false
+
+## 稀有度權重（取消章節池鎖定）：道具階 pool 1=低階…5=高階，全部一開始就可能掉；
+## 高階權重低、隨輪次提高。最高階相對最低階權重比：第1輪約1/10、第4輪約1/2、決賽輪約0.65
+static func drop_weight(tier: int, round_idx: int) -> float:
+	var ratios := [0.10, 0.23, 0.37, 0.50, 0.65]
+	var ratio: float = ratios[clampi(round_idx, 0, 4)]
+	var q := pow(ratio, 0.25)  # 每階遞減倍率，q^4 = 最高/最低比
+	return pow(q, float(clampi(tier, 1, 5) - 1))
+
+## 掉落抽選：非基礎、持有未滿2件、不重複；未擁有優先（候選先填未持有者、不足才補持有1件者），
+## 同組內依稀有度權重排序（指數競賽：key=-ln(rand)/weight，越小越優先），讓集滿60種各1件在一輪內可能
+static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, round_idx: int = 0, count: int = 6) -> Array:
+	var groups: Array = [[], []]  # [未持有, 持有1件]
 	for e in ITEMS:
-		if int(e[4]) == 0 or int(e[4]) > open_pool:
+		if int(e[4]) == 0:
 			continue
 		var owned := int(inventory.get(e[0], 0))
 		if owned >= 2:
 			continue
-		if owned == 0:
-			unowned.append(e[0])
-		else:
-			owned_one.append(e[0])
-	# Fisher-Yates 洗牌（用傳入 rng，測試可重現）
-	for arr in [unowned, owned_one]:
-		for i in range(arr.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var tmp = arr[i]
-			arr[i] = arr[j]
-			arr[j] = tmp
-	var ranked: Array = unowned + owned_one
+		var w := drop_weight(int(e[4]), round_idx)
+		var key := -log(maxf(rng.randf(), 0.000001)) / w
+		groups[0 if owned == 0 else 1].append([key, e[0]])
+	var ranked: Array = []
+	for g in groups:
+		g.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		for entry in g:
+			ranked.append(entry[1])
 	return ranked.slice(0, mini(count, ranked.size()))
 
 ## 已收集種類數：非基礎以持有量計；基礎裝備由起始／招募自帶，視為已收集（不進掉落池）
@@ -402,6 +619,11 @@ static func make_member(base: Dictionary) -> Dictionary:
 static func member_stats(member: Dictionary) -> Dictionary:
 	var j: Dictionary = JOBS[member["job"]]
 	var st := {"hp": int(j["hp"]) + (int(member["level"]) - 1) * 2, "atk": int(j["atk"]) + (int(member["level"]) - 1) / 2, "def": int(j["def"]), "move": int(j["move"]), "rmin": int(j["rmin"]), "rmax": int(j["rmax"]), "mp": int(j["mp"]), "healer": j["healer"], "color": j["color"]}
+	for sid in member["skills"]:
+		if is_passive(sid):
+			var pfx: Dictionary = passive_by_id(sid).get("fx", {})
+			for k in pfx.keys():
+				st[k] = int(st[k]) + int(pfx[k])
 	for iid in member["items"]:
 		var fx: Dictionary = item_by_id(iid)["fx"]
 		for k in fx.keys():
