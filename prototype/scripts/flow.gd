@@ -30,6 +30,18 @@ const VENUE_ADVICE := {
 	"湖邊": "前輩建議：湖邊水域切分戰場，遠攻與能跨越狹口的機動單位吃香。",
 	"山地": "前輩建議：山地通道狹窄，重裝守口效果好，但小心被魔法與範圍技能集火。",
 }
+const STYLE_ADVICE := {
+	"重裝突進": "建議準備：破甲／魔法與擊退技能，別讓重裝貼住後排。",
+	"遠攻壓制": "建議準備：機動單位切後排、掩體與治療，弓手避免被集火。",
+	"詛咒控制": "建議準備：淨化與解控、分散站位，避免全隊被衰弱領域覆蓋。",
+	"機動游擊": "建議準備：緩速／釘足與範圍技能，保護後排並守住狹口。",
+	"全能": "建議準備：主力技能與道具配齊，保留 MP 應付隊長招牌技能。",
+}
+
+## 下一場建議（純文字；冒險公會窗口人物與美術劇情後續再做）
+static func next_match_advice(match_entry: Dictionary) -> String:
+	return "下一場建議：%s場地、%s（%s）\n%s\n%s" % [match_entry["venue"], match_entry["team"], match_entry["style"], VENUE_ADVICE.get(match_entry["venue"], ""), STYLE_ADVICE.get(match_entry["style"], "")]
+
 const STYLE_TEAMS := [
 	{"team": "鐵砧傭兵團", "style": "重裝突進", "captain": "葛拉漢"},
 	{"team": "蒼鷹射手團", "style": "遠攻壓制", "captain": "賽拉斯"},
@@ -70,3 +82,53 @@ static func _shuffle(arr: Array, rng: RandomNumberGenerator) -> void:
 		var tmp: Variant = arr[i]
 		arr[i] = arr[j]
 		arr[j] = tmp
+
+## 特殊人才（支線招募，原型先奧蘭多）
+const ORLANDO := {"name": "奧蘭多", "branch": "近戰", "job": "劍士", "bg": "退休劍聖，在城鎮開小酒館，被年輕隊伍的熱情打動而復出。"}
+
+## 風格隊生成：隊名/隊長固定，核心職業保證，其餘隨機湊滿6人；技能階級上限依輪次。
+const TEAM_DEFS := {
+	"鐵砧傭兵團": {"captain_job": "重裝", "signature": "鐵壁推進", "core": ["重裝", "重裝"], "pool": ["劍士", "狂戰", "重裝", "治療師", "祝福者", "劍士"]},
+	"蒼鷹射手團": {"captain_job": "弓手", "signature": "爆裂箭", "core": ["弓手", "弓手"], "pool": ["弓手", "遊俠", "元素法師", "祝福者", "遊俠"]},
+	"紫霧結社": {"captain_job": "詛咒師", "signature": "混亂", "core": ["詛咒師", "詛咒師"], "pool": ["詛咒師", "元素法師", "治療師", "劍士", "祝福者"]},
+	"疾風盜賊團": {"captain_job": "遊俠", "signature": "牽制射擊", "core": ["遊俠", "遊俠"], "pool": ["遊俠", "弓手", "劍士", "狂戰", "詛咒師"]},
+	"全能強隊": {"captain_job": "劍士", "signature": "無想劍", "core": ["重裝", "元素法師", "治療師"], "pool": ["劍士", "弓手", "祝福者", "狂戰", "遊俠", "詛咒師"]},
+}
+
+static func skill_tier_cap(round_no: int) -> int:
+	return mini(7, round_no + 3)  # 提前一輪：第1輪4階、第4輪7階、決賽7階（對照玩家七階提前）
+
+## 回傳6名敵人 [{name,job,captain,signature,skill_tiers:[..]}]；隊長在首位。
+static func make_enemy_team(rng: RandomNumberGenerator, match_entry: Dictionary) -> Array:
+	var def: Dictionary = TEAM_DEFS[match_entry["team"]]
+	var cap := skill_tier_cap(int(match_entry["round"]))
+	var jobs: Array = [def["captain_job"]]
+	jobs.append_array(def["core"])
+	while jobs.size() < 6:
+		jobs.append(def["pool"][rng.randi_range(0, def["pool"].size() - 1)])
+	var out: Array = []
+	for i in range(6):
+		var tiers: Array = []
+		for t in range(1, cap + 1):
+			if rng.randf() < 0.55:
+				tiers.append(t)
+		if tiers.is_empty():
+			tiers.append(1)
+		out.append({
+			"name": match_entry["captain"] if i == 0 else "%s・%s" % [match_entry["team"], jobs[i]],
+			"job": jobs[i], "captain": i == 0,
+			"signature": def["signature"] if i == 0 else "",
+			"skill_tiers": tiers, "tier_cap": cap,
+		})
+	return out
+
+## 選人出戰驗證：固定6人、不重複、皆在隊伍中（原成員可換下）
+static func valid_deployment(deployed: Array, party_names: Array) -> bool:
+	if deployed.size() != 6:
+		return false
+	var seen := {}
+	for n in deployed:
+		if n in seen or n not in party_names:
+			return false
+		seen[n] = true
+	return true

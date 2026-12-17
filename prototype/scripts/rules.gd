@@ -1,10 +1,11 @@
 class_name Rules
 extends RefCounted
 ## 純邏輯規則層：不依賴場景節點，可獨立測試。
-## 地圖以字串陣列表示：. 平地 / F 森林 / R 岩石(不可通行) / W 水(不可通行)
+## 地圖以字串陣列表示：. 平地 / G 草地(可點燃) / F 森林(難燃) / R 岩石(不可通行) / W 水(不可通行)
 
 const TERRAIN := {
 	".": {"name": "平地", "cost": 1, "def": 0, "passable": true},
+	"G": {"name": "草地", "cost": 1, "def": 0, "passable": true},
 	"F": {"name": "森林", "cost": 2, "def": 2, "passable": true},
 	"R": {"name": "岩石", "cost": 99, "def": 0, "passable": false},
 	"W": {"name": "水域", "cost": 99, "def": 0, "passable": false},
@@ -151,16 +152,16 @@ static func check_victory(units: Array) -> String:
 
 ## ---- 技能（v3 代表技能，依 SKILLS.md；數值草案待平衡）----
 ## MP 草案：上限依職業（畫面層設定），每回合自然回復 MP_REGEN。
-const MP_REGEN := 4
+const MP_REGEN := 4 # 舊常數保留相容；實際回復為上限10%
 const SKILLS := {
-	"thrust": {"name": "突刺", "mp": 4, "desc": "直線2格穿透，低傷害"},
-	"minor_heal": {"name": "初階治療", "mp": 4, "desc": "射程0-2（含自己）低回復，通用技能射程以技能為準"},
+	"thrust": {"name": "突刺", "mp": 5, "desc": "直線2格穿透，低傷害"},
+	"minor_heal": {"name": "初階治療", "mp": 5, "desc": "射程0-2（含自己）低回復，通用技能射程以技能為準"},
 	"shield_bash": {"name": "盾擊", "mp": 4, "desc": "射程1，低傷害＋擊退1格（撞牆追加傷害）"},
-	"taunt": {"name": "挑釁", "mp": 8, "desc": "周圍2格敵人下回合優先攻擊自己"},
-	"pin_arrow": {"name": "釘足箭", "mp": 9, "desc": "射程2-3，低傷害＋目標下回合移動-2"},
+	"taunt": {"name": "挑釁", "mp": 9, "desc": "周圍2格敵人下回合優先攻擊自己"},
+	"pin_arrow": {"name": "釘足箭", "mp": 8, "desc": "射程2-3，低傷害＋目標下回合移動-2"},
 	"lob": {"name": "拋射", "mp": 6, "desc": "環形3-4，越過障礙與單位，低傷害"},
-	"heal": {"name": "治療", "mp": 10, "desc": "射程0-2（含自己）中回復"},
-	"cross_heal": {"name": "範圍治療", "mp": 20, "desc": "自身十字2格內我方低回復"},
+	"heal": {"name": "治療", "mp": 12, "desc": "射程0-2（含自己）中回復"},
+	"cross_heal": {"name": "範圍治療", "mp": 25, "desc": "自身十字2格內我方低回復"},
 }
 
 static func skill_def(skill_id: String) -> Dictionary:
@@ -169,8 +170,9 @@ static func skill_def(skill_id: String) -> Dictionary:
 static func can_afford(unit: Dictionary, skill_id: String) -> bool:
 	return int(unit.get("mp", 0)) >= int(skill_def(skill_id).get("mp", 9999))
 
-static func regen_mp(unit: Dictionary, amount: int = MP_REGEN) -> void:
-	unit["mp"] = mini(int(unit.get("max_mp", 0)), int(unit.get("mp", 0)) + amount)
+static func regen_mp(unit: Dictionary, amount: int = -1) -> void:
+	var regen := amount if amount >= 0 else maxi(1, int(unit.get("max_mp", 0)) / 10)
+	unit["mp"] = mini(int(unit.get("max_mp", 0)), int(unit.get("mp", 0)) + regen)
 
 ## 技能顯示範圍格（紅格；與藍移動格重疊為紫格，由畫面層處理）
 static func skill_tiles(map_rows: Array, unit: Dictionary, skill_id: String) -> Array:
@@ -294,6 +296,79 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 				u["hp"] += amount
 				effects.append({"unit": u, "text": "+%d" % amount, "kind": "heal"})
 	return {"effects": effects, "message": "%s 使用%s" % [caster["name"], nm]}
+
+
+## ---- 燃燒地形（草地／森林）----
+## 草地可點燃成燃燒格：站上每回合受傷、持續三回合、重複點燃可疊加（層數增加、持續刷新）。
+## 森林是活的、不好燒：只燒被命中的那一格、不擴散、只持續一回合、不疊加。
+## burning: Dictionary[Vector2i, {turns:int, stacks:int}]，由畫面層持有、每回合 tick_burning 結算。
+const BURN_DAMAGE := 3 # 每層每回合傷害（原型尺度，待平衡）
+const GRASS_BURN_TURNS := 3
+const FOREST_BURN_TURNS := 1
+
+## 點燃 hit_tiles 中的草地／森林格，回傳新的 burning（不改原字典）。
+## spread_grass=true（烈焰十字）：燃燒沿相鄰草地擴散；擴散不進森林，森林永遠只燒被命中格。
+static func ignite(map_rows: Array, hit_tiles: Array, burning: Dictionary, spread_grass: bool = false) -> Dictionary:
+	var result := burning.duplicate(true)
+	var queue: Array = []
+	for p in hit_tiles:
+		queue.append(p)
+	var seen := {}
+	while not queue.is_empty():
+		var p: Vector2i = queue.pop_front()
+		if seen.has(p):
+			continue
+		seen[p] = true
+		var terr := terrain_at(map_rows, p)
+		if terr.is_empty():
+			continue
+		match String(terr["name"]):
+			"草地":
+				var cur: Dictionary = result.get(p, {"turns": 0, "stacks": 0})
+				cur["stacks"] = int(cur["stacks"]) + 1
+				cur["turns"] = maxi(int(cur["turns"]), GRASS_BURN_TURNS)
+				result[p] = cur
+				if spread_grass:
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var n: Vector2i = p + d
+						var nt := terrain_at(map_rows, n)
+						if not nt.is_empty() and String(nt["name"]) == "草地" and not seen.has(n):
+							queue.append(n)
+			"森林":
+				# 活森林不好燒：只燒被命中這一格一回合，不擴散、不疊加
+				result[p] = {"turns": FOREST_BURN_TURNS, "stacks": 1}
+	return result
+
+## 回合結算：站在燃燒格的單位受 BURN_DAMAGE×層數，持續-1、歸零熄滅。
+## 回傳 {effects:[{unit,text,kind}], burning:結算後字典}
+static func tick_burning(units: Array, burning: Dictionary) -> Dictionary:
+	var effects: Array = []
+	var result := {}
+	for p in burning.keys():
+		var cell: Dictionary = burning[p]
+		for u in units:
+			if u["hp"] > 0 and u["pos"] == p:
+				var dmg := BURN_DAMAGE * int(cell["stacks"])
+				u["hp"] = maxi(0, int(u["hp"]) - dmg)
+				effects.append({"unit": u, "text": "-%d 燃燒" % dmg, "kind": "damage"})
+		if int(cell["turns"]) > 1:
+			result[p] = {"turns": int(cell["turns"]) - 1, "stacks": int(cell["stacks"])}
+	return {"effects": effects, "burning": result}
+
+## ---- 人身狀態施加 ----
+## 狀態規則【已定】：人身狀態（中毒／緩速／定身／弱化等）重複施加只刷新持續時間，
+## 不疊加傷害（強度）與時間，取較強者；弱狀態不能覆蓋強狀態，只刷新時間。
+## 例外：燃燒地形可疊加層數（見 ignite）。
+## statuses: Dictionary[String, {power:int, turns:int}]，power 為強度（中毒＝每回合傷害、緩速＝移動下降量等）。
+## 回傳新的 statuses（不改原字典）。刷新取 max(剩餘, 新持續)，不會因弱狀態把時間縮短。
+static func apply_status(statuses: Dictionary, status_id: String, power: int, turns: int) -> Dictionary:
+	var result := statuses.duplicate(true)
+	var cur: Dictionary = result.get(status_id, {"power": 0, "turns": 0})
+	result[status_id] = {
+		"power": maxi(int(cur["power"]), power),
+		"turns": maxi(int(cur["turns"]), turns),
+	}
+	return result
 
 ## 敵方回合結束後清除一次性狀態（緩速/挑釁只影響下一個敵方回合）
 static func tick_statuses(units: Array) -> void:
