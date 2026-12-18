@@ -459,6 +459,292 @@ func _init() -> void:
 	check(flavor_ok, "60種道具皆有風味說明")
 	check(Data.item_by_id("trap_tool")["flavor"].contains("絆住敵人的腳") and Data.item_by_id("chainmail")["flavor"].contains("比鐵甲輕"), "風味說明範例（陷阱工具／鎖子甲）")
 
+	# ---- 傷害公式與反擊【已定】：攻擊-防禦、保底攻擊10%；基本不反擊 ----
+	var cmap := [".....", ".....", ".....", ".....", "....."]
+	var c_atk := {"name": "攻", "team": "ally", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	var c_tank := {"name": "坦", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "atk": 9, "def": 20, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	check(Rules.damage(cmap, c_atk, c_tank) == 2, "傷害保底攻擊10%（11攻打20防=2）")
+	check(Rules.counter_rate(c_tank) == 0 and Rules.counter_damage(cmap, c_tank, c_atk) == 0, "基本規則不反擊")
+	var fx0 := Rules.resolve_attack(cmap, c_atk, c_tank, Rules.damage(cmap, c_atk, c_tank))
+	check(c_tank["hp"] == 32 and c_atk["hp"] == 30 and fx0.size() == 1, "無反擊來源時攻擊不被反擊")
+	# 被動30%：坦攻9打防5=4傷，反擊 round(4*0.3)=1
+	c_tank["passives"] = ["passive_counter"]
+	check(Rules.counter_rate(c_tank) == 30 and Rules.counter_damage(cmap, c_tank, c_atk) == 1, "被動受擊反擊30%")
+	# 決鬥手套50%取最高不疊加：round(4*0.5)=2
+	c_tank["items"] = ["lucky_dice"]
+	check(Rules.counter_rate(c_tank) == 50 and Rules.counter_damage(cmap, c_tank, c_atk) == 2, "決鬥手套反擊50%、多來源取最高")
+	check(Data.item_by_id("lucky_dice")["name"] == "決鬥手套" and Data.item_by_id("lucky_dice")["flavor"] != "", "幸運骰改決鬥手套含風味句")
+	# 射程外不反擊（弓手最小射程2，貼身不反擊）
+	var c_archer := {"name": "弓", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": ["passive_counter"], "items": []}
+	check(Rules.counter_damage(cmap, c_archer, c_atk) == 0, "攻擊者不在反擊射程內不反擊")
+	c_atk["pos"] = Vector2i(0, 2)
+	check(Rules.counter_damage(cmap, c_archer, c_atk) > 0, "射程內才反擊")
+	c_atk["pos"] = Vector2i(2, 2)
+	# 倒地不反擊
+	c_tank["hp"] = 1
+	var fx1 := Rules.resolve_attack(cmap, c_atk, c_tank, 5)
+	check(c_tank["hp"] == 0 and c_atk["hp"] == 30 and fx1.size() == 1, "倒地不反擊")
+	# 荊棘甲反傷50（原型5）與反擊同時發生；反擊不觸發反擊（攻方也有反擊來源也不連鎖）
+	c_tank["hp"] = 34
+	c_tank["items"] = ["lucky_dice", "thorn_armor"]
+	c_atk["passives"] = ["passive_counter"]
+	var fx2 := Rules.resolve_attack(cmap, c_atk, c_tank, 2)
+	check(c_atk["hp"] == 30 - 2 - Rules.THORN_REFLECT and fx2.size() == 3, "反擊與荊棘反傷同時結算、反擊不連鎖")
+	# 守勢：施放扣MP、防禦提升、期間反擊50%、敵方回合後清除
+	var c_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var c_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var dmg_before := Rules.damage(cmap, c_foe, c_bart)
+	Rules.apply_skill(cmap, c_bart, c_bart, [c_bart, c_foe], "stance")
+	check(c_bart["mp"] == 18 and bool(c_bart.get("stance", false)), "守勢施放扣MP並進入守勢")
+	check(Rules.damage(cmap, c_foe, c_bart) == dmg_before - Rules.STANCE_DEF_BONUS, "守勢期間防禦提升")
+	check(Rules.counter_rate(c_bart) == 50, "守勢期間反擊50%")
+	Rules.tick_statuses([c_bart])
+	check(not bool(c_bart.get("stance", false)) and Rules.counter_rate(c_bart) == 0, "守勢於敵方回合後清除")
+	# 傷害技能也觸發反擊（突刺打中帶決鬥手套者）
+	var c_lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var c_e := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": ["lucky_dice"], "slow": 0, "taunted_by": null}
+	Rules.apply_skill(cmap, c_lorn, c_e, [c_lorn, c_e], "thrust")
+	check(c_e["hp"] < 20 and c_lorn["hp"] < 26, "傷害技能觸發目標反擊")
+
+	# ---- 暴擊【已定】：不做命中率（必中）、基礎暴擊率10%、暴擊傷害1.5倍 ----
+	var k_unit := {"name": "暴", "team": "ally", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	check(Rules.crit_rate(k_unit) == 10, "基礎暴擊率10%")
+	k_unit["items"] = ["far_sight_lens"]
+	check(Rules.crit_rate(k_unit) == 20, "遠望鏡暴擊率+10%")
+	k_unit["items"] = ["far_sight_lens", "calm_heart"]
+	check(Rules.crit_rate(k_unit) == 35, "殺意之心暴擊率+15%、與遠望鏡疊加")
+	check(Data.item_by_id("calm_heart")["name"] == "殺意之心" and Data.item_by_id("calm_heart")["flavor"] != "", "沉靜之心改殺意之心含風味句")
+	check(Data.item_fx_text(Data.item_by_id("calm_heart")) == "暴擊率+15%", "暴擊道具實際影響文字")
+	k_unit["items"] = []
+	k_unit["passives"] = ["passive_first_strike"]
+	check(Rules.crit_rate(k_unit) == 30, "首擊鋒芒第一次攻擊暴擊率+20%")
+	k_unit["struck"] = true
+	check(Rules.crit_rate(k_unit) == 10, "首擊鋒芒用過後暴擊率回基礎")
+	check(Rules.crit_damage(10) == 15 and Rules.crit_damage(3) == 5 and Rules.crit_damage(1) == 2, "暴擊傷害1.5倍四捨五入")
+	# 判定：暴擊率100必暴、0不暴（crit_bonus 供測試／未來來源）
+	var k_rng := RandomNumberGenerator.new()
+	k_rng.seed = 42
+	k_unit["crit_bonus"] = 90
+	check(Rules.roll_crit(k_rng, k_unit), "暴擊率100%必暴擊")
+	k_unit["crit_bonus"] = -10
+	k_unit["passives"] = []
+	check(not Rules.roll_crit(k_rng, k_unit), "暴擊率0%不暴擊")
+	check(not Rules.roll_crit(null, k_unit), "無rng不暴擊（測試確定性）")
+	# 普通攻擊暴擊飄字；反擊可暴擊（反擊者暴擊率100%）
+	var k_atk := {"name": "攻", "team": "ally", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	var k_def := {"name": "守", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "atk": 9, "def": 4, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": ["lucky_dice"], "crit_bonus": 90}
+	# 反擊傷害：守攻9打防5=4，50%反擊=2，暴擊1.5倍=3
+	var k_fx := Rules.resolve_attack(cmap, k_atk, k_def, Rules.crit_damage(7), k_rng, true)
+	check(k_def["hp"] == 34 - 11 and k_fx[0]["kind"] == "crit" and k_fx[0]["text"].contains("暴擊"), "普通攻擊暴擊結算與飄字")
+	check(k_atk["hp"] == 27 and k_fx[1]["text"].contains("暴擊") and k_fx[1]["text"].contains("反擊"), "反擊可暴擊")
+	# 傷害技能暴擊（crit_override強制，多目標同判）；治療不暴擊
+	var k_lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var k_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var k_e2 := {"name": "敵2", "team": "enemy", "pos": Vector2i(4, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	# 突刺普通傷害 max(1, 11-4-3)=4，暴擊=6，兩目標同判
+	var k_res := Rules.apply_skill(cmap, k_lorn, k_e1, [k_lorn, k_e1, k_e2], "thrust", k_rng, 1)
+	check(bool(k_res["crit"]) and k_e1["hp"] == 14 and k_e2["hp"] == 14, "傷害技能暴擊、多目標同判")
+	var k_heal := Rules.apply_skill(cmap, k_lorn, k_lorn, [k_lorn], "minor_heal", k_rng, 1)
+	check(not bool(k_heal["crit"]), "治療不暴擊")
+
+	# ---- 重裝4-6階：掩護／鐵壁推進／不動如山 ----
+	var hmap := [".......", ".......", ".......", ".......", "......."]
+	var h_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var h_mira := {"name": "米菈", "team": "ally", "pos": Vector2i(3, 2), "hp": 8, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var h_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(4, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var hunits2 := [h_bart, h_mira, h_foe]
+	check(h_mira in Rules.skill_targets(hmap, h_bart, hunits2, "cover") and h_foe not in Rules.skill_targets(hmap, h_bart, hunits2, "cover"), "掩護目標限相鄰隊友")
+	var cover_bad := Rules.apply_skill(hmap, h_bart, h_foe, hunits2, "cover")
+	check(cover_bad["effects"].is_empty() and h_bart["mp"] == 24, "掩護選敵人不合法、不扣MP")
+	Rules.apply_skill(hmap, h_bart, h_mira, hunits2, "cover")
+	check(h_bart["pos"] == Vector2i(3, 2) and h_mira["pos"] == Vector2i(2, 2) and h_bart["mp"] == 12, "掩護交換位置並扣MP12")
+	check(Rules.coverer_of(h_mira) == h_bart, "掩護關係建立")
+	# 敵普通攻擊米菈：傷害改打巴爾特、掩護消耗；下一次攻擊照常打米菈
+	Rules.resolve_attack(hmap, h_foe, h_mira, 7)
+	check(h_mira["hp"] == 8 and h_bart["hp"] == 27 and Rules.coverer_of(h_mira).is_empty(), "掩護承受下一次攻擊傷害並消耗")
+	Rules.resolve_attack(hmap, h_foe, h_mira, 7)
+	check(h_mira["hp"] == 1, "掩護消耗後攻擊照常命中原目標")
+	# 技能傷害也攔截（突刺打米菈、巴爾特承受），附加效果仍在原目標另測釘足
+	h_bart["mp"] = 24
+	h_mira["pos"] = Vector2i(3, 2)
+	h_bart["pos"] = Vector2i(2, 2)
+	Rules.apply_skill(hmap, h_bart, h_mira, hunits2, "cover")
+	var bart_hp_before: int = h_bart["hp"]
+	Rules.apply_skill(hmap, h_foe, h_mira, hunits2, "pin_arrow")
+	check(h_mira["hp"] == 1 and h_bart["hp"] < bart_hp_before and h_mira["slow"] == 2, "掩護攔截技能傷害、緩速仍作用原目標")
+
+	# 不動如山：自身+相鄰隊友防禦大升、免疫擊退、2回合後消失；斜格隊友不受
+	var i_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_ally := {"name": "相鄰", "team": "ally", "pos": Vector2i(2, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_diag := {"name": "斜格", "team": "ally", "pos": Vector2i(3, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var iunits := [i_bart, i_ally, i_diag, i_foe]
+	var def_before := Rules.defense_total(hmap, i_ally)
+	Rules.apply_skill(hmap, i_bart, i_bart, iunits, "immovable")
+	check(i_bart["mp"] == 0 and Rules.is_immovable(i_bart) and Rules.is_immovable(i_ally) and not Rules.is_immovable(i_diag), "不動如山自身與相鄰隊友生效、斜格不受")
+	check(Rules.defense_total(hmap, i_ally) == def_before + Rules.IMMOVABLE_DEF_BONUS, "不動如山防禦大升")
+	var i_hp: int = i_bart["hp"]
+	Rules.apply_skill(hmap, i_foe, i_bart, iunits, "shield_bash")
+	check(i_bart["pos"] == Vector2i(2, 2) and i_hp - i_bart["hp"] == Rules.skill_damage(hmap, i_foe, i_bart, "shield_bash"), "不動如山免疫擊退且不吃撞牆追加")
+	Rules.tick_statuses(iunits)
+	check(Rules.is_immovable(i_bart), "不動如山第1回合後仍在")
+	Rules.tick_statuses(iunits)
+	check(not Rules.is_immovable(i_bart), "不動如山2回合後消失")
+
+	# 鐵壁推進：推進2格、沿途敵人擊退+低傷害；撞牆擋住並追加；隊友擋路停下
+	var p_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(1, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var p_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	check(Vector2i(3, 2) in Rules.skill_tiles(hmap, p_bart, "iron_push") and Vector2i(2, 3) not in Rules.skill_tiles(hmap, p_bart, "iron_push"), "鐵壁推進直線2格範圍")
+	Rules.apply_skill(hmap, p_bart, p_bart, [p_bart, p_e1], "iron_push", null, -1, Vector2i(3, 2))
+	check(p_bart["pos"] == Vector2i(3, 2) and p_e1["pos"] == Vector2i(4, 2) and p_e1["hp"] < 20 and p_bart["mp"] == 7, "鐵壁推進2格並擊退沿途敵人")
+	var wmap := [".....", ".....", "....R", ".....", "....."]
+	p_bart["pos"] = Vector2i(1, 2)
+	p_bart["mp"] = 24
+	p_e1["pos"] = Vector2i(3, 2)
+	p_e1["hp"] = 20
+	Rules.apply_skill(wmap, p_bart, p_bart, [p_bart, p_e1], "iron_push", null, -1, Vector2i(3, 2))
+	check(p_bart["pos"] == Vector2i(2, 2) and p_e1["pos"] == Vector2i(3, 2), "鐵壁推進敵人撞牆擋住推進")
+	check(20 - p_e1["hp"] == Rules.skill_damage(wmap, p_bart, p_e1, "iron_push") + 3, "鐵壁推進撞牆追加傷害")
+	var p_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	p_bart["pos"] = Vector2i(1, 2)
+	p_bart["mp"] = 24
+	Rules.apply_skill(hmap, p_bart, p_bart, [p_bart, p_ally], "iron_push", null, -1, Vector2i(3, 2))
+	check(p_bart["pos"] == Vector2i(1, 2) and p_ally["hp"] == 20, "鐵壁推進被隊友擋路停下、不傷隊友")
+	var push_bad := Rules.apply_skill(hmap, p_bart, p_bart, [p_bart], "iron_push", null, -1, Vector2i(2, 3))
+	check(push_bad["effects"].is_empty() and p_bart["mp"] == 7, "鐵壁推進斜向不合法、不扣MP")
+
+	# 敵方AI：殘血相鄰隊友用掩護、被圍用不動如山、隔格敵人用鐵壁推進、可擊殺優先普通攻擊
+	var a_tank := {"name": "敵重裝", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["cover", "iron_push", "immovable"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var a_hurt := {"name": "敵殘血", "team": "enemy", "pos": Vector2i(3, 3), "hp": 5, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var a_hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(5, 3), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero]).get("skill", "") == "cover", "敵AI掩護殘血相鄰隊友")
+	a_hurt["hp"] = 20
+	var a_hero2 := a_hero.duplicate()
+	a_hero2["pos"] = Vector2i(3, 0)
+	a_hero["pos"] = Vector2i(5, 2)
+	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero, a_hero2]).get("skill", "") == "immovable", "敵AI被圍且有相鄰隊友用不動如山")
+	a_hurt["pos"] = Vector2i(0, 0)
+	a_hero2["pos"] = Vector2i(0, 4)
+	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero, a_hero2]).get("skill", "") == "iron_push", "敵AI隔一格用鐵壁推進")
+	a_hero["pos"] = Vector2i(4, 2)
+	a_hero["hp"] = 1
+	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero]).is_empty(), "敵AI可擊殺時優先普通攻擊不放技能")
+	check(Data.skill_by_id("重裝_4")["implemented"] == "cover" and Data.skill_by_id("重裝_5")["implemented"] == "iron_push" and Data.skill_by_id("重裝_6")["implemented"] == "immovable", "重裝4-6階已接整裝實作對照")
+
+
+	# ---- 成就道具8件：定義/裝備限制/效果/判定追蹤 ----
+	check(Data.ACHIEVEMENT_DEFS.size() == 8 and Data.ACHIEVEMENT_ITEMS.size() == 8, "成就道具8件")
+	var ach_ok := true
+	for aid in Data.ACHIEVEMENT_ITEMS:
+		var it := Data.item_by_id(aid)
+		if it["kind"] != "achievement" or it["flavor"] == "" or it["condition"] == "" or Data.item_description(it) == "":
+			ach_ok = false
+	check(ach_ok, "成就道具皆有風味句/條件/效果說明")
+	var ach_rng := RandomNumberGenerator.new()
+	ach_rng.seed = 99
+	var ach_drops := Data.draw_drops(ach_rng, {}, 4, 20)
+	var ach_in_drop := false
+	for d in ach_drops:
+		if d in Data.ACHIEVEMENT_ITEMS:
+			ach_in_drop = true
+	check(not ach_in_drop, "成就道具不進掉落池")
+	var ach_m := Data.make_member({"name": "成就員", "branch": "近戰", "job": "劍士", "bg": ""})
+	ach_m["items"] = ["iron_sword", "cloth"]
+	check(Data.can_equip_item(ach_m, Data.item_by_id("space_badge"), {}, [ach_m], []) != "", "未取得成就道具不可裝")
+	check(Data.can_equip_item(ach_m, Data.item_by_id("space_badge"), {}, [ach_m], ["space_badge"]) == "", "已取得成就道具可裝（佔道具格）")
+	ach_m["items"].append("space_badge")
+	check(Data.item_slots(ach_m) == 8, "空間徽章道具格+3（劍士5→8）")
+	check(Data.can_equip_item(ach_m, Data.item_by_id("wanbao"), {}, [ach_m], ["space_badge", "wanbao"]) != "", "每人最多1件成就道具")
+	var ach_other := Data.make_member({"name": "隊友", "branch": "近戰", "job": "狂戰", "bg": ""})
+	ach_other["items"] = []
+	check(Data.can_equip_item(ach_other, Data.item_by_id("space_badge"), {}, [ach_m, ach_other], ["space_badge"]) != "", "成就道具只持有1件、已裝在他人身上不可再裝")
+	# 卸下空間徽章超格整理
+	ach_m["items"] = ["iron_sword", "cloth", "wind_boots", "magic_spring", "mana_stone", "thorn_armor", "space_badge", "earth_heart"]
+	Data.normalize_items(ach_m)
+	check(ach_m["items"].size() == 8, "空間徽章裝備中8格可填滿")
+	ach_m["items"].erase("space_badge")
+	Data.normalize_items(ach_m)
+	check(ach_m["items"].size() == 5, "卸下空間徽章後超格道具卸下回5格")
+	# 鐵壁雙防具 / 雙劍士雙武器
+	var iron_m := Data.make_member({"name": "鐵壁員", "branch": "近戰", "job": "重裝", "bg": ""})
+	iron_m["items"] = ["wood_shield", "leather", "iron_wall_emblem"]
+	check(Data.can_equip_item(iron_m, Data.item_by_id("chainmail"), {"chainmail": 1}, [iron_m]) == "", "鐵壁紋章可裝第二件防具")
+	iron_m["items"].append("chainmail")
+	check(Data.can_equip_item(iron_m, Data.item_by_id("scale_mail"), {"scale_mail": 1}, [iron_m]) != "", "鐵壁紋章防具上限2件")
+	var dual_m := Data.make_member({"name": "雙劍員", "branch": "近戰", "job": "劍士", "bg": ""})
+	dual_m["items"] = ["iron_sword", "cloth"]
+	check(Data.can_equip_item(dual_m, Data.item_by_id("dual_swordsman_proof"), {}, [dual_m], ["dual_swordsman_proof"]) != "", "雙劍士證明需先卸防具")
+	dual_m["items"] = ["iron_sword", "dual_swordsman_proof"]
+	check(Data.can_equip_item(dual_m, Data.item_by_id("steel_sword"), {"steel_sword": 1}, [dual_m]) == "", "雙劍士證明可裝第二件武器")
+	check(Data.can_equip_item(dual_m, Data.item_by_id("cloth"), {}, [dual_m]) != "", "雙劍士證明不可裝防具")
+	dual_m["items"] = ["iron_sword", "steel_sword", "dual_swordsman_proof"]
+	dual_m["items"].erase("dual_swordsman_proof")
+	Data.normalize_items(dual_m)
+	check(dual_m["items"].size() == 1, "卸下雙劍士證明後第二武器卸下")
+	# 鷹眼射程 / 最強火力
+	var eagle_m := Data.make_member({"name": "鷹眼員", "branch": "遠攻", "job": "弓手", "bg": ""})
+	eagle_m["items"] = ["hunting_bow", "cloth", "eagle_eye_lens"]
+	var eagle_st := Data.member_stats(eagle_m)
+	check(eagle_st["rmin"] == 1 and eagle_st["rmax"] == 4, "鷹眼透鏡射程2-3→1-4（取消最小射程、最大+1）")
+	var eagle_unit := {"name": "米菈", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 4, "passives": [], "items": ["eagle_eye_lens"], "slow": 0, "taunted_by": null}
+	check(Vector2i(3, 2) in Rules.skill_tiles([".......",".......",".......",".......","......."], eagle_unit, "pin_arrow") and Vector2i(6, 2) in Rules.skill_tiles([".......",".......",".......",".......","......."], eagle_unit, "pin_arrow"), "鷹眼透鏡單體技能射程同步（釘足箭1-4）")
+	var fire_m := Data.make_member({"name": "火力員", "branch": "遠攻", "job": "元素法師", "bg": ""})
+	fire_m["items"] = ["apprentice_staff", "cloth"]
+	var fire_base: int = Data.member_stats(fire_m)["atk"]
+	fire_m["items"].append("strongest_firepower")
+	check(Data.member_stats(fire_m)["atk"] == fire_base * 2, "最強火力攻擊加倍")
+	var fire_healer := {"name": "希雅", "team": "ally", "pos": Vector2i(0, 0), "hp": 10, "max_hp": 20, "atk": 16, "def": 3, "passives": [], "items": ["strongest_firepower"]}
+	check(Rules.heal_amount(fire_healer) == 14, "最強火力不加倍治療量")
+	# 不敗旗幟減傷30%（普通傷害/技能/燃燒）
+	var banner_def := {"name": "旗手", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "atk": 9, "def": 4, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": ["undefeated_banner"], "passives_x": []}
+	check(Rules.damage(cmap, c_atk, banner_def) == 5, "不敗旗幟傷害減輕30%（7→5）")
+	check(Rules.reduce_damage(banner_def, 10) == 7 and Rules.reduce_damage(c_tank, 10) == 10, "不敗旗幟固定傷害同樣減輕")
+	# 決賽編成判定
+	var roster_melee: Array = []
+	for i in range(6):
+		roster_melee.append(Data.make_member({"name": "近%d" % i, "branch": "近戰", "job": "重裝", "bg": ""}))
+	check(Data.final_composition_achievements(roster_melee) == ["iron_wall_emblem"], "決賽全近戰判定鐵壁紋章")
+	var roster_swords: Array = []
+	for i in range(6):
+		roster_swords.append(Data.make_member({"name": "劍%d" % i, "branch": "近戰", "job": "劍士", "bg": ""}))
+	check(Data.final_composition_achievements(roster_swords) == ["iron_wall_emblem", "dual_swordsman_proof"], "決賽全劍士同時判定鐵壁與雙劍士")
+	var roster_mages: Array = []
+	for i in range(6):
+		roster_mages.append(Data.make_member({"name": "法%d" % i, "branch": "遠攻", "job": "元素法師", "bg": ""}))
+	check(Data.final_composition_achievements(roster_mages) == ["eagle_eye_lens", "strongest_firepower"], "決賽全魔法同時判定鷹眼與最強火力")
+	var roster_support: Array = []
+	for i in range(6):
+		roster_support.append(Data.make_member({"name": "輔%d" % i, "branch": "輔助", "job": "治療師", "bg": ""}))
+	check(Data.final_composition_achievements(roster_support) == ["space_badge"], "決賽全輔助判定空間徽章")
+	roster_support[0] = Data.make_member({"name": "混", "branch": "近戰", "job": "劍士", "bg": ""})
+	check(Data.final_composition_achievements(roster_support).is_empty(), "決賽混合編成不判定極致成就")
+	# 全外出追蹤
+	var track := Data.new_run_tracking()
+	for i in range(20):
+		Data.track_town_action(track, "outside")
+	check(Data.all_outside_achieved(track), "全外出20次行動判定達成")
+	var track2 := Data.new_run_tracking()
+	Data.track_town_action(track2, "outside")
+	Data.track_town_action(track2, "training")
+	check(not Data.all_outside_achieved(track2), "訓練一次即失去全外出")
+	var track3 := Data.new_run_tracking()
+	Data.track_town_action(track3, "outside")
+	Data.track_depart(track3, 3)
+	check(not Data.all_outside_achieved(track3), "行動沒用完就出發失去全外出")
+	check(not Data.all_outside_achieved(Data.new_run_tracking()), "無行動紀錄不判定全外出")
+	# 轉職保留成就道具並整理
+	var cc_m := Data.make_member({"name": "轉職員", "branch": "近戰", "job": "重裝", "bg": ""})
+	cc_m["items"] = ["wood_shield", "leather", "chainmail", "iron_wall_emblem", "wind_boots", "magic_spring"]
+	cc_m["job"] = "狂戰"
+	Data.cleanup_loadout(cc_m)
+	check("iron_wall_emblem" in cc_m["items"] and cc_m["items"].size() <= Data.item_slots(cc_m), "轉職保留成就道具並整理格數")
+	# 新周回跳過教學戰設定
+	check(not Data.should_skip_tutorial(0, true), "第一周回不跳過教學戰（設定開也打）")
+	check(Data.should_skip_tutorial(1, true), "第2周回設定開跳過教學戰")
+	check(Data.should_skip_tutorial(3, true), "第4周回設定開跳過教學戰")
+	check(not Data.should_skip_tutorial(1, false), "新周回設定關不跳過教學戰")
+	check(Data.battle_exp("tutorial", 0) == 1625, "跳過教學戰經驗照勝利結算+1625")
+
 	if failures == 0:
 		print("ALL TESTS PASSED")
 	else:

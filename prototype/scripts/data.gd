@@ -38,7 +38,8 @@ const JOB_SKILLS := {
 }
 # 已實作代表技能 id 對照（其餘技能本階段只進目錄/整裝，戰鬥效果待後續階段）
 const IMPLEMENTED := {
-	"重裝_1": "shield_bash", "重裝_3": "taunt", "劍士_1": "thrust",
+	"重裝_1": "shield_bash", "重裝_2": "stance", "重裝_3": "taunt",
+	"重裝_4": "cover", "重裝_5": "iron_push", "重裝_6": "immovable", "劍士_1": "thrust",
 	"弓手_2": "lob", "弓手_3": "pin_arrow",
 	"治療師_1": "minor_heal", "治療師_3": "heal", "治療師_5": "cross_heal",
 }
@@ -75,13 +76,13 @@ const PASSIVES := [
 	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "unlock": 7, "fx": {"def": 3}, "desc": "防禦+30。"},
 	{"id": "passive_water", "name": "水畔親和", "cat": "地形", "unlock": 7, "fx": {}, "desc": "相鄰有水域格時攻擊+30。"},
 	{"id": "passive_rock", "name": "岩壁掩護", "cat": "地形", "unlock": 7, "fx": {}, "desc": "相鄰有岩石格時防禦+30。"},
-	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "受近戰攻擊時對攻擊者反傷20。"},
+	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "被攻擊且攻擊者在射程內時，反擊30%傷害。基本規則不反擊，反擊靠打造。"},
 	{"id": "passive_lowhp", "name": "低血奮戰", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "HP低於30%時攻擊+40。"},
 	{"id": "passive_move", "name": "疾行", "cat": "數值", "unlock": 13, "fx": {"move": 1}, "desc": "移動力+1。"},
 	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "unlock": 13, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
 	{"id": "passive_burn_resist", "name": "燃燒耐性", "cat": "地形", "unlock": 13, "fx": {}, "desc": "站在燃燒格不受燃燒傷害。"},
 	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響（森林成本視為1）。"},
-	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "每場戰鬥第一次攻擊傷害+40。"},
+	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "每場戰鬥第一次攻擊傷害+40、暴擊率+20%。"},
 	{"id": "passive_regen", "name": "逆境回復", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "回合開始HP低於50%時回復HP（約上限5%）。"},
 ]
 
@@ -118,7 +119,7 @@ static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String
 
 # 技能一句話說明（依 SKILLS.md，整裝浮窗用）
 const SKILL_DESC := {
-	"重裝": ["低傷害，擊退目標1格，撞牆或撞單位追加傷害", "本回合防禦提升，移動力歸零原地堅守", "環形2格內敵人下回合優先攻擊自己", "與相鄰隊友交換位置，並替其承受下一次攻擊", "向前推進2格，沿途敵人被擊退並受低傷害", "自身與相鄰隊友防禦大升，免疫擊退／拉近2回合", "生成直向或橫向3格城牆2回合，後方友軍遠程傷害減半"],
+	"重裝": ["低傷害，擊退目標1格，撞牆或撞單位追加傷害", "防禦提升、移動歸零原地堅守，期間被攻擊時反擊50%傷害", "環形2格內敵人下回合優先攻擊自己", "與相鄰隊友交換位置，並替其承受下一次攻擊", "向前推進2格，沿途敵人被擊退並受低傷害", "自身與相鄰隊友防禦大升，免疫擊退／拉近2回合", "生成直向或橫向3格城牆2回合，後方友軍遠程傷害減半"],
 	"狂戰": ["本回合攻擊提升、防禦下降", "中傷害，自身受少量反傷", "跳到2格內空地，落點相鄰敵人受低傷害", "攻擊周圍所有單位（不分敵我），中傷害", "HP越低攻擊越高3回合，期間治療效果減半", "投擲相鄰敵人到3格內空地，落點與相鄰單位受中傷害", "十字2格內所有單位受高傷害，自己HP降至1"],
 	"劍士": ["直線2格低傷害，可打到隔一格的目標", "攻擊後可再移動2格", "中傷害，目標防禦下降2回合", "中傷害，攻擊後與目標交換位置", "連續攻擊兩次各低傷害，第二擊可換相鄰目標", "直線4格穿透所有單位，距離越遠傷害越低", "高傷害；擊殺目標回復全部MP並可再行動一次（每場一次）"],
 	"弓手": ["下一次攻擊射程+1", "環形3–4格越過障礙攻擊，低傷害", "低傷害，目標移動力下降1回合", "對同一目標射兩箭，或分射兩個目標", "十字範圍低傷害並點燃草地；森林只燒命中格1回合", "直線5格穿透所有單位，中傷害距離越遠越低", "指定3×3區域中傷害，地形變泥濘2回合"],
@@ -189,6 +190,11 @@ static func outside_exp(round_idx: int) -> int:
 
 static func battle_exp(kind: String, round_idx: int = 0) -> int:
 	return EXP_TUTORIAL if kind == "tutorial" else (main_exp(round_idx) if kind == "main" else outside_exp(round_idx))
+
+## 新周回跳過教學戰【已定】：設定預設開；僅第2周回起（ng_cycle>=1）生效，第一周回不受影響。
+## 跳過不吃虧：經驗與掉落照教學戰勝利結算發放（掉落仍由玩家6選3，領完進賽程公告）。
+static func should_skip_tutorial(ng_cycle: int, setting_enabled: bool) -> bool:
+	return setting_enabled and ng_cycle >= 1
 
 ## 追趕加成：低於隊伍平均等級者，訓練與外出經驗×1.5（神殿轉移另可補一部分）
 static func party_avg_level(party: Array) -> float:
@@ -289,11 +295,11 @@ const ITEMS := [
 	["wind_boots", "疾風靴", "special", "全", 2, {"move": 1}],
 	["thorn_armor", "荊棘甲", "special", "全", 3, {"hp": 8}],
 	["vampire_fang", "吸血鬼牙", "special", "全", 4, {"atk": 1}],
-	["calm_heart", "沉靜之心", "special", "全", 4, {"mp": 5}],
+	["calm_heart", "殺意之心", "special", "全", 4, {"crit": 15}],
 	["phoenix_feather", "鳳凰羽毛", "special", "全", 5, {"hp": 5}],
 	["clear_spring", "清泉瓶", "special", "全", 1, {"hp": 4}],
 	["dim_mana_stone", "微光魔石", "special", "全", 1, {"mp": 4}],
-	["far_sight_lens", "遠望鏡", "special", "全", 2, {"atk": 1}],
+	["far_sight_lens", "遠望鏡", "special", "全", 2, {"atk": 1, "crit": 10}],
 	["scope", "瞄準鏡", "special", "遠攻", 3, {"atk": 3, "rmax": 1}],
 	["earth_heart", "大地之心", "special", "全", 4, {"hp": 6}],
 	["wind_wings", "風行羽翼", "special", "全", 5, {"move": 1}],
@@ -310,7 +316,7 @@ const ITEMS := [
 	["heavy_trap_tool", "強化陷阱工具", "tool", "全", 4, {}],
 	["dense_fog_device", "濃霧裝置", "tool", "全", 4, {}],
 	["grapple_hook", "鉤索", "tool", "全", 4, {}],
-	["lucky_dice", "幸運骰", "special", "全", 5, {"atk": 1, "hp": 4}],
+	["lucky_dice", "決鬥手套", "special", "全", 5, {}],
 ]
 const BASIC_ITEMS := ["iron_sword", "wood_shield", "hunting_bow", "apprentice_staff", "apprentice_heal_staff", "cloth", "leather"]
 
@@ -326,7 +332,7 @@ const ITEM_NOTES := {
 	"freeze_device": "非專精：凍結水面／一格地面。法師：冰系技能傷害+30%、凍結地形持續+1回合",
 	"rope": "非狂戰：將一名敵人拉近2格。狂戰：「擒抱投擲」距離3→4格、傷害+50%",
 	"grapple_hook": "非狂戰：將一名敵人拉近3格。狂戰：「擒抱投擲」距離3→5格、傷害+100%",
-	"smoke_tool": "非遊俠：施放煙霧（敵人命中下降）。遊俠：「林間隱匿」不限森林格",
+	"smoke_tool": "非遊俠：施放煙霧（範圍內敵人攻擊下降）。遊俠：「林間隱匿」不限森林格",
 	"dense_fog_device": "非遊俠：施放濃霧（不可被遠程普通攻擊選為目標）。遊俠：「林間隱匿」不限森林格，被打破後可再觸發一次",
 }
 
@@ -370,11 +376,11 @@ const ITEM_FLAVOR := {
 	"wind_boots": "穿上腳步變輕，跑起來像有人推你。",
 	"thorn_armor": "甲上長滿尖刺，抱它的人會後悔。",
 	"vampire_fang": "不知道哪隻吸血鬼掉的牙，還很新鮮。",
-	"calm_heart": "貼在胸口，心跳會慢慢穩下來。",
+	"calm_heart": "貼在胸口，心跳快得像戰鼓。",
 	"phoenix_feather": "暖洋洋的羽毛，據說能救人一命。",
 	"clear_spring": "小小一瓶泉水，喝一口精神就來了。",
 	"dim_mana_stone": "光芒微弱，但聊勝於無。",
-	"far_sight_lens": "湊近一看，遠方的鳥有幾根毛都數得清。",
+	"far_sight_lens": "湊近一看，敵人的破綻一清二楚。",
 	"scope": "裝在弓上，瞄準時手都不抖了。",
 	"earth_heart": "沉甸甸的石心，握著覺得腳踏實地。",
 	"wind_wings": "背上輕飄飄的，風都繞著你走。",
@@ -391,7 +397,7 @@ const ITEM_FLAVOR := {
 	"heavy_trap_tool": "加粗加大的陷阱，連熊都掙不脫。",
 	"dense_fog_device": "霧濃得伸手不見五指，敵人也一樣。",
 	"grapple_hook": "鉤子甩出去，勾住什麼拉什麼。",
-	"lucky_dice": "怎麼擲都是好點數，大概吧。",
+	"lucky_dice": "戴上它，手就不自覺地想還手。",
 }
 
 # 道具一句話說明（無專精加強註記者；數值型另由 item_fx_text 顯示實際影響）
@@ -403,18 +409,18 @@ const ITEM_DESC := {
 	"wind_boots": "移動力+1",
 	"thorn_armor": "HP上限+80，受近戰攻擊時反傷50",
 	"vampire_fang": "攻擊造成傷害的一部分回復自身HP",
-	"calm_heart": "MP上限+50，負面狀態持續時間縮短",
+	"calm_heart": "暴擊率+15%（原沉靜之心改）",
 	"phoenix_feather": "HP上限+50，倒地時以少量HP站起一次",
 	"clear_spring": "HP上限+40，每回合回復HP上限2.5%",
 	"dim_mana_stone": "MP上限+40，每回合額外回復MP上限2.5%",
-	"far_sight_lens": "看穿隱匿與煙霧，距離2格以上攻擊傷害+30",
+	"far_sight_lens": "看穿隱匿與煙霧，暴擊率+10%",
 	"scope": "普通攻擊最大射程+1、攻擊+30（射程不與精靈弓疊加）",
 	"earth_heart": "HP上限+60，自己造成的地形／障礙／陷阱持續+1回合",
 	"wind_wings": "移動力+1，移動不受森林等地形成本加倍影響",
 	"heal_totem": "放置圖騰，範圍內友軍每回合回復50",
 	"hourglass": "移動力+1（設計：每場一次攻擊後可再移動，待實作）",
 	"hunter_badge": "攻擊+20，站在森林格時額外攻擊+20（待實作）",
-	"lucky_dice": "攻擊+10、HP上限+40，回合開始隨機小增益（待實作）",
+	"lucky_dice": "被攻擊且攻擊者在射程內時，反擊50%傷害",
 	"resonance_stone": "MP上限+50，被治療時額外回復MP（待實作）",
 	"bless_talisman": "祝福技能效果加強",
 	"curse_talisman": "詛咒技能效果加強",
@@ -422,16 +428,16 @@ const ITEM_DESC := {
 	"shadow_cloth": "在森林格時較不易被選為目標",
 }
 
-## 道具數值實際影響（設計尺度：原型加成×10；移動／射程不放大）
+## 道具數值實際影響（設計尺度：原型加成×10；移動／射程／暴擊率不放大）
 static func item_fx_text(item: Dictionary) -> String:
-	var names := {"atk": "攻擊", "def": "防禦", "hp": "HP上限", "mp": "MP上限", "move": "移動", "rmax": "最大射程"}
+	var names := {"atk": "攻擊", "def": "防禦", "hp": "HP上限", "mp": "MP上限", "move": "移動", "rmax": "最大射程", "crit": "暴擊率"}
 	var parts: Array = []
-	for k in ["atk", "def", "hp", "mp", "move", "rmax"]:
+	for k in ["atk", "def", "hp", "mp", "move", "rmax", "crit"]:
 		if item["fx"].has(k):
 			var v := int(item["fx"][k])
-			if k not in ["move", "rmax"]:
+			if k not in ["move", "rmax", "crit"]:
 				v *= 10
-			parts.append("%s%+d" % [names[k], v])
+			parts.append(("%s%+d%%" if k == "crit" else "%s%+d") % [names[k], v])
 	return "、".join(parts)
 
 static func item_description(item: Dictionary) -> String:
@@ -442,27 +448,129 @@ static func item_description(item: Dictionary) -> String:
 	var fx := item_fx_text(item)
 	return fx if fx != "" else "特殊效果道具"
 
+# 成就道具 8 件【已實作】：跨周回保留、不進掉落池、每人最多1件、佔1格道具格
+# [id, 道具名, 成就名, 達成條件, 效果說明, 風味句]
+const ACHIEVEMENT_DEFS := [
+	["iron_wall_emblem", "鐵壁紋章", "鐵壁同盟", "決賽以6名近戰支線出戰並通關", "可裝2件防具（一武兩防）", "紋章沉甸甸的，像把一面城牆別在胸前。"],
+	["eagle_eye_lens", "鷹眼透鏡", "箭雨與星火", "決賽以6名遠攻支線出戰並通關", "普通攻擊與單體技能最大射程+1，最小射程取消（可貼身攻擊）", "透鏡裡的世界，連敵人的睫毛都數得清。"],
+	["space_badge", "空間徽章", "聖歌隊", "決賽以6名輔助支線出戰並通關", "道具格+3（徽章本身佔1格，淨+2格）", "徽章背後好像藏著一個看不見的口袋。"],
+	["undefeated_banner", "不敗旗幟", "無人倒地", "全程主戰鬥無我方倒地並通關", "受到的傷害減輕30%", "旗面沒有破洞，風再大也吹不倒。"],
+	["wanbao", "萬寶囊", "萬寶收藏家", "一輪內集滿60種一般道具（各至少1件）", "裝備中掉落候選+1（6選3變7選3）", "袋口不大，裡面卻好像什麼都裝得下。"],
+	["hunter_compass", "獵手羅盤", "野外實戰派", "全程章間行動全部用於外出戰鬥並通關", "章間行動+1（裝備後當次停留立刻生效，同次停留只生效一次）", "指針永遠指向城外，催著人出發。"],
+	["dual_swordsman_proof", "雙劍士的證明", "雙劍士的證明", "決賽以6名劍士出戰並通關", "可裝2件武器、不裝防具（雙劍／雙弓／雙杖，武器仍限支線）", "證明上刻著兩把交叉的劍，鋒芒畢露。"],
+	["strongest_firepower", "最強火力", "全魔法", "決賽以6名元素法師出戰並通關", "攻擊力加倍（治療量不加倍）", "握著它，連空氣都開始發燙。"],
+]
+const ACHIEVEMENT_ITEMS := ["iron_wall_emblem", "eagle_eye_lens", "space_badge", "undefeated_banner", "wanbao", "hunter_compass", "dual_swordsman_proof", "strongest_firepower"]
+
+static func is_achievement_item(id: String) -> bool:
+	return id in ACHIEVEMENT_ITEMS
+
+static func achievement_def(id: String) -> Dictionary:
+	for e in ACHIEVEMENT_DEFS:
+		if e[0] == id:
+			return {"id": e[0], "name": e[1], "achievement": e[2], "condition": e[3], "desc": e[4], "flavor": e[5]}
+	return {}
+
 static func item_by_id(id: String) -> Dictionary:
 	for e in ITEMS:
 		if e[0] == id:
 			return {"id": e[0], "name": e[1], "kind": e[2], "limit": e[3], "pool": e[4], "fx": e[5], "basic": id in BASIC_ITEMS, "note": ITEM_NOTES.get(id, ""), "flavor": ITEM_FLAVOR.get(id, "")}
+	var ach := achievement_def(id)
+	if not ach.is_empty():
+		return {"id": id, "name": ach["name"], "kind": "achievement", "limit": "全", "pool": 0, "fx": {}, "basic": false, "note": ach["desc"], "flavor": ach["flavor"], "achievement": ach["achievement"], "condition": ach["condition"]}
 	return {}
 
-## 可否裝備道具：格數、支線限制（依當下職業支線）、一武一防、同種一人一件、持有量
-static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dictionary, party: Array) -> String:
+## 道具格數：職業基礎＋空間徽章+3
+static func item_slots(member: Dictionary) -> int:
+	return int(JOBS[member["job"]]["item_slots"]) + (3 if "space_badge" in member.get("items", []) else 0)
+
+static func achievement_item_of(member: Dictionary) -> String:
+	var aid := str(member.get("achievement_item", ""))
+	if aid != "":
+		return aid
+	for iid in member.get("items", []):
+		if str(iid) in ACHIEVEMENT_ITEMS:
+			return str(iid)
+	return ""
+
+## 極致編成判定（決賽出戰編成）：回傳達成的成就道具 id 陣列
+## roster 為出戰6名 member（以當下職業支線判定，洛恩依當下職業）
+static func final_composition_achievements(roster: Array) -> Array:
+	var out: Array = []
+	if roster.size() != 6:
+		return out
+	var branches := {}
+	var jobs := {}
+	for m in roster:
+		branches[JOBS[m["job"]]["branch"]] = true
+		jobs[m["job"]] = true
+	if branches.size() == 1:
+		match branches.keys()[0]:
+			"近戰": out.append("iron_wall_emblem")
+			"遠攻": out.append("eagle_eye_lens")
+			"輔助": out.append("space_badge")
+	if jobs.size() == 1 and jobs.has("劍士"):
+		out.append("dual_swordsman_proof")
+	if jobs.size() == 1 and jobs.has("元素法師"):
+		out.append("strongest_firepower")
+	return out
+
+## 全外出追蹤：tracking={outside_actions,total_actions,all_outside_failed}
+static func new_run_tracking() -> Dictionary:
+	return {"ally_downed_main": false, "outside_actions": 0, "total_actions": 0, "all_outside_failed": false}
+
+static func track_town_action(tracking: Dictionary, kind: String) -> void:
+	tracking["total_actions"] = int(tracking.get("total_actions", 0)) + 1
+	if kind == "outside":
+		tracking["outside_actions"] = int(tracking.get("outside_actions", 0)) + 1
+	else:
+		tracking["all_outside_failed"] = true
+
+## 出發主戰鬥時結算該次停留：行動沒用完（未全部外出）即失去全外出資格
+static func track_depart(tracking: Dictionary, actions_left: int) -> void:
+	if actions_left > 0:
+		tracking["all_outside_failed"] = true
+
+static func all_outside_achieved(tracking: Dictionary) -> bool:
+	return not bool(tracking.get("all_outside_failed", false)) and int(tracking.get("total_actions", 0)) > 0 and int(tracking.get("outside_actions", 0)) == int(tracking.get("total_actions", 0))
+
+## 可否裝備道具：格數（含空間徽章）、支線限制、一武一防（成就道具可打破）、
+## 同種一人一件、持有量；成就道具每人最多1件、需已取得（achievement_owned）
+static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dictionary, party: Array, achievement_owned: Array = []) -> String:
 	if item["id"] in member["items"]:
 		return "已裝備"
-	if member["items"].size() >= int(JOBS[member["job"]]["item_slots"]):
+	if member["items"].size() >= item_slots(member):
 		return "道具格已滿"
 	var job_branch: String = JOBS[member["job"]]["branch"]
 	if item["limit"] != "全" and item["limit"] != job_branch:
 		return "限%s支線" % item["limit"]
+	if item["kind"] == "achievement":
+		if achievement_item_of(member) != "":
+			return "每人最多裝1件成就道具"
+		if item["id"] not in achievement_owned:
+			return "尚未取得（%s）" % item.get("condition", "")
+		for m in party:
+			if item["id"] in m["items"]:
+				return "已裝在%s身上" % m["name"]
+		if item["id"] == "dual_swordsman_proof":
+			for iid in member["items"]:
+				if item_by_id(iid)["kind"] == "armor":
+					return "雙武器不裝防具，請先卸下防具"
+		return ""
+	var weapon_cap := 2 if "dual_swordsman_proof" in member["items"] else 1
+	var armor_cap := 0 if "dual_swordsman_proof" in member["items"] else (2 if "iron_wall_emblem" in member["items"] else 1)
+	var weapons := 0
+	var armors := 0
 	for iid in member["items"]:
-		var other := item_by_id(iid)
-		if item["kind"] == "weapon" and other["kind"] == "weapon":
-			return "已裝武器（一武一防）"
-		if item["kind"] == "armor" and other["kind"] == "armor":
-			return "已裝防具（一武一防）"
+		var k: String = item_by_id(iid)["kind"]
+		if k == "weapon":
+			weapons += 1
+		elif k == "armor":
+			armors += 1
+	if item["kind"] == "weapon" and weapons >= weapon_cap:
+		return "已裝武器（一武一防）" if weapon_cap == 1 else "已裝2件武器"
+	if item["kind"] == "armor" and armors >= armor_cap:
+		return "雙武器不裝防具" if armor_cap == 0 else ("已裝防具（一武一防）" if armor_cap == 1 else "已裝2件防具")
 	if not item["basic"]:
 		var owned := int(inventory.get(item["id"], 0))
 		var equipped_count := 0
@@ -472,6 +580,34 @@ static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dict
 		if equipped_count >= owned:
 			return "持有量不足"
 	return ""
+
+## 卸下成就道具／轉職後整理：超格、超武器/防具上限者從尾端卸下（成就道具本身保留）
+static func normalize_items(member: Dictionary) -> void:
+	var weapon_cap := 2 if "dual_swordsman_proof" in member["items"] else 1
+	var armor_cap := 0 if "dual_swordsman_proof" in member["items"] else (2 if "iron_wall_emblem" in member["items"] else 1)
+	var kept: Array = []
+	var weapons := 0
+	var armors := 0
+	var achievements := 0
+	for iid in member["items"]:
+		var it := item_by_id(iid)
+		if it.is_empty():
+			continue
+		match it["kind"]:
+			"weapon":
+				if weapons >= weapon_cap:
+					continue
+				weapons += 1
+			"armor":
+				if armors >= armor_cap:
+					continue
+				armors += 1
+			"achievement":
+				if achievements >= 1:
+					continue
+				achievements += 1
+		kept.append(iid)
+	member["items"] = kept.slice(0, item_slots(member))
 
 ## 轉職後清理不合法裝備：專精技能（非本職業3階+）與支線不符道具卸下；格數超限從尾端卸下
 static func cleanup_loadout(member: Dictionary) -> void:
@@ -493,22 +629,13 @@ static func cleanup_loadout(member: Dictionary) -> void:
 	member["skills"] = kept_skills.slice(0, int(JOBS[member["job"]]["skill_slots"]))
 	var job_branch: String = JOBS[member["job"]]["branch"]
 	var kept_items: Array = []
-	var has_weapon := false
-	var has_armor := false
 	for iid in member["items"]:
 		var it := item_by_id(iid)
-		if it["limit"] != "全" and it["limit"] != job_branch:
+		if it.is_empty() or (it["limit"] != "全" and it["limit"] != job_branch):
 			continue
-		if it["kind"] == "weapon" and has_weapon:
-			continue
-		if it["kind"] == "armor" and has_armor:
-			continue
-		if it["kind"] == "weapon":
-			has_weapon = true
-		if it["kind"] == "armor":
-			has_armor = true
 		kept_items.append(iid)
-	member["items"] = kept_items.slice(0, int(JOBS[member["job"]]["item_slots"]))
+	member["items"] = kept_items
+	normalize_items(member)
 
 ## 神殿經驗轉移：目標得來源80%、損失上限約一級需求（加在自身經驗上），來源回初始（exp0/1級）
 static func temple_transfer(source: Dictionary, target: Dictionary) -> int:
@@ -525,23 +652,9 @@ static func gain_exp(member: Dictionary, amount: int) -> bool:
 	member["level"] = level_from_exp(int(member["exp"]))
 	return int(member["level"]) > before
 
-## 成就道具 id（8件，跨周回保留、不進掉落池、每人最多裝1件）
-const ACHIEVEMENT_ITEMS := ["iron_wall_emblem", "eagle_eye_lens", "space_badge", "undefeated_banner", "wanbao", "hunter_compass", "dual_swordsman_proof", "strongest_firepower"]
-
 ## 掉落規格：教學戰／主戰鬥／外出勝利全部6選3；萬寶囊裝備中候選+1（7選3）
 static func drop_spec(kind: String, wanbao_equipped: bool = false) -> Dictionary:
 	return {"choices": 7 if wanbao_equipped else 6, "picks": 3}
-
-## 成就道具判定接口（裝備系統未實作前先立規則）：每人最多裝1件成就道具
-## member 可用 "achievement_item" 欄位或 items 內的成就道具 id 表示已裝備
-static func achievement_item_of(member: Dictionary) -> String:
-	var aid := str(member.get("achievement_item", ""))
-	if aid != "":
-		return aid
-	for iid in member.get("items", []):
-		if str(iid) in ACHIEVEMENT_ITEMS:
-			return str(iid)
-	return ""
 
 static func can_equip_achievement(member: Dictionary, achievement_id: String) -> bool:
 	var cur := achievement_item_of(member)
@@ -618,7 +731,7 @@ static func make_member(base: Dictionary) -> Dictionary:
 ## 隊員戰鬥數值（職業基礎＋等級＋道具加成）
 static func member_stats(member: Dictionary) -> Dictionary:
 	var j: Dictionary = JOBS[member["job"]]
-	var st := {"hp": int(j["hp"]) + (int(member["level"]) - 1) * 2, "atk": int(j["atk"]) + (int(member["level"]) - 1) / 2, "def": int(j["def"]), "move": int(j["move"]), "rmin": int(j["rmin"]), "rmax": int(j["rmax"]), "mp": int(j["mp"]), "healer": j["healer"], "color": j["color"]}
+	var st := {"hp": int(j["hp"]) + (int(member["level"]) - 1) * 2, "atk": int(j["atk"]) + (int(member["level"]) - 1) / 2, "def": int(j["def"]), "move": int(j["move"]), "rmin": int(j["rmin"]), "rmax": int(j["rmax"]), "mp": int(j["mp"]), "crit": 10, "healer": j["healer"], "color": j["color"]} # crit 基礎暴擊率10%【已定】，道具再往上加
 	for sid in member["skills"]:
 		if is_passive(sid):
 			var pfx: Dictionary = passive_by_id(sid).get("fx", {})
@@ -628,5 +741,10 @@ static func member_stats(member: Dictionary) -> Dictionary:
 		var fx: Dictionary = item_by_id(iid)["fx"]
 		for k in fx.keys():
 			st[k] = int(st[k]) + int(fx[k])
+	if "eagle_eye_lens" in member["items"]:
+		st["rmin"] = mini(int(st["rmin"]), 1)  # 取消最小射程：貼身可攻擊
+		st["rmax"] = int(st["rmax"]) + 1
+	if "strongest_firepower" in member["items"]:
+		st["atk"] = int(st["atk"]) * 2
 	st["move"] = maxi(1, int(st["move"]))
 	return st
