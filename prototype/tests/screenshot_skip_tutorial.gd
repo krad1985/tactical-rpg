@@ -17,10 +17,22 @@ func _initialize() -> void:
 	scene = load("res://main.tscn").instantiate()
 	root.add_child(scene)
 
+func _finish_dialogue() -> void:
+	var guard := 0
+	while scene.screen in ["dialogue", "party_name"] and guard < 20:
+		if scene.screen == "party_name":
+			scene.party_name_input.text = ""
+			scene._confirm_party_name()
+		else:
+			scene._skip_dialogue_scene()
+		guard += 1
+
 func _recruit_two() -> void:
+	_finish_dialogue()
 	scene._toggle_candidate(scene.candidates[0]["name"])
 	scene._toggle_candidate(scene.candidates[1]["name"])
 	scene._confirm_recruit()
+	_finish_dialogue()
 
 func _process(_delta: float) -> bool:
 	frames += 1

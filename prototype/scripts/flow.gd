@@ -48,7 +48,7 @@ const STYLE_TEAMS := [
 	{"team": "紫霧結社", "style": "詛咒控制", "captain": "莫爾嘉娜"},
 	{"team": "疾風盜賊團", "style": "機動游擊", "captain": "凱伊"},
 ]
-const FINAL_TEAM := {"team": "全能強隊", "style": "全能", "captain": "決賽隊長"}
+const FINAL_TEAM := {"team": "輝煌冒險團", "style": "全能", "captain": "瑟琳娜"}
 
 ## 開頭招募：從池子隨機抽 3 位不重複候選（可無限刷新重抽）。
 static func draw_candidates(rng: RandomNumberGenerator) -> Array:
@@ -62,7 +62,7 @@ static func draw_candidates(rng: RandomNumberGenerator) -> Array:
 		out.append(RECRUIT_POOL[i])
 	return out
 
-## 賽程：教學戰後隨機排。場地與風格隊順序隨機，決賽固定全能強隊、場地隨機。
+## 賽程：教學戰後隨機排。場地與風格隊順序隨機，決賽固定輝煌冒險團（瑟琳娜）、場地隨機。
 ## 回傳 5 場：前 4 場風格隊（不重複）＋決賽。
 static func make_schedule(rng: RandomNumberGenerator) -> Array:
 	var teams := STYLE_TEAMS.duplicate()
@@ -92,7 +92,7 @@ const TEAM_DEFS := {
 	"蒼鷹射手團": {"captain_job": "弓手", "signature": "爆裂箭", "core": ["弓手", "弓手"], "pool": ["弓手", "遊俠", "元素法師", "祝福者", "遊俠"]},
 	"紫霧結社": {"captain_job": "詛咒師", "signature": "混亂", "core": ["詛咒師", "詛咒師"], "pool": ["詛咒師", "元素法師", "治療師", "劍士", "祝福者"]},
 	"疾風盜賊團": {"captain_job": "遊俠", "signature": "牽制射擊", "core": ["遊俠", "遊俠"], "pool": ["遊俠", "弓手", "劍士", "狂戰", "詛咒師"]},
-	"全能強隊": {"captain_job": "劍士", "signature": "無想劍", "core": ["重裝", "元素法師", "治療師"], "pool": ["劍士", "弓手", "祝福者", "狂戰", "遊俠", "詛咒師"]},
+	"輝煌冒險團": {"captain_job": "劍士", "signature": "無想劍", "core": ["重裝", "元素法師", "治療師"], "pool": ["劍士", "弓手", "祝福者", "狂戰", "遊俠", "詛咒師"]},
 }
 
 static func skill_tier_cap(round_no: int) -> int:

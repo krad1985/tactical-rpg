@@ -29,9 +29,11 @@ func _process(_delta: float) -> bool:
 		scene._show_loadout()
 		check(scene.slot_rects.size() == 10, "整裝一橫條10格")
 		scene._handle_icon_click({"type": "skill", "id": "劍士_2", "label": "側步"})
-		check(not scene.loadout_picked.is_empty(), "點選技能待放入")
-		scene._handle_icon_click({"type": "slot", "slot_kind": "skill", "slot_idx": 2})
-		check("劍士_2" in scene.party[0]["skills"], "點格子裝上技能")
+		check("劍士_2" in scene.party[0]["skills"], "點選技能直接裝上（無序集合）")
+		scene._handle_icon_click({"type": "skill", "id": "劍士_2", "label": "側步"})
+		check("劍士_2" not in scene.party[0]["skills"], "再點技能直接卸下")
+		scene._handle_icon_click({"type": "passive", "id": "passive_atk", "label": "攻擊強化"})
+		check("passive_atk" in scene.party[0]["skills"], "點選被動直接裝上")
 		# 拖曳道具進格子（模擬放開位置在道具格上）
 		scene.loadout_tab = "items"
 		scene.inventory["steel_sword"] = 1
