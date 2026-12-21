@@ -14,15 +14,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Decode assets (base64 text pack)
         run: |
-          python3 - <<'PY'
-          import base64, glob, os
-          for f in glob.glob('assets-b64/**/*.b64.txt', recursive=True):
-              lines = open(f).read().splitlines()
-              target = lines[0]
-              os.makedirs(os.path.dirname(target), exist_ok=True)
-              open(target, 'wb').write(base64.b64decode(''.join(lines[1:])))
-          print('assets decoded')
-          PY
+          find assets-b64 -name '*.b64.txt' | while read f; do
+            target=$(head -n 1 "$f")
+            mkdir -p "$(dirname "$target")"
+            tail -n +2 "$f" | base64 -d > "$target"
+          done
+          echo "assets decoded: $(find prototype/assets -type f | wc -l) files"
       - name: Setup export templates
         run: |
           set -eu
@@ -47,11 +44,7 @@ jobs:
               else
                 wget -O "$TMPDIR_TPZ/templates.tpz" "$TPZ_URL"
               fi
-              if command -v unzip >/dev/null 2>&1; then
-                unzip -o -q "$TMPDIR_TPZ/templates.tpz" -d "$TMPDIR_TPZ"
-              else
-                python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$TMPDIR_TPZ/templates.tpz" "$TMPDIR_TPZ"
-              fi
+              unzip -o -q "$TMPDIR_TPZ/templates.tpz" -d "$TMPDIR_TPZ"
               cp -r "$TMPDIR_TPZ/templates/." "$DEST/"
             fi
           fi
