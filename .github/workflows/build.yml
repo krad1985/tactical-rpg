@@ -12,6 +12,17 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
+      - name: Decode assets (base64 text pack)
+        run: |
+          python3 - <<'PY'
+          import base64, glob, os
+          for f in glob.glob('assets-b64/**/*.b64.txt', recursive=True):
+              lines = open(f).read().splitlines()
+              target = lines[0]
+              os.makedirs(os.path.dirname(target), exist_ok=True)
+              open(target, 'wb').write(base64.b64decode(''.join(lines[1:])))
+          print('assets decoded')
+          PY
       - name: Setup export templates
         run: |
           set -eu
@@ -64,6 +75,7 @@ jobs:
       - name: Export Windows
         run: |
           mkdir -p build
+          godot --headless --path prototype --import
           godot --headless --path prototype --export-release "Windows Desktop" ../build/tactical-rpg.exe
           ls -lh build/
       - name: Release
