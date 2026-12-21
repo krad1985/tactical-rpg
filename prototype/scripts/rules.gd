@@ -1773,7 +1773,7 @@ static func pierce_arrow_units(map_rows: Array, caster: Dictionary, units: Array
 ## 火油瓶專精加強（ITEMS.md）：只有元素法師裝備時加強火系技能
 ## （傷害+30%、燃燒持續+1回合）；非專精者裝火油瓶是工具基本效果、不加強火花。
 static func fire_oil_enhanced(caster: Dictionary) -> bool:
-	return String(caster.get("job", "")) == "元素法師" and "fire_oil" in caster.get("items", [])
+	return job_matches(caster, "元素法師") and "fire_oil" in caster.get("items", [])
 
 ## 火花可選格：射程1-2（曼哈頓）、非牆格、直線不被城牆阻擋，且格上有敵人
 ## （低火傷害＋點燃該格）或為無人站的草地／森林格（只點燃地形）；
@@ -1799,7 +1799,7 @@ static func fire_spark_tiles(map_rows: Array, unit: Dictionary, units: Array = [
 ## 冰凍裝置專精加強（ITEMS.md）：只有元素法師裝備時加強冰系技能
 ## （傷害+30%、凍結地形持續+1回合）；非專精者裝冰凍裝置是工具基本效果、不加強冰錐。
 static func freeze_device_enhanced(caster: Dictionary) -> bool:
-	return String(caster.get("job", "")) == "元素法師" and "freeze_device" in caster.get("items", [])
+	return job_matches(caster, "元素法師") and "freeze_device" in caster.get("items", [])
 
 const ICE_SLOW := 2 # 冰錐緩速移動下降量（同釘足箭，待平衡；持續1回合）
 
@@ -2161,6 +2161,20 @@ const HEAVY_TOOL_TRAP_DAMAGE := 20 # 設計200／原型20（待平衡）
 const HOOK_PULL := 3
 const HOOK_MAX_RANGE := 5 # 設計未寫射程，比繩索多1格（解讀待使用者確認）
 
+## 特殊職業視同對應職業（工具專精加強）：劍聖=劍士、聖女=治療師/祝福者、大魔導=元素法師
+static func job_matches(caster: Dictionary, job: String) -> bool:
+	var j := String(caster.get("job", ""))
+	if j == job:
+		return true
+	match j:
+		"劍聖":
+			return job == "劍士"
+		"聖女":
+			return job in ["治療師", "祝福者"]
+		"大魔導":
+			return job == "元素法師"
+	return false
+
 static func tool_def(tool_id: String) -> Dictionary:
 	return TOOLS.get(tool_id, {})
 
@@ -2174,7 +2188,11 @@ static func usable_tools(unit: Dictionary) -> Array:
 		if tool_id not in unit.get("items", []):
 			continue
 		var def: Dictionary = TOOLS[tool_id]
-		if String(unit.get("job", "")) in def["jobs"]:
+		var job_ok := false
+		for jb in def["jobs"]:
+			if job_matches(unit, jb):
+				job_ok = true
+		if job_ok:
 			var has_skill := false
 			for sid in def["skills"]:
 				if sid in unit.get("skills", []):
@@ -2666,7 +2684,7 @@ static func revive_hp(unit: Dictionary) -> int:
 const HOLY_TURNS := 2
 
 static func heal_totem_enhanced(caster: Dictionary) -> bool:
-	return String(caster.get("job", "")) == "治療師" and "heal_totem" in caster.get("items", [])
+	return job_matches(caster, "治療師") and "heal_totem" in caster.get("items", [])
 
 static func holy_turns(caster: Dictionary) -> int:
 	return HOLY_TURNS + 1 if heal_totem_enhanced(caster) else HOLY_TURNS

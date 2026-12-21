@@ -5,14 +5,14 @@ extends RefCounted
 const ORIGINAL_TEAM := [
 	{"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": "隊長。隱瞞身分離家歷練的侯爵家三子。"},
 	{"name": "巴爾特", "branch": "近戰", "job": "重裝", "bg": "退役衛兵，年紀最長，話少可靠。"},
-	{"name": "米菈", "branch": "遠攻", "job": "弓手", "bg": "獵戶出身，消息靈通，想靠對抗賽出名。"},
+	{"name": "米菈", "branch": "遠攻", "job": "弓手", "bg": "獵戶出身，消息靈通，想靠決定賽出名。"},
 	{"name": "希雅", "branch": "輔助", "job": "治療師", "bg": "神殿修女出身，管帳與後勤。"},
 ]
 
 const RECRUIT_POOL := [
 	{"name": "諾亞", "branch": "遠攻", "job": "元素法師", "bg": "學院退學生，理論派，想用實戰證明論文。"},
 	{"name": "芙蕾", "branch": "遠攻", "job": "元素法師", "bg": "流浪魔術師，招式華麗，為知名度與酒錢而來。"},
-	{"name": "奧托", "branch": "輔助", "job": "祝福者", "bg": "吟遊詩人，想把對抗賽寫成史詩。"},
+	{"name": "奧托", "branch": "輔助", "job": "祝福者", "bg": "吟遊詩人，想把決定賽寫成史詩。"},
 	{"name": "維拉", "branch": "輔助", "job": "詛咒師", "bg": "藥草師，說話刻薄但可靠，需要獎金買藥材。"},
 	{"name": "賽恩", "branch": "近戰", "job": "狂戰", "bg": "傭兵出身，豪爽好戰，單純想跟強者打。"},
 	{"name": "琳恩", "branch": "遠攻", "job": "弓手", "bg": "邊境巡林客，沉穩寡言，擅長地形。"},
@@ -83,8 +83,24 @@ static func _shuffle(arr: Array, rng: RandomNumberGenerator) -> void:
 		arr[i] = arr[j]
 		arr[j] = tmp
 
-## 特殊人才（支線招募，原型先奧蘭多）
-const ORLANDO := {"name": "奧蘭多", "branch": "近戰", "job": "劍士", "bg": "退休劍聖，在城鎮開小酒館，被年輕隊伍的熱情打動而復出。"}
+## 特殊人才（支線招募）：地點拜訪＋賽程進度解鎖，不隨機；決賽後不再觸發。
+## 解鎖時機（2026-12-20 特殊人才系統定）：奧蘭多第1輪主戰鬥後（小酒館）、
+## 艾莉絲第2輪後（旅店）、薇爾丹蒂第3輪後（洞窟深處）；錯過該次停留之後仍可完成，
+## 開放至決賽前最後一次城鎮（round_idx<=4）。加入經驗依解鎖輪次給，避免等級落差過大。
+const ORLANDO := {"id": "orlando", "name": "奧蘭多", "branch": "近戰", "job": "劍聖", "bg": "退休劍聖，在城鎮開小酒館，被年輕隊伍的熱情打動而復出。", "place": "小酒館", "unlock_round": 1, "scene_a": "29_a", "scene_b": "29_b", "join_exp": 1000, "hint": "米菈：聽說小酒館的湯很好喝，老闆以前好像很厲害。", "intro": "打完一場，大家來小酒館吃頓熱的。老闆奧蘭多端上湯，順手把大家的杯子都添滿。"}
+const ALICE := {"id": "alice", "name": "艾莉絲", "branch": "輔助", "job": "聖女", "bg": "旅店幫忙的女僕，做事完美無缺；其實是被召喚的最強聖女，治療與祝福兼備。", "place": "旅店", "unlock_round": 2, "scene_a": "28_a", "scene_b": "28_b", "join_exp": 3250, "hint": "希雅：旅店那位女僕做事很俐落，聽說附近的人受傷都先找她。", "intro": "回旅店休息。後巷傳來木箱倒下的聲音，還有人喊痛。"}
+const VERDANDI := {"id": "verdandi", "name": "薇爾丹蒂", "branch": "遠攻", "job": "大魔導", "bg": "隱居洞窟深處的大魔導，通過她的考驗才願意加入；元素法術是全隊天花板。", "place": "洞窟深處", "unlock_round": 3, "scene_a": "30_a", "scene_b": "30_b", "join_exp": 6500, "hint": "米菈：洞窟練習場深處好像住著人，獵戶說別隨便靠近。", "intro": "往洞窟練習場深處走。石壁旁有小爐，蘑菇湯的味道飄出來。"}
+const SPECIAL_TALENTS := [ORLANDO, ALICE, VERDANDI]
+
+static func talent_by_id(talent_id: String) -> Dictionary:
+	for t in SPECIAL_TALENTS:
+		if t["id"] == talent_id:
+			return t
+	return {}
+
+## 是否可拜訪：已解鎖、未完成、未在隊伍、決賽前（round_idx 為下一場主戰鬥索引，決賽=4）
+static func talent_available(talent: Dictionary, round_idx: int, done_map: Dictionary, party_names: Array) -> bool:
+	return round_idx >= int(talent["unlock_round"]) and round_idx <= 4 and not bool(done_map.get(talent["id"], false)) and talent["name"] not in party_names
 
 ## 風格隊生成：隊名/隊長固定，核心職業保證，其餘隨機湊滿6人；技能階級上限依輪次。
 const TEAM_DEFS := {

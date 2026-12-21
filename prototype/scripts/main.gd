@@ -41,7 +41,7 @@ const MAP_FOREST := [
 	"..FF....FF..",
 	".FFFF..FFFF.",
 	"..FF..GG..F.",
-	".F.GG.FF...F.",
+	".F.GG.FF...F",
 	".....FF.....",
 	".F...FF.GG.F",
 	"..F..GG..FF.",
@@ -78,6 +78,351 @@ const TERRAIN_COLORS := {
 	"R": Color(0.45, 0.42, 0.40),
 	"W": Color(0.30, 0.50, 0.75),
 }
+## 地形圖磚（美術第8批：擂台＋森林；第9批：湖邊＋山地；第10批：平原＋洞窟，沒有圖磚就維持色塊＋形狀）
+const TILE_PATHS := {
+	"arena": {
+		".": ["res://assets/tiles/arena-floor-a-v1.webp", "res://assets/tiles/arena-floor-b-v1.webp"],
+		"F": ["res://assets/tiles/arena-forest-v2.webp"],
+		"R": ["res://assets/tiles/arena-rock-v1.webp"],
+		"W": ["res://assets/tiles/arena-water-v1.webp"],
+	},
+	"forest": {
+		".": ["res://assets/tiles/forest-ground-b-v1.webp", "res://assets/tiles/forest-ground-a-v1.webp", "res://assets/tiles/forest-dirt-v1.webp"],
+		"G": ["res://assets/tiles/forest-grass-v1.webp"],
+		"F": ["res://assets/tiles/forest-tree-a-v1.webp", "res://assets/tiles/forest-tree-b-v1.webp"],
+	},
+	"lake": {
+		".": ["res://assets/tiles/lake-ground-a-v1.webp", "res://assets/tiles/lake-shore-v1.webp"],
+		"F": ["res://assets/tiles/lake-tree-a-v2.webp", "res://assets/tiles/lake-tree-b-v2.webp"],
+		"W": ["res://assets/tiles/lake-water-a-v1.webp", "res://assets/tiles/lake-water-b-v1.webp"],
+	},
+	"mountain": {
+		".": ["res://assets/tiles/mountain-ground-a-v1.webp", "res://assets/tiles/mountain-gravel-v1.webp", "res://assets/tiles/mountain-drygrass-v1.webp"],
+		"R": ["res://assets/tiles/mountain-rock-a-v1.webp", "res://assets/tiles/mountain-rock-b-v1.webp", "res://assets/tiles/mountain-rock-c-v1.webp"],
+	},
+	"plains": {
+		".": ["res://assets/tiles/plains-ground-a-v1.webp", "res://assets/tiles/plains-ground-b-v1.webp", "res://assets/tiles/plains-dirt-v1.webp"],
+		"G": ["res://assets/tiles/plains-grass-v1.webp"],
+		"F": ["res://assets/tiles/plains-tree-a-v1.webp", "res://assets/tiles/plains-tree-b-v1.webp"],
+	},
+	"cave": {
+		".": ["res://assets/tiles/cave-floor-a-v1.webp", "res://assets/tiles/cave-floor-b-v1.webp", "res://assets/tiles/cave-rubble-v1.webp"],
+		"R": ["res://assets/tiles/cave-rock-a-v1.webp", "res://assets/tiles/cave-rock-b-v1.webp", "res://assets/tiles/cave-rock-c-v1.webp"],
+	},
+}
+var tile_tex_cache: Dictionary = {}
+
+## 整圖地圖（2026-12-21 六場地整圖重繪正式啟用）：整張生成美化的背景圖，格線／範圍／單位照舊疊加。
+## 圖磚素材保留作備援，use_fullimage_map=false 可切回圖磚版。
+const MAP_BG_PATHS := {
+	"arena": "res://assets/maps/arena-fullimage-v1.webp",
+	"forest": "res://assets/maps/forest-fullimage-v1.webp",
+	"lake": "res://assets/maps/lake-fullimage-v1.webp",
+	"mountain": "res://assets/maps/mountain-fullimage-v1.webp",
+	"plains": "res://assets/maps/plains-fullimage-v1.webp",
+	"cave": "res://assets/maps/cave-fullimage-v1.webp",
+}
+var use_fullimage_map := true
+var map_bg_cache: Dictionary = {}
+
+func _map_bg_texture() -> Texture2D:
+	if not use_fullimage_map:
+		return null
+	var theme := _map_theme()
+	if theme not in MAP_BG_PATHS:
+		return null
+	if theme not in map_bg_cache:
+		var path := String(MAP_BG_PATHS[theme])
+		map_bg_cache[theme] = load(path) if ResourceLoader.exists(path) else null
+	return map_bg_cache[theme]
+
+## 目前戰鬥地圖主題：教學戰擂台、外出平原／洞窟、正式戰依場地（森林／湖邊／山地）；其餘回空字串走舊色塊
+func _map_theme() -> String:
+	if battle_kind == "tutorial":
+		return "arena"
+	if battle_kind == "outside_plains":
+		return "plains"
+	if battle_kind == "outside_cave":
+		return "cave"
+	if battle_kind == "main" and round_idx < schedule.size():
+		match String(schedule[round_idx].get("venue", "")):
+			"森林":
+				return "forest"
+			"湖邊":
+				return "lake"
+			"山地":
+				return "mountain"
+	return ""
+
+## 依座標決定圖磚變體（固定雜湊，同一格每次都同一張）：擂台外圈深色石板、森林地面混土路、
+## 湖邊地面偶見沙岸、水面偶見淺水荷葉、山地地面偶見碎石／乾草、平原地面偶見花草／土路、
+## 洞窟地面偶見深色石板／碎石（變體太頻繁會斑駁或誤認地形）
+func _tile_texture(theme: String, ch: String, x: int, y: int, map_size: Vector2i) -> Texture2D:
+	if theme == "" or theme not in TILE_PATHS or ch not in TILE_PATHS[theme]:
+		return null
+	var variants: Array = TILE_PATHS[theme][ch]
+	var idx := 0
+	var h := absi(x * 7 + y * 13)
+	if theme == "arena" and ch == ".":
+		idx = 1 if (x == 0 or y == 0 or x == map_size.x - 1 or y == map_size.y - 1) else 0
+	elif theme == "forest" and ch == ".":
+		idx = 2 if h % 11 == 0 else (1 if h % 5 == 0 else 0)
+	elif theme == "lake" and ch == ".":
+		idx = 1 if h % 9 == 0 else 0
+	elif theme == "lake" and ch == "W":
+		idx = 1 if (x * 3 + y * 11) % 7 == 0 else 0
+	elif theme == "mountain" and ch == ".":
+		idx = 2 if h % 11 == 0 else (1 if (x * 11 + y * 5) % 8 == 0 else 0)
+	elif theme == "plains" and ch == ".":
+		# 土路用乘法雜湊：線性雜湊係數與格距同倍數時會整排／整列出現
+		idx = 2 if absi((x * 73856093) ^ (y * 19349663)) % 13 == 0 else (1 if h % 5 == 0 else 0)
+	elif theme == "cave" and ch == ".":
+		idx = 2 if h % 11 == 0 else (1 if absi((x * 73856093) ^ (y * 19349663)) % 7 == 0 else 0)
+	elif variants.size() > 1:
+		idx = h % variants.size()
+	var path := String(variants[idx])
+	if path not in tile_tex_cache:
+		tile_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return tile_tex_cache[path]
+
+## 地圖單位圖（美術第2批原團隊4人＋第3批招募池近戰4人＋第4批招募池遠攻4人；其他角色之後小批補上，沒有單位圖就維持色圓＋首字）
+const UNIT_PATHS := {
+	"洛恩": "res://assets/units/lorn-unit-v2.webp",
+	"巴爾特": "res://assets/units/balt-unit-v1.webp",
+	"米菈": "res://assets/units/mira-unit-v2.webp",
+	"希雅": "res://assets/units/shia-unit-v1.webp",
+	"賽恩": "res://assets/units/sain-unit-v1.webp",
+	"葛倫": "res://assets/units/glenn-unit-v1.webp",
+	"塔妮亞": "res://assets/units/tania-unit-v1.webp",
+	"尤金": "res://assets/units/eugene-unit-v1.webp",
+	"諾亞": "res://assets/units/noah-unit-v1.webp",
+	"芙蕾": "res://assets/units/fray-unit-v1.webp",
+	"琳恩": "res://assets/units/lynn-unit-v1.webp",
+	"柯爾": "res://assets/units/cole-unit-v1.webp",
+	"奧托": "res://assets/units/otto-unit-v1.webp",
+	"維拉": "res://assets/units/vera-unit-v1.webp",
+	"莉瑟": "res://assets/units/lise-unit-v1.webp",
+	"馬可": "res://assets/units/marco-unit-v1.webp",
+	"艾莉絲": "res://assets/units/alice-unit-v1.webp",
+	"奧蘭多": "res://assets/units/orlando-unit-v1.webp",
+	"薇爾丹蒂": "res://assets/units/verdandi-unit-v2.webp",
+	"葛拉漢": "res://assets/units/graham-unit-v1.webp",
+	"賽拉斯": "res://assets/units/silas-unit-v1.webp",
+	"莫爾嘉娜": "res://assets/units/morgana-unit-v1.webp",
+	"凱伊": "res://assets/units/kai-unit-v1.webp",
+	"瑟琳娜": "res://assets/units/serena-unit-v1.webp",
+}
+var unit_tex_cache: Dictionary = {}
+## 白框貼紙（2026-12-21 正式啟用純白框）：0=關閉（原圖）、1=純白框、2=陣營色細邊＋白框。
+## 素材由 tools/make_unit_sticker.py 預處理至 assets/units-sticker/，不覆蓋原圖。
+var unit_sticker_mode := 1
+
+func _unit_texture(unit_name: String, team: String = "") -> Texture2D:
+	if unit_name not in UNIT_PATHS:
+		return null
+	var path := String(UNIT_PATHS[unit_name])
+	if unit_sticker_mode > 0:
+		var stem := path.get_file().trim_suffix(".webp")
+		var suffix := "white" if unit_sticker_mode == 1 else ("ally" if team == "ally" else "enemy")
+		path = "res://assets/units-sticker/%s-%s.webp" % [stem, suffix]
+	if path not in unit_tex_cache:
+		unit_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return unit_tex_cache[path]
+
+## 技能圖示（美術第12批：近戰三職業21招＋遠攻三職業21招；鍵為實作 id，沒有圖示的技能維持純文字，輔助之後小批補上）
+const SKILL_ICON_PATHS := {
+	"shield_bash": "res://assets/icons/skill-shield-bash-v1.webp",
+	"stance": "res://assets/icons/skill-stance-v1.webp",
+	"taunt": "res://assets/icons/skill-taunt-v1.webp",
+	"cover": "res://assets/icons/skill-cover-v1.webp",
+	"iron_push": "res://assets/icons/skill-iron-push-v1.webp",
+	"immovable": "res://assets/icons/skill-immovable-v1.webp",
+	"city_wall": "res://assets/icons/skill-city-wall-v1.webp",
+	"roar": "res://assets/icons/skill-roar-v1.webp",
+	"reckless_strike": "res://assets/icons/skill-reckless-strike-v1.webp",
+	"leap_strike": "res://assets/icons/skill-leap-strike-v1.webp",
+	"whirlwind": "res://assets/icons/skill-whirlwind-v1.webp",
+	"blood_rage": "res://assets/icons/skill-blood-rage-v1.webp",
+	"grapple_throw": "res://assets/icons/skill-grapple-throw-v1.webp",
+	"asura_field": "res://assets/icons/skill-asura-field-v1.webp",
+	"thrust": "res://assets/icons/skill-thrust-v1.webp",
+	"sidestep": "res://assets/icons/skill-sidestep-v1.webp",
+	"armor_break": "res://assets/icons/skill-armor-break-v1.webp",
+	"swallow_return": "res://assets/icons/skill-swallow-return-v1.webp",
+	"gale_combo": "res://assets/icons/skill-gale-combo-v1.webp",
+	"sword_wave": "res://assets/icons/skill-sword-wave-v1.webp",
+	"musou_blade": "res://assets/icons/skill-musou-blade-v1.webp",
+	"aim": "res://assets/icons/skill-aim-v1.webp",
+	"lob": "res://assets/icons/skill-lob-v1.webp",
+	"pin_arrow": "res://assets/icons/skill-pin-arrow-v1.webp",
+	"double_arrow": "res://assets/icons/skill-double-arrow-v1.webp",
+	"blast_arrow": "res://assets/icons/skill-blast-arrow-v1.webp",
+	"pierce_arrow": "res://assets/icons/skill-pierce-arrow-v1.webp",
+	"rain_arrow": "res://assets/icons/skill-rain-arrow-v1.webp",
+	"fire_spark": "res://assets/icons/skill-fire-spark-v1.webp",
+	"ice_cone": "res://assets/icons/skill-ice-cone-v1.webp",
+	"lightning_chain": "res://assets/icons/skill-lightning-chain-v1.webp",
+	"earth_wall": "res://assets/icons/skill-earth-wall-v1.webp",
+	"flame_cross": "res://assets/icons/skill-flame-cross-v1.webp",
+	"blizzard": "res://assets/icons/skill-blizzard-v1.webp",
+	"meteor": "res://assets/icons/skill-meteor-v1.webp",
+	"sprint": "res://assets/icons/skill-sprint-v1.webp",
+	"mark": "res://assets/icons/skill-mark-v1.webp",
+	"retreat_shot": "res://assets/icons/skill-retreat-shot-v1.webp",
+	"trap": "res://assets/icons/skill-trap-v1.webp",
+	"forest_hide": "res://assets/icons/skill-forest-hide-v1.webp",
+	"suppression_shot": "res://assets/icons/skill-suppression-shot-v1.webp",
+	"hunting_ground": "res://assets/icons/skill-hunting-ground-v1.webp",
+	"minor_heal": "res://assets/icons/skill-minor-heal-v1.webp",
+	"purify": "res://assets/icons/skill-purify-v1.webp",
+	"heal": "res://assets/icons/skill-heal-v1.webp",
+	"sanctuary": "res://assets/icons/skill-sanctuary-v1.webp",
+	"cross_heal": "res://assets/icons/skill-cross-heal-v1.webp",
+	"revive": "res://assets/icons/skill-revive-v1.webp",
+	"holy_field": "res://assets/icons/skill-holy-field-v1.webp",
+	"inspire": "res://assets/icons/skill-inspire-v1.webp",
+	"swift_blessing": "res://assets/icons/skill-swift-blessing-v1.webp",
+	"aegis_blessing": "res://assets/icons/skill-aegis-blessing-v1.webp",
+	"chain_blessing": "res://assets/icons/skill-chain-blessing-v1.webp",
+	"mana_song": "res://assets/icons/skill-mana-song-v1.webp",
+	"re_action": "res://assets/icons/skill-re-action-v1.webp",
+	"hero_epic": "res://assets/icons/skill-hero-epic-v1.webp",
+	"weaken": "res://assets/icons/skill-weaken-v1.webp",
+	"slow_curse": "res://assets/icons/skill-slow-curse-v1.webp",
+	"poison_fog": "res://assets/icons/skill-poison-fog-v1.webp",
+	"silence": "res://assets/icons/skill-silence-v1.webp",
+	"confusion": "res://assets/icons/skill-confusion-v1.webp",
+	"decay_field": "res://assets/icons/skill-decay-field-v1.webp",
+	"fate_reversal": "res://assets/icons/skill-fate-reversal-v1.webp",
+}
+var skill_icon_cache: Dictionary = {}
+
+func _skill_icon_texture(impl_id: String) -> Texture2D:
+	if impl_id not in SKILL_ICON_PATHS:
+		return null
+	if impl_id not in skill_icon_cache:
+		var path := String(SKILL_ICON_PATHS[impl_id])
+		skill_icon_cache[impl_id] = load(path) if ResourceLoader.exists(path) else null
+	return skill_icon_cache[impl_id]
+
+## 被動圖示（美術第14批：被動18種；鍵為被動 id）
+const PASSIVE_ICON_PATHS := {
+	"passive_atk": "res://assets/icons/passive-atk-v1.webp",
+	"passive_hp": "res://assets/icons/passive-hp-v1.webp",
+	"passive_forest_walk": "res://assets/icons/passive-forest-walk-v1.webp",
+	"passive_grass_wind": "res://assets/icons/passive-grass-wind-v1.webp",
+	"passive_kill_mp": "res://assets/icons/passive-kill-mp-v1.webp",
+	"passive_heal_up": "res://assets/icons/passive-heal-up-v1.webp",
+	"passive_mp": "res://assets/icons/passive-mp-v1.webp",
+	"passive_def": "res://assets/icons/passive-def-v1.webp",
+	"passive_water": "res://assets/icons/passive-water-v1.webp",
+	"passive_rock": "res://assets/icons/passive-rock-v1.webp",
+	"passive_counter": "res://assets/icons/passive-counter-v1.webp",
+	"passive_lowhp": "res://assets/icons/passive-lowhp-v1.webp",
+	"passive_move": "res://assets/icons/passive-move-v1.webp",
+	"passive_allround": "res://assets/icons/passive-allround-v1.webp",
+	"passive_burn_resist": "res://assets/icons/passive-burn-resist-v1.webp",
+	"passive_terrain_free": "res://assets/icons/passive-terrain-free-v1.webp",
+	"passive_first_strike": "res://assets/icons/passive-first-strike-v1.webp",
+	"passive_regen": "res://assets/icons/passive-regen-v1.webp",
+}
+var passive_icon_cache: Dictionary = {}
+
+func _passive_icon_texture(passive_id: String) -> Texture2D:
+	if passive_id not in PASSIVE_ICON_PATHS:
+		return null
+	if passive_id not in passive_icon_cache:
+		var path := String(PASSIVE_ICON_PATHS[passive_id])
+		passive_icon_cache[passive_id] = load(path) if ResourceLoader.exists(path) else null
+	return passive_icon_cache[passive_id]
+
+## 道具圖示（美術第13批一般道具60件＋第14批成就道具8件；鍵為道具 id）
+const ITEM_ICON_PATHS := {
+	"iron_sword": "res://assets/icons/item-iron-sword-v1.webp",
+	"steel_sword": "res://assets/icons/item-steel-sword-v1.webp",
+	"mithril_sword": "res://assets/icons/item-mithril-sword-v1.webp",
+	"battle_axe": "res://assets/icons/item-battle-axe-v1.webp",
+	"wood_shield": "res://assets/icons/item-wood-shield-v1.webp",
+	"iron_shield": "res://assets/icons/item-iron-shield-v1.webp",
+	"hunting_bow": "res://assets/icons/item-hunting-bow-v1.webp",
+	"long_bow": "res://assets/icons/item-long-bow-v1.webp",
+	"elf_bow": "res://assets/icons/item-elf-bow-v1.webp",
+	"apprentice_staff": "res://assets/icons/item-apprentice-staff-v1.webp",
+	"element_staff": "res://assets/icons/item-element-staff-v1.webp",
+	"star_staff": "res://assets/icons/item-star-staff-v1.webp",
+	"apprentice_heal_staff": "res://assets/icons/item-apprentice-heal-staff-v1.webp",
+	"holy_heal_staff": "res://assets/icons/item-holy-heal-staff-v1.webp",
+	"life_staff": "res://assets/icons/item-life-staff-v1.webp",
+	"bless_talisman": "res://assets/icons/item-bless-talisman-v1.webp",
+	"curse_talisman": "res://assets/icons/item-curse-talisman-v1.webp",
+	"purify_talisman": "res://assets/icons/item-purify-talisman-v1.webp",
+	"cloth": "res://assets/icons/item-cloth-v1.webp",
+	"silk_robe": "res://assets/icons/item-silk-robe-v1.webp",
+	"leather": "res://assets/icons/item-leather-v1.webp",
+	"hard_leather": "res://assets/icons/item-hard-leather-v1.webp",
+	"travel_cloak": "res://assets/icons/item-travel-cloak-v1.webp",
+	"amulet": "res://assets/icons/item-amulet-v1.webp",
+	"royal_badge": "res://assets/icons/item-royal-badge-v1.webp",
+	"shadow_cloth": "res://assets/icons/item-shadow-cloth-v1.webp",
+	"chainmail": "res://assets/icons/item-chainmail-v1.webp",
+	"scale_mail": "res://assets/icons/item-scale-mail-v1.webp",
+	"plate": "res://assets/icons/item-plate-v1.webp",
+	"knight_armor": "res://assets/icons/item-knight-armor-v1.webp",
+	"magic_spring": "res://assets/icons/item-magic-spring-v1.webp",
+	"clear_spring": "res://assets/icons/item-clear-spring-v1.webp",
+	"mana_stone": "res://assets/icons/item-mana-stone-v1.webp",
+	"dim_mana_stone": "res://assets/icons/item-dim-mana-stone-v1.webp",
+	"resonance_stone": "res://assets/icons/item-resonance-stone-v1.webp",
+	"earth_heart": "res://assets/icons/item-earth-heart-v1.webp",
+	"poison_arrow": "res://assets/icons/item-poison-arrow-v1.webp",
+	"pierce_arrow": "res://assets/icons/item-pierce-arrow-v1.webp",
+	"fire_arrow": "res://assets/icons/item-fire-arrow-v1.webp",
+	"wind_boots": "res://assets/icons/item-wind-boots-v1.webp",
+	"thorn_armor": "res://assets/icons/item-thorn-armor-v1.webp",
+	"vampire_fang": "res://assets/icons/item-vampire-fang-v1.webp",
+	"calm_heart": "res://assets/icons/item-calm-heart-v1.webp",
+	"phoenix_feather": "res://assets/icons/item-phoenix-feather-v1.webp",
+	"far_sight_lens": "res://assets/icons/item-far-sight-lens-v1.webp",
+	"scope": "res://assets/icons/item-scope-v1.webp",
+	"hunter_badge": "res://assets/icons/item-hunter-badge-v1.webp",
+	"hourglass": "res://assets/icons/item-hourglass-v1.webp",
+	"lucky_dice": "res://assets/icons/item-lucky-dice-v1.webp",
+	"wind_wings": "res://assets/icons/item-wind-wings-v1.webp",
+	"trap_tool": "res://assets/icons/item-trap-tool-v1.webp",
+	"smoke_tool": "res://assets/icons/item-smoke-tool-v1.webp",
+	"rope": "res://assets/icons/item-rope-v1.webp",
+	"barricade_tool": "res://assets/icons/item-barricade-tool-v1.webp",
+	"fire_oil": "res://assets/icons/item-fire-oil-v1.webp",
+	"freeze_device": "res://assets/icons/item-freeze-device-v1.webp",
+	"heal_totem": "res://assets/icons/item-heal-totem-v1.webp",
+	"heavy_trap_tool": "res://assets/icons/item-heavy-trap-tool-v1.webp",
+	"dense_fog_device": "res://assets/icons/item-dense-fog-device-v1.webp",
+	"grapple_hook": "res://assets/icons/item-grapple-hook-v1.webp",
+	"iron_wall_emblem": "res://assets/icons/item-iron-wall-emblem-v1.webp",
+	"eagle_eye_lens": "res://assets/icons/item-eagle-eye-lens-v1.webp",
+	"space_badge": "res://assets/icons/item-space-badge-v1.webp",
+	"undefeated_banner": "res://assets/icons/item-undefeated-banner-v1.webp",
+	"wanbao": "res://assets/icons/item-wanbao-v1.webp",
+	"hunter_compass": "res://assets/icons/item-hunter-compass-v1.webp",
+	"dual_swordsman_proof": "res://assets/icons/item-dual-swordsman-proof-v1.webp",
+	"strongest_firepower": "res://assets/icons/item-strongest-firepower-v1.webp",
+}
+var item_icon_cache: Dictionary = {}
+
+func _item_icon_texture(item_id: String) -> Texture2D:
+	if item_id not in ITEM_ICON_PATHS:
+		return null
+	if item_id not in item_icon_cache:
+		var path := String(ITEM_ICON_PATHS[item_id])
+		item_icon_cache[item_id] = load(path) if ResourceLoader.exists(path) else null
+	return item_icon_cache[item_id]
+
+## 單位圖顯示框：高58（格64，寬約一格55%）、腳底落在格中心下28。
+## 貼紙版素材四周墊了40px（原圖512高），顯示高同比放大，人物本體大小不變。
+func _unit_sprite_rect(c: Vector2, tex: Texture2D) -> Rect2:
+	var h := 58.0 * (592.0 / 512.0) if unit_sticker_mode > 0 else 58.0
+	var w := h * float(tex.get_width()) / float(tex.get_height())
+	return Rect2(c + Vector2(-w / 2.0, 28.0 - h), Vector2(w, h))
 
 var units: Array = []
 var state := "select"
@@ -132,7 +477,9 @@ var drop_kind := ""  # 掉落來源戰鬥種類（結算時擷取，避免主戰
 var drop_round := 0  # 掉落來源輪次（決定稀有度權重）
 var battle_resolved := false
 var round_idx := 0
-var side_done := false
+var side_done := false  # 舊存檔相容（奧蘭多完成旗標）；三位特殊人才以 side_done_map 為準
+var side_done_map: Dictionary = {}  # 特殊人才 id -> true（進存檔）
+var side_talent_id := ""  # 地點拜訪邀請畫面目前的人才（決定背景：酒館／洞窟）
 var deployed: Array = []
 var pre_battle: Dictionary = {}
 var boss_pres_skip := false
@@ -319,7 +666,7 @@ func _make_units() -> void:
 
 func _make_ui() -> void:
 	var title := Label.new()
-	title.text = "最強冒險團對抗賽 — 擂台教學戰"
+	title.text = "最強冒險團決定賽 — 擂台教學戰"
 	title.position = Vector2(180, 16)
 	title.add_theme_font_size_override("font_size", 28)
 	add_child(title)
@@ -362,6 +709,7 @@ func _make_ui() -> void:
 	help_btn.position = Vector2(1140, 656)
 	help_btn.size = Vector2(110, 40)
 	help_btn.z_index = 51
+	_plain_button(help_btn)
 	help_btn.pressed.connect(func() -> void:
 		help_panel.visible = not help_panel.visible
 		help_btn.text = "收合" if help_panel.visible else "說明")
@@ -376,6 +724,7 @@ func _button(text: String, pos: Vector2, cb: Callable) -> Button:
 	b.text = text
 	b.position = pos
 	b.size = Vector2(190, 40)
+	_plain_button(b)
 	b.pressed.connect(cb)
 	add_child(b)
 	return b
@@ -404,6 +753,10 @@ func _rebuild_menu() -> void:
 	for sid in selected["skills"]:
 		var def: Dictionary = Rules.skill_def(sid)
 		var b := _menu_button("%s　MP %d%s" % [def["name"], def["mp"], "・不佔行動" if Rules.is_self_buff(sid) else ""], y, _on_skill_chosen.bind(sid), step - 4)
+		var sicon := _skill_icon_texture(sid)
+		if sicon != null:
+			b.icon = sicon
+			b.expand_icon = true
 		b.disabled = not Rules.can_use_skill(selected, sid) or sid == current_skill or (sid == "sprint" and moved)
 		b.tooltip_text = def["desc"] + ("（封魔中，不可使用技能）" if Rules.is_silenced(selected) else "") + ("（本回合已用過自 buff）" if Rules.is_self_buff(sid) and Rules.self_buff_used(selected) else "") + ("（已移動，疾走須在移動前施放）" if sid == "sprint" and moved else "")
 		y += step
@@ -425,6 +778,7 @@ func _menu_button(text: String, y: int, cb: Callable, h: int = 36) -> Button:
 	b.size = Vector2(400, h)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 17)
+	_plain_button(b)
 	b.pressed.connect(cb)
 	add_child(b)
 	menu_nodes.append(b)
@@ -537,8 +891,9 @@ func _refresh_info(u: Dictionary) -> void:
 			var pos := Vector2(830 + i * (box_w + 4), 262)
 			if i < items.size():
 				var it := Data.item_by_id(items[i])
-				var box := _icon_box(it["name"], pos, Vector2(box_w, 48), Color(0.55, 0.34, 0.14), Color(1, 0.85, 0.2) if it["kind"] == "achievement" else Color(0.9, 0.8, 0.4), 12,
-					{}, _item_tip(it), "", false, false)
+				var iicon := _item_icon_texture(it["id"])
+				var box := _icon_box("" if iicon != null else it["name"], pos, Vector2(box_w, 48), Color(0.55, 0.34, 0.14), Color(0.62, 0.52, 0.30) if it["kind"] == "achievement" else Color(0.48, 0.54, 0.68), 12,
+					{}, _item_tip(it), "", false, false, iicon)
 				battle_item_nodes.append(box)
 			else:
 				var box2 := _icon_box("空", pos, Vector2(box_w, 48), Color(0.20, 0.20, 0.24), Color(0.5, 0.5, 0.55), 12,
@@ -1813,16 +2168,18 @@ func _process(delta: float) -> void:
 	if dirty:
 		queue_redraw()
 
-func _draw() -> void:
-	if screen != "battle":
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.16, 0.18, 0.28))
-		draw_rect(Rect2(0, 560, 1280, 160), Color(0.24, 0.30, 0.24))
-		return
-	var s := Rules.map_size(map_rows)
+
+## 圖磚版地形繪製（整圖試驗關閉時走這裡）
+func _draw_tiles(s: Vector2i) -> void:
 	for y in range(s.y):
 		for x in range(s.x):
 			var ch := String(map_rows[y])[x]
 			var rect := Rect2(ORIGIN + Vector2(x, y) * TILE, Vector2(TILE, TILE))
+			var tile_tex := _tile_texture(_map_theme(), ch, x, y, s)
+			if tile_tex != null:
+				draw_texture_rect(tile_tex, rect, false)
+				draw_rect(rect, Color(0, 0, 0, 0.18), false, 1.0)
+				continue
 			draw_rect(rect, TERRAIN_COLORS[ch])
 			draw_rect(rect, Color(0, 0, 0, 0.25), false, 1.0)
 			if ch == "F":
@@ -1833,6 +2190,77 @@ func _draw() -> void:
 				draw_circle(rect.get_center() + Vector2(9, 2), 8, Color(0.50, 0.70, 0.33))
 			elif ch == "R":
 				draw_circle(rect.get_center(), 20, Color(0.55, 0.52, 0.50))
+
+## 場景背景（美術第15批：公會櫃台／城鎮／酒館／洞窟）；沒有對應背景的畫面維持深藍底
+const BG_PATHS := {
+	"guild": "res://assets/backgrounds/guild-counter-v1.webp",
+	"town": "res://assets/backgrounds/town-v1.webp",
+	"tavern": "res://assets/backgrounds/tavern-v1.webp",
+	"cave": "res://assets/backgrounds/cave-v1.webp",
+}
+## 背景壓暗倍率：原圖越亮壓越多，文字與面板才站得住（洞窟原圖已暗，少壓）
+const BG_DIM := {"guild": 0.62, "town": 0.52, "tavern": 0.68, "cave": 0.85}
+var bg_tex_cache: Dictionary = {}
+
+## 目前畫面要用哪張背景：城鎮選單＝城鎮、轉職／取名＝公會櫃台、
+## 對話依場景標題地點、地點拜訪邀請依人才（奧蘭多酒館／薇爾丹蒂洞窟，艾莉絲旅店無專屬圖維持深藍底）
+func _screen_bg_key() -> String:
+	match screen:
+		"town":
+			return "town"
+		"class_change", "party_name":
+			return "guild"
+		"side":
+			if side_talent_id == "orlando":
+				return "tavern"
+			if side_talent_id == "verdandi":
+				return "cave"
+		"dialogue":
+			var title := String(DialogueData.get_scene(dialogue_current_id).get("title", ""))
+			if "酒館" in title:
+				return "tavern"
+			if "洞窟" in title:
+				return "cave"
+			if "櫃台" in title or "名冊" in title:
+				return "guild"
+			# 城鎮桌邊／房間／旅店等室內場景不用城鎮街道圖，避免地點對不上，維持深藍底
+	return ""
+
+func _bg_texture(key: String) -> Texture2D:
+	if key not in BG_PATHS:
+		return null
+	if key not in bg_tex_cache:
+		var path := String(BG_PATHS[key])
+		bg_tex_cache[key] = load(path) if ResourceLoader.exists(path) else null
+	return bg_tex_cache[key]
+
+func _draw() -> void:
+	if screen != "battle":
+		var bg_key := _screen_bg_key()
+		var bg := _bg_texture(bg_key)
+		if bg != null:
+			var dim := float(BG_DIM.get(bg_key, 0.65))
+			draw_texture_rect(bg, Rect2(0, 0, 1280, 720), false, Color(dim, dim, dim * 1.08))
+			# 下半部再壓一層漸層，對話／選單區文字更穩
+			for i in range(12):
+				draw_rect(Rect2(0, 420 + i * 25, 1280, 25), Color(0.02, 0.04, 0.10, 0.04 + float(i) * 0.03))
+		else:
+			# 深藍底（介面皮膚第11批）
+			for i in range(24):
+				var t := float(i) / 23.0
+				draw_rect(Rect2(0, i * 30, 1280, 30), Color(0.05, 0.10, 0.26).lerp(Color(0.02, 0.05, 0.15), t))
+		draw_rect(Rect2(10, 10, 1260, 700), Color(0.79, 0.64, 0.15, 0.85), false, 2.0)
+		draw_rect(Rect2(16, 16, 1248, 688), Color(0.91, 0.78, 0.40, 0.45), false, 1.0)
+		return
+	var s := Rules.map_size(map_rows)
+	var map_bg := _map_bg_texture()
+	if map_bg != null:
+		draw_texture_rect(map_bg, Rect2(ORIGIN, Vector2(s) * TILE), false)
+		for gy in range(s.y):
+			for gx in range(s.x):
+				draw_rect(Rect2(ORIGIN + Vector2(gx, gy) * TILE, Vector2(TILE, TILE)), Color(0, 0, 0, 0.18), false, 1.0)
+	else:
+		_draw_tiles(s)
 	for p in burning.keys():
 		var brect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		draw_rect(brect, Color(1.0, 0.45, 0.10, 0.45))
@@ -2064,9 +2492,18 @@ func _draw() -> void:
 		var dcol: Color = u["color"]
 		dcol = dcol.lerp(Color.GRAY, 0.75)
 		dcol.a = 0.55
-		draw_circle(dc + Vector2(0, 10), 18, dcol)
-		draw_arc(dc + Vector2(0, 10), 18, 0, TAU, 24, Color(0.3, 0.3, 0.3, 0.8), 2.0)
-		draw_string(font, dc + Vector2(-24, 16), "倒", HORIZONTAL_ALIGNMENT_CENTER, 48, 16, Color(0.25, 0.25, 0.25))
+		var dtex := _unit_texture(String(u["name"]), String(u["team"]))
+		if dtex:
+			# 有單位圖：灰化側倒顯示
+			draw_set_transform(dc + Vector2(0, 12), -PI / 2.0, Vector2.ONE)
+			var dsize := _unit_sprite_rect(Vector2.ZERO, dtex).size
+			draw_texture_rect(dtex, Rect2(-dsize / 2.0, dsize), false, Color(0.78, 0.78, 0.78, 0.9))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_circle(dc + Vector2(0, 10), 21, Color(1, 1, 1, 0.85))
+			draw_circle(dc + Vector2(0, 10), 18, dcol)
+			draw_arc(dc + Vector2(0, 10), 21, 0, TAU, 24, Color(0.3, 0.3, 0.3, 0.8), 2.0)
+		draw_string(font, dc + Vector2(-24, -30), "倒", HORIZONTAL_ALIGNMENT_CENTER, 48, 16, Color(0.25, 0.25, 0.25))
 		draw_string(font, dc + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, Color(0.35, 0.35, 0.35))
 	for u in units:
 		if u["hp"] <= 0:
@@ -2077,8 +2514,25 @@ func _draw() -> void:
 			col = col.lerp(Color.GRAY, 0.65)
 		if Rules.hidden_active(map_rows, u):
 			col.a = 0.45 # 隱匿生效中半透明（仍看得見位置，但不可選為目標）
-		draw_circle(c, 24, col)
-		draw_arc(c, 24, 0, TAU, 32, Color.WHITE if u == selected else Color(0, 0, 0, 0.6), 3.0)
+		var tex := _unit_texture(String(u["name"]), String(u["team"]))
+		if tex:
+			# 腳下橢圓影子；選取中改金色橢圓框
+			draw_set_transform(c + Vector2(0, 27), 0.0, Vector2(1.0, 0.32))
+			draw_circle(Vector2.ZERO, 19, Color(0, 0, 0, 0.22))
+			if u == selected:
+				draw_arc(Vector2.ZERO, 21, 0, TAU, 32, Color(1.0, 0.85, 0.25), 4.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			var mod := Color.WHITE
+			if u["team"] == "ally" and u["acted"]:
+				mod = Color(0.58, 0.58, 0.58) # 已行動灰化
+			if Rules.hidden_active(map_rows, u):
+				mod.a = 0.45
+			draw_texture_rect(tex, _unit_sprite_rect(c, tex), false, mod)
+		else:
+			# 無單位圖的一般敵人：白框描邊與單位圖一致（選取時金框）
+			draw_circle(c, 27, Color.WHITE)
+			draw_circle(c, 24, col)
+			draw_arc(c, 27, 0, TAU, 32, Color(1.0, 0.85, 0.25) if u == selected else Color(0, 0, 0, 0.35), 2.0)
 		if int(u.get("immovable_turns", 0)) > 0:
 			draw_arc(c, 28, 0, TAU, 32, Color(0.95, 0.75, 0.2), 3.0)
 		if Rules.is_def_down(u):
@@ -2119,7 +2573,7 @@ func _draw() -> void:
 		if Rules.sidestep_pending(u):
 			buff_parts.append("側步待發")
 		if not buff_parts.is_empty():
-			draw_string(font, c + Vector2(-80, -44), " ".join(buff_parts), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.85, 0.45, 0.05))
+			draw_string(font, c + Vector2(-80, -54), " ".join(buff_parts), HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.85, 0.45, 0.05))
 		var debuff_parts: Array = []
 		if Rules.is_weakened(u):
 			debuff_parts.append("攻-%d" % Rules.atk_down_amount(u))
@@ -2135,12 +2589,14 @@ func _draw() -> void:
 			debuff_parts.append("衰防-%d" % Rules.decay_zone_amount(u, decay_zones))
 		if not debuff_parts.is_empty():
 			draw_string(font, c + Vector2(-48, 64), " ".join(debuff_parts), HORIZONTAL_ALIGNMENT_CENTER, 96, 14, Color(0.45, 0.20, 0.65))
-		draw_string(font, c + Vector2(-24, 6), String(u["name"]).substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 48, 20, Color.WHITE)
+		if not tex:
+			draw_string(font, c + Vector2(-24, 6), String(u["name"]).substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 48, 20, Color.WHITE)
+		draw_string_outline(font, c + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, 4, Color(1, 1, 1, 0.85))
 		draw_string(font, c + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, Color(0.1, 0.1, 0.1))
-		var bar := Rect2(c + Vector2(-24, -38), Vector2(48, 7))
+		var bar := Rect2(c + Vector2(-24, -45), Vector2(48, 7))
 		draw_rect(bar, Color(0.2, 0.2, 0.2))
 		draw_rect(Rect2(bar.position, Vector2(48.0 * u["hp"] / u["max_hp"], 7)), Color(0.3, 0.85, 0.35))
-		var mp_bar := Rect2(c + Vector2(-24, -30), Vector2(48, 5))
+		var mp_bar := Rect2(c + Vector2(-24, -37), Vector2(48, 5))
 		draw_rect(mp_bar, Color(0.2, 0.2, 0.2))
 		if u["max_mp"] > 0:
 			draw_rect(Rect2(mp_bar.position, Vector2(48.0 * u["mp"] / u["max_mp"], 5)), Color(0.3, 0.55, 1.0))
@@ -2155,31 +2611,197 @@ func _draw() -> void:
 		var won := Rules.check_victory(units) == "win"
 		draw_string(font, Vector2(440, 365), "勝利！" if won else "敗北…", HORIZONTAL_ALIGNMENT_CENTER, 400, 48, Color(1, 0.9, 0.4))
 
+## 橫向演出特效（美術第16批：9 類特效覆蓋全部技能／普攻／工具＋擂台舞台背景；
+## 攻擊姿勢依 DESIGN 用立繪切入＋前衝傾斜＋速度線，不做逐幀動畫）
+const PRES_BG_PATH := "res://assets/backgrounds/presentation-arena-v1.webp"
+const FX_PATHS := {
+	"slash": "res://assets/fx/fx-slash-v1.webp",
+	"arrow": "res://assets/fx/fx-arrow-v1.webp",
+	"fire": "res://assets/fx/fx-fire-v1.webp",
+	"ice": "res://assets/fx/fx-ice-v1.webp",
+	"lightning": "res://assets/fx/fx-lightning-v1.webp",
+	"earth": "res://assets/fx/fx-earth-v1.webp",
+	"heal": "res://assets/fx/fx-heal-v1.webp",
+	"buff": "res://assets/fx/fx-buff-v1.webp",
+	"curse": "res://assets/fx/fx-curse-v1.webp",
+}
+const SKILL_FX := {
+	"shield_bash": "slash", "stance": "earth", "taunt": "buff", "cover": "earth",
+	"iron_push": "earth", "immovable": "earth", "city_wall": "earth",
+	"roar": "buff", "reckless_strike": "slash", "leap_strike": "slash",
+	"whirlwind": "slash", "blood_rage": "buff", "grapple_throw": "slash", "asura_field": "slash",
+	"thrust": "slash", "sidestep": "buff", "armor_break": "slash", "swallow_return": "slash",
+	"gale_combo": "slash", "sword_wave": "slash", "musou_blade": "slash",
+	"aim": "buff", "lob": "arrow", "pin_arrow": "arrow", "double_arrow": "arrow",
+	"blast_arrow": "fire", "pierce_arrow": "arrow", "rain_arrow": "arrow",
+	"fire_spark": "fire", "ice_cone": "ice", "lightning_chain": "lightning",
+	"earth_wall": "earth", "flame_cross": "fire", "blizzard": "ice", "meteor": "fire",
+	"sprint": "buff", "mark": "buff", "retreat_shot": "arrow", "trap": "earth",
+	"forest_hide": "buff", "suppression_shot": "arrow", "hunting_ground": "earth",
+	"minor_heal": "heal", "purify": "heal", "heal": "heal", "sanctuary": "heal",
+	"cross_heal": "heal", "revive": "heal", "holy_field": "heal",
+	"inspire": "buff", "swift_blessing": "buff", "aegis_blessing": "buff",
+	"chain_blessing": "buff", "mana_song": "buff", "re_action": "buff", "hero_epic": "buff",
+	"weaken": "curse", "slow_curse": "curse", "poison_fog": "curse", "silence": "curse",
+	"confusion": "curse", "decay_field": "curse", "fate_reversal": "curse",
+}
+const TOOL_FX := {
+	"trap_tool": "earth", "heavy_trap_tool": "earth", "barricade_tool": "earth",
+	"smoke_tool": "curse", "dense_fog_device": "curse", "rope": "slash",
+	"grapple_hook": "slash", "fire_oil": "fire", "freeze_device": "ice", "heal_totem": "heal",
+}
+var fx_tex_cache: Dictionary = {}
+var pres_bg_cache: Texture2D = null
+
+func _fx_texture(key: String) -> Texture2D:
+	if key not in FX_PATHS:
+		return null
+	if key not in fx_tex_cache:
+		var path := String(FX_PATHS[key])
+		fx_tex_cache[key] = load(path) if ResourceLoader.exists(path) else null
+	return fx_tex_cache[key]
+
+## 這次演出用哪類特效：技能／工具查表，普攻依職業系，Boss 招牌技能依名稱
+func _pres_fx_key() -> String:
+	var skill := String(pres.get("skill", ""))
+	if skill in SKILL_FX:
+		return String(SKILL_FX[skill])
+	var tool := String(pres.get("tool", ""))
+	if tool in TOOL_FX:
+		return String(TOOL_FX[tool])
+	var atk: Dictionary = pres["attacker"]
+	var signature := String(atk.get("signature", ""))
+	if state == "boss_pres" and signature != "":
+		if "箭" in signature or "射" in signature:
+			return "arrow"
+		if "混亂" in signature or "霧" in signature:
+			return "curse"
+		if "鐵壁" in signature or "城牆" in signature:
+			return "earth"
+		return "slash"
+	if bool(pres.get("heal", false)):
+		return "heal"
+	match String(atk.get("job", "")):
+		"弓手", "遊俠":
+			return "arrow"
+		"元素法師", "大魔導":
+			return "fire"
+		"詛咒師":
+			return "curse"
+		"祝福者", "聖女":
+			return "buff"
+		"治療師":
+			return "heal"
+	return "slash"
+
+## 演出人物：有立繪用金邊立繪切入（目標左右翻轉面對攻擊者），
+## 只有單位圖用單位圖放大，都沒有（一般敵人）維持色塊占位。
+## bottom_center 為腳底中心，tilt 為前衝傾斜（弧度，正值倒向右），flash 0..1 受擊閃紅。
+func _draw_pres_figure(bottom_center: Vector2, unit: Dictionary, flip: bool, tilt: float, flash: float) -> void:
+	var modulate := Color(1, 1, 1).lerp(Color(1.6, 0.45, 0.45), flash)
+	# 腳下影子
+	draw_circle(bottom_center + Vector2(0, 6), 120, Color(0, 0, 0, 0.30))
+	var portrait := _portrait_texture(String(unit["name"]))
+	if portrait != null:
+		var size := Vector2(330, 440)
+		draw_set_transform(bottom_center, tilt, Vector2(-1, 1) if flip else Vector2.ONE)
+		draw_rect(Rect2(Vector2(-size.x / 2 - 5, -size.y - 5), size + Vector2(10, 10)), Color(0.10, 0.14, 0.30, 0.92))
+		draw_rect(Rect2(Vector2(-size.x / 2 - 5, -size.y - 5), size + Vector2(10, 10)), Color(0.85, 0.68, 0.25), false, 3.0)
+		draw_texture_rect(portrait, Rect2(Vector2(-size.x / 2, -size.y), size), false, modulate)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	elif _unit_texture(String(unit["name"]), String(unit.get("team", ""))) != null:
+		var tex := _unit_texture(String(unit["name"]), String(unit.get("team", "")))
+		var h := 420.0
+		var w := h * float(tex.get_width()) / float(tex.get_height())
+		draw_set_transform(bottom_center, tilt, Vector2(-1, 1) if flip else Vector2.ONE)
+		draw_texture_rect(tex, Rect2(Vector2(-w / 2, -h), Vector2(w, h)), false, modulate)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	else:
+		_draw_big_figure(bottom_center + Vector2(0, -210), unit["color"], "", flip)
+	# 名牌
+	var plate := Rect2(bottom_center + Vector2(-150, 18), Vector2(300, 40))
+	draw_rect(plate, Color(0.05, 0.09, 0.22, 0.88))
+	draw_rect(plate, Color(0.85, 0.68, 0.25, 0.9), false, 2.0)
+	draw_string(font, plate.position + Vector2(0, 29), "%s（%s）" % [unit["name"], unit["job"]], HORIZONTAL_ALIGNMENT_CENTER, 300, 22, Color(0.97, 0.94, 0.86))
+
 func _draw_presentation() -> void:
 	var t: float = pres["t"]
 	var atk: Dictionary = pres["attacker"]
 	var tgt: Dictionary = pres["target"]
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.12, 0.14, 0.25))
-	draw_rect(Rect2(0, 520, 1280, 200), Color(0.30, 0.35, 0.28))
+	if pres_bg_cache == null and ResourceLoader.exists(PRES_BG_PATH):
+		pres_bg_cache = load(PRES_BG_PATH)
+	if pres_bg_cache != null:
+		draw_texture_rect(pres_bg_cache, Rect2(0, 0, 1280, 720), false, Color(0.88, 0.88, 0.94))
+	else:
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.12, 0.14, 0.25))
+		draw_rect(Rect2(0, 520, 1280, 200), Color(0.30, 0.35, 0.28))
+	var fx_key := _pres_fx_key()
 	var slide := clampf(t / 0.5, 0.0, 1.0)
+	var ease := 1.0 - pow(1.0 - slide, 3.0)
+	# 前衝：近戰大幅、遠程小幅、治療／祝福不前衝改微微上浮
 	var lunge := 0.0
+	var tilt := 0.0
+	var lift := 0.0
 	if t > 0.7 and t < 1.1:
-		lunge = sin((t - 0.7) / 0.4 * PI) * 90.0
-	var ax := lerpf(-160.0, 330.0, slide) + lunge
+		var k := sin((t - 0.7) / 0.4 * PI)
+		if fx_key in ["heal", "buff"]:
+			lift = k * 14.0
+		elif fx_key in ["arrow", "fire", "ice", "lightning", "curse"]:
+			lunge = k * 36.0
+			tilt = k * 0.03
+		else:
+			lunge = k * 110.0
+			tilt = k * 0.055
+	var ax := lerpf(-220.0, 300.0, ease) + lunge
 	var shake := 0.0
-	if t > 0.9 and t < 1.4:
+	if t > 0.9 and t < 1.4 and not bool(pres.get("heal", false)):
 		shake = sin(t * 60.0) * 8.0
-	var tx := 880.0 + shake
-	_draw_big_figure(Vector2(ax, 300), atk["color"], atk["name"] + "（" + atk["job"] + "）", false)
-	_draw_big_figure(Vector2(tx, 300), tgt["color"], tgt["name"] + "（" + tgt["job"] + "）", true)
+	var tx := lerpf(1500.0, 980.0, ease) + shake
+	var flash := 0.0
+	if t >= 0.9 and t < 1.25 and int(pres.get("amount", 0)) > 0 and not bool(pres.get("heal", false)):
+		flash = 1.0 - (t - 0.9) / 0.35
+	# 速度線（前衝時）
+	if lunge > 20.0:
+		for i in range(7):
+			var ly := 210.0 + float(i) * 52.0
+			var lx := ax - 190.0 - float(i % 3) * 46.0
+			draw_line(Vector2(lx, ly), Vector2(lx + 130.0 + lunge, ly), Color(1, 1, 1, 0.35), 3.0)
+	_draw_pres_figure(Vector2(ax, 592 - lift), atk, false, tilt, 0.0)
+	_draw_pres_figure(Vector2(tx, 592), tgt, true, 0.0, flash)
+	# 特效：斬擊／箭矢自攻擊者飛向目標，其餘在目標（自 buff／治療自己時在攻擊者）身上爆開
+	var fx := _fx_texture(fx_key)
+	if fx != null and t >= 0.72:
+		var self_fx: bool = tgt == atk
+		var fx_center := Vector2(ax if self_fx else tx, 408.0 if fx_key in ["earth", "heal", "buff", "ice"] else 372.0)
+		var alpha := 1.0
+		var scale_k := 1.0
+		if fx_key in ["slash", "arrow"] and not self_fx:
+			var travel := clampf((t - 0.72) / 0.23, 0.0, 1.0)
+			fx_center.x = lerpf(ax + 190.0, tx, travel)
+			scale_k = lerpf(0.62, 1.05, travel)
+			if t > 1.55:
+				alpha = clampf(1.0 - (t - 1.55) / 0.55, 0.0, 1.0)
+		else:
+			var pop := clampf((t - 0.85) / 0.18, 0.0, 1.0)
+			if pop <= 0.0:
+				alpha = 0.0
+			scale_k = lerpf(0.55, 1.08, 1.0 - pow(1.0 - pop, 2.0))
+			if t > 1.7:
+				alpha = clampf(1.0 - (t - 1.7) / 0.55, 0.0, 1.0)
+		if alpha > 0.0:
+			var fx_size := 380.0 * scale_k
+			draw_texture_rect(fx, Rect2(fx_center - Vector2(fx_size, fx_size) / 2, Vector2(fx_size, fx_size)), false, Color(1, 1, 1, alpha))
 	if t > 0.9:
 		var label: String = pres.get("label", "")
 		if pres["amount"] > 0:
 			label = (label + " " if label != "" else "") + (("+%d HP" % pres["amount"]) if pres["heal"] else ("%d 傷害！" % pres["amount"]))
-		# 傷害／招式文字比原位置上移約 1.5 行，避免與人物頭部重疊。
-		var label_y := 170.0 - font.get_height(38) * 1.5
-		draw_string(font, Vector2(tx - 200, label_y), label, HORIZONTAL_ALIGNMENT_CENTER, 400, 38, Color(0.4, 1.0, 0.5) if pres["heal"] else Color(1.0, 0.85, 0.3))
-	draw_string(font, Vector2(440, 680), "點擊或按空白鍵跳過", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, Color(1, 1, 1, 0.7))
+		if label != "":
+			var banner := Rect2(340, 42, 600, 64)
+			draw_rect(banner, Color(0.05, 0.09, 0.24, 0.90))
+			draw_rect(banner, Color(0.85, 0.68, 0.25), false, 2.5)
+			draw_string(font, banner.position + Vector2(0, 45), label, HORIZONTAL_ALIGNMENT_CENTER, 600, 36, Color(0.45, 1.0, 0.55) if pres["heal"] else Color(1.0, 0.86, 0.35))
+	draw_string_outline(font, Vector2(440, 700), "點擊或按空白鍵跳過", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, 4, Color(0, 0, 0, 0.8))
+	draw_string(font, Vector2(440, 700), "點擊或按空白鍵跳過", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, Color(1, 1, 1, 0.85))
 
 func _draw_big_figure(center: Vector2, color: Color, label: String, flip: bool) -> void:
 	var dir := -1.0 if flip else 1.0
@@ -2189,7 +2811,8 @@ func _draw_big_figure(center: Vector2, color: Color, label: String, flip: bool) 
 	draw_rect(Rect2(Vector2(weapon_x, center.y - 50), Vector2(90, 16)), Color(0.75, 0.75, 0.80))
 	draw_rect(Rect2(center + Vector2(-44, 82), Vector2(34, 110)), color.darkened(0.3))
 	draw_rect(Rect2(center + Vector2(10, 82), Vector2(34, 110)), color.darkened(0.3))
-	draw_string(font, center + Vector2(-150, 235), label, HORIZONTAL_ALIGNMENT_CENTER, 300, 24, Color.WHITE)
+	if label != "":
+		draw_string(font, center + Vector2(-150, 235), label, HORIZONTAL_ALIGNMENT_CENTER, 300, 24, Color.WHITE)
 
 # ===== 小階段一畫面流程 =====
 
@@ -2216,6 +2839,78 @@ func _clear_screen() -> void:
 		n.queue_free()
 	end_nodes = []
 
+# ===== 介面皮膚（美術第11批：深藍金邊面板／按鈕，九宮格素材；v3 只留細金邊線、無角落菱形裝飾）=====
+const UI_PANEL_PATH := "res://assets/ui/panel-deepblue-gold-v3.webp"
+const UI_BUTTON_PATHS := {
+	"normal": "res://assets/ui/button-deepblue-gold-v3.webp",
+	"hover": "res://assets/ui/button-deepblue-gold-hover-v3.webp",
+	"pressed": "res://assets/ui/button-deepblue-gold-pressed-v3.webp",
+	"disabled": "res://assets/ui/button-deepblue-gold-disabled-v3.webp",
+}
+const UI_CREST_PATH := "res://assets/ui/crest-gold-v3.webp"
+var ui_style_cache: Dictionary = {}
+
+func _ui_style(path: String, margin_x: int, margin_y: int) -> StyleBoxTexture:
+	var key := "%s|%d|%d" % [path, margin_x, margin_y]
+	if key not in ui_style_cache:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(path) if ResourceLoader.exists(path) else null
+		sb.texture_margin_left = margin_x
+		sb.texture_margin_right = margin_x
+		sb.texture_margin_top = margin_y
+		sb.texture_margin_bottom = margin_y
+		sb.content_margin_left = margin_x
+		sb.content_margin_right = margin_x
+		sb.content_margin_top = margin_y / 2.0
+		sb.content_margin_bottom = margin_y / 2.0
+		ui_style_cache[key] = sb
+	return ui_style_cache[key]
+
+func _skin_button(b: Button) -> void:
+	for state in UI_BUTTON_PATHS:
+		b.add_theme_stylebox_override(state, _ui_style(String(UI_BUTTON_PATHS[state]), 10, 10))
+	b.add_theme_stylebox_override("focus", _ui_style(String(UI_BUTTON_PATHS["hover"]), 10, 10))
+	b.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.90, 0.55))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.85, 0.40))
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.62, 0.60))
+	b.add_theme_color_override("font_focus_color", Color(1.0, 0.90, 0.55))
+
+## 小按鈕素色細邊（邊框分級：金邊只用在大面積面板／分頁／大按鈕；
+## 整裝角色切換、戰鬥選單等小按鈕不用金邊，選中靠填充亮色）
+func _plain_button(b: Button, selected: bool = false) -> void:
+	var border := Color(0.70, 0.78, 0.92) if selected else Color(0.42, 0.48, 0.62)
+	b.add_theme_stylebox_override("normal", _style_box(Color(0.22, 0.36, 0.58, 0.95) if selected else Color(0.13, 0.17, 0.28, 0.95), border, 1))
+	b.add_theme_stylebox_override("hover", _style_box(Color(0.27, 0.42, 0.66, 0.95) if selected else Color(0.19, 0.25, 0.40, 0.95), Color(0.58, 0.65, 0.80), 1))
+	b.add_theme_stylebox_override("pressed", _style_box(Color(0.24, 0.34, 0.52, 0.95), Color(0.58, 0.65, 0.80), 1))
+	b.add_theme_stylebox_override("disabled", _style_box(Color(0.10, 0.11, 0.14, 0.95), Color(0.30, 0.32, 0.38), 1))
+	b.add_theme_stylebox_override("focus", _style_box(Color(0, 0, 0, 0), Color(0.75, 0.80, 0.90), 1))
+	b.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.65))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.88, 0.50))
+	b.add_theme_color_override("font_disabled_color", Color(0.55, 0.55, 0.58))
+	b.add_theme_color_override("font_focus_color", Color(1.0, 0.92, 0.65))
+
+## 格子字級依字數分級、不換行：2–3 字正常、4 字縮一級、5 字以上再縮一級
+func _cell_font_size(text: String, base: int) -> int:
+	var n := text.replace("【被】", "").length()
+	if n >= 5:
+		return maxi(10, base - 4)
+	if n == 4:
+		return maxi(10, base - 2)
+	return base
+
+## 深藍金邊面板（加入 screen_nodes，呼叫端要在文字／按鈕之前呼叫才會在底層）
+func _ui_panel(pos: Vector2, size: Vector2) -> Panel:
+	var panel := Panel.new()
+	panel.position = pos
+	panel.size = size
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _ui_style(UI_PANEL_PATH, 10, 10))
+	add_child(panel)
+	screen_nodes.append(panel)
+	return panel
+
 func _screen_label(text: String, pos: Vector2, size_px: int, width: float = 1000.0) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -2224,6 +2919,10 @@ func _screen_label(text: String, pos: Vector2, size_px: int, width: float = 1000
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", size_px)
 	l.add_theme_color_override("font_color", Color.WHITE)
+	# 場景背景上白字加深色影，避免亮部吃字（深藍底上同樣無害）
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(l)
 	screen_nodes.append(l)
 	return l
@@ -2235,12 +2934,52 @@ func _screen_button(text: String, pos: Vector2, cb: Callable, disabled: bool = f
 	b.size = Vector2(w, 52)
 	b.disabled = disabled
 	b.add_theme_font_size_override("font_size", 20)
+	_skin_button(b)
 	b.pressed.connect(cb)
 	add_child(b)
 	screen_nodes.append(b)
 	return b
 
 # ===== 劇情對話 =====
+
+## 對話立繪（美術第1批原團隊4人＋第3批佩菈、雷蒙與招募池近戰4人＋第4批招募池遠攻4人；其他角色之後小批補上，沒有立繪就維持純文字版面）
+const PORTRAIT_PATHS := {
+	"洛恩": "res://assets/portraits/lorn-v2.webp",
+	"巴爾特": "res://assets/portraits/balt-v1.webp",
+	"米菈": "res://assets/portraits/mira-v2.webp",
+	"希雅": "res://assets/portraits/shia-v1.webp",
+	"佩菈": "res://assets/portraits/perla-v1.webp",
+	"雷蒙": "res://assets/portraits/raymond-v1.webp",
+	"賽恩": "res://assets/portraits/sain-v1.webp",
+	"葛倫": "res://assets/portraits/glenn-v1.webp",
+	"塔妮亞": "res://assets/portraits/tania-v1.webp",
+	"尤金": "res://assets/portraits/eugene-v1.webp",
+	"諾亞": "res://assets/portraits/noah-v1.webp",
+	"芙蕾": "res://assets/portraits/fray-v1.webp",
+	"琳恩": "res://assets/portraits/lynn-v1.webp",
+	"柯爾": "res://assets/portraits/cole-v1.webp",
+	"奧托": "res://assets/portraits/otto-v1.webp",
+	"維拉": "res://assets/portraits/vera-v1.webp",
+	"莉瑟": "res://assets/portraits/lise-v1.webp",
+	"馬可": "res://assets/portraits/marco-v1.webp",
+	"艾莉絲": "res://assets/portraits/alice-v1.webp",
+	"奧蘭多": "res://assets/portraits/orlando-v1.webp",
+	"薇爾丹蒂": "res://assets/portraits/verdandi-v2.webp",
+	"葛拉漢": "res://assets/portraits/graham-v1.webp",
+	"賽拉斯": "res://assets/portraits/silas-v1.webp",
+	"莫爾嘉娜": "res://assets/portraits/morgana-v1.webp",
+	"凱伊": "res://assets/portraits/kai-v1.webp",
+	"瑟琳娜": "res://assets/portraits/serena-v1.webp",
+}
+var portrait_cache: Dictionary = {}
+
+func _portrait_texture(speaker: String) -> Texture2D:
+	if speaker not in PORTRAIT_PATHS:
+		return null
+	if speaker not in portrait_cache:
+		var path := String(PORTRAIT_PATHS[speaker])
+		portrait_cache[speaker] = load(path) if ResourceLoader.exists(path) else null
+	return portrait_cache[speaker]
 
 func _mark_story_seen(scene_id: String) -> void:
 	story_seen[scene_id] = true
@@ -2289,19 +3028,30 @@ func _render_dialogue_line() -> void:
 	var speaker := String(line[0])
 	var body := DialogueData.render_text(String(line[1]), party_name)
 	_screen_label(String(scene_data.get("title", "")), Vector2(140, 64), 28, 1000)
-	var panel := Panel.new()
-	panel.position = Vector2(140, 292)
-	panel.size = Vector2(1000, 264)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.10, 0.16, 0.96), Color(0.9, 0.8, 0.4)))
-	add_child(panel)
-	screen_nodes.append(panel)
+	_ui_panel(Vector2(140, 292), Vector2(1000, 264))
+	# 立繪在面板左側、往上探出面板；文字右移避開，沒有立繪的說話者與旁白維持全寬
+	var text_x := 180.0
+	var text_w := 920.0
+	var portrait := _portrait_texture(speaker)
+	if portrait != null:
+		_ui_panel(Vector2(164, 146), Vector2(260, 348))
+		var pic := TextureRect.new()
+		pic.texture = portrait
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.position = Vector2(168, 150)
+		pic.size = Vector2(252, 340)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pic)
+		screen_nodes.append(pic)
+		text_x = 456.0
+		text_w = 644.0
 	if speaker != "":
-		var sp := _screen_label(speaker, Vector2(180, 322), 24, 920)
+		var sp := _screen_label(speaker, Vector2(text_x, 322), 24, text_w)
 		sp.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var txt := _screen_label(body, Vector2(180, 364 if speaker != "" else 336), 26, 920)
-	txt.size = Vector2(920, 168)
+	var txt := _screen_label(body, Vector2(text_x, 364 if speaker != "" else 336), 26, text_w)
+	txt.size = Vector2(text_w, 168)
 	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if speaker == "":
 		txt.add_theme_color_override("font_color", Color(0.86, 0.88, 0.94))
@@ -2325,12 +3075,7 @@ func _show_party_name_input() -> void:
 	_clear_screen()
 	_set_battle_ui_visible(false)
 	_screen_label("補登名冊・重新取名", Vector2(140, 64), 28, 1000)
-	var panel := Panel.new()
-	panel.position = Vector2(140, 292)
-	panel.size = Vector2(1000, 264)
-	panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.10, 0.16, 0.96), Color(0.9, 0.8, 0.4)))
-	add_child(panel)
-	screen_nodes.append(panel)
+	_ui_panel(Vector2(140, 292), Vector2(1000, 264))
 	party_name_input = LineEdit.new()
 	party_name_input.position = Vector2(300, 386)
 	party_name_input.size = Vector2(360, 56)
@@ -2360,8 +3105,25 @@ func _show_title() -> void:
 	screen = "title"
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	_screen_label("最強冒險團對抗賽", Vector2(340, 150), 56)
-	_screen_label("王國建國千年慶典\n原團隊 4 人，還缺 2 人才達參賽名額。", Vector2(440, 240), 22, 600)
+	_ui_panel(Vector2(220, 108), Vector2(840, 216))
+	if ResourceLoader.exists(UI_CREST_PATH):
+		var crest := TextureRect.new()
+		crest.texture = load(UI_CREST_PATH)
+		crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crest.position = Vector2(596, 18)
+		crest.size = Vector2(88, 88)
+		crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(crest)
+		screen_nodes.append(crest)
+	var game_title := _screen_label("瑟蘭迪亞戰記：千年慶典", Vector2(220, 150), 56, 840)
+	game_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	game_title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.55))
+	game_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	game_title.add_theme_constant_override("shadow_offset_x", 3)
+	game_title.add_theme_constant_override("shadow_offset_y", 3)
+	var game_sub := _screen_label("王國建國千年慶典\n原團隊 4 人，還缺 2 人才達參賽名額。", Vector2(340, 240), 22, 600)
+	game_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_screen_button("新遊戲", Vector2(460, 360), _start_new_game)
 	_screen_button("讀取存檔", Vector2(460, 430), func() -> void: _show_save_load(false))
 	_screen_button(_skip_tutorial_label(), Vector2(400, 500), func() -> void: _toggle_skip_tutorial(_show_title), false, 480)
@@ -2403,6 +3165,7 @@ func _start_new_game(cycle: int = 0) -> void:
 	recruit_done = false
 	round_idx = 0
 	side_done = false
+	side_done_map = {}
 	deployed = []
 	pre_battle = {}
 	town_entered = false
@@ -2526,11 +3289,13 @@ func _start_battle(kind: String) -> void:
 	turn = 1
 	state = "select"
 	selected = {}
+	reachable = {}
+	targets = []
 	_set_battle_ui_visible(true)
 	_refresh_info({})
 	_rebuild_menu()
 	var title := "教學戰" if kind == "tutorial" else ("外出・平原" if kind == "outside_plains" else ("外出・洞窟" if kind == "outside_cave" else "%s・%s（%s）" % [schedule[round_idx]["venue"], schedule[round_idx]["team"], schedule[round_idx]["style"]]))
-	(ui_nodes[0] as Label).text = "最強冒險團對抗賽 — " + title
+	(ui_nodes[0] as Label).text = "最強冒險團決定賽 — " + title
 	_update_status("%s：點選我方單位" % title)
 	queue_redraw()
 
@@ -2672,6 +3437,21 @@ func _recover_party() -> void:
 	for m in party:
 		m["cur_hp"] = -1
 
+func _party_names() -> Array:
+	var names: Array = []
+	for m in party:
+		names.append(m["name"])
+	return names
+
+func _available_talents() -> Array:
+	var out: Array = []
+	if round_idx >= schedule.size():
+		return out
+	for t in Flow.SPECIAL_TALENTS:
+		if Flow.talent_available(t, round_idx, side_done_map, _party_names()):
+			out.append(t)
+	return out
+
 func _show_town() -> void:
 	screen = "town"
 	if not town_entered:
@@ -2683,18 +3463,27 @@ func _show_town() -> void:
 	if round_idx < schedule.size():
 		var next_m: Dictionary = schedule[round_idx]
 		next_txt = "下一場：%s・%s（%s，隊長 %s）" % [next_m["venue"], next_m["team"], next_m["style"], next_m["captain"]]
+	_ui_panel(Vector2(150, 22), Vector2(980, 124))
+	_ui_panel(Vector2(150, 152), Vector2(480, 528))
+	_ui_panel(Vector2(670, 152), Vector2(520, 528))
 	_screen_label("城鎮%s" % ("（第 %d 周回）" % (ng_cycle + 1) if ng_cycle > 0 else ""), Vector2(180, 40), 38)
 	_screen_label("剩餘行動：%d 次　%s\n%s" % [actions_left, next_txt, town_msg], Vector2(180, 95), 20, 980)
+	var hint_y := 600
+	for t in Flow.SPECIAL_TALENTS:
+		if Flow.talent_available(t, round_idx, side_done_map, _party_names()):
+			_screen_label(t["hint"], Vector2(700, hint_y), 15, 500)
+			hint_y += 26
 	if round_idx < schedule.size():
-		_screen_label(Flow.next_match_advice(schedule[round_idx]), Vector2(700, 168), 16, 500)
-	_screen_label("隊伍 %d 人（●出戰）：\n%s" % [party.size(), _party_lines()], Vector2(700, 245), 19, 500)
+		_screen_label(Flow.next_match_advice(schedule[round_idx]), Vector2(695, 168), 16, 480)
+	_screen_label("隊伍 %d 人（●出戰）：\n%s" % [party.size(), _party_lines()], Vector2(695, 245), 18, 485)
 	_screen_button("轉職", Vector2(180, 164), _show_class_change, false, 420)
 	_screen_button("隊伍整裝", Vector2(180, 220), _show_loadout, false, 420)
 	_screen_button("招募", Vector2(180, 276), _show_town_recruit, recruit_done, 420)
 	_screen_button("神殿", Vector2(180, 332), _show_temple, false, 420)
 	_screen_button("訓練（行動 -1）", Vector2(180, 388), _show_training, actions_left <= 0, 420)
 	_screen_button("外出戰鬥（行動 -1）", Vector2(180, 444), _show_outside_select, actions_left <= 0, 420)
-	_screen_button("支線事件（行動 -1）", Vector2(180, 500), _show_side, side_done or actions_left <= 0, 420)
+	if _available_talents().size() > 0:
+		_screen_button("地點拜訪（行動 -1）", Vector2(180, 500), _show_side_places, actions_left <= 0, 420)
 	if round_idx >= schedule.size() and not schedule.is_empty():
 		_screen_button("新周回（保留成就道具）", Vector2(180, 556), func() -> void: _start_new_game(ng_cycle + 1), false, 420)
 	else:
@@ -2712,6 +3501,7 @@ func _small_button(text: String, pos: Vector2, cb: Callable, disabled: bool = fa
 	b.disabled = disabled
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 14)
+	_plain_button(b, text.begins_with("●"))
 	b.pressed.connect(cb)
 	add_child(b)
 	screen_nodes.append(b)
@@ -2732,22 +3522,37 @@ func _style_box(bg: Color, border: Color, bw: int = 2) -> StyleBoxFlat:
 	return sb
 
 ## 可點/可拖的圖示格（Panel＋Label）；meta: src={type,id,slot_kind,slot_idx,label}、tip=浮窗文字
-func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Color, font_px: int, src: Dictionary, tip: String, badge: String = "", check: bool = false, register: bool = true) -> Panel:
+func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Color, font_px: int, src: Dictionary, tip: String, badge: String = "", check: bool = false, register: bool = true, icon: Texture2D = null) -> Panel:
 	var p := Panel.new()
 	p.position = pos
 	p.size = size
-	p.add_theme_stylebox_override("panel", _style_box(bg, border, 3 if check else 2))
+	var big_card := size.x >= 200 and size.y >= 100  # 掉落大卡保留粗邊，小格一律細邊
+	p.add_theme_stylebox_override("panel", _style_box(bg, border, (3 if check else 2) if big_card else 1))
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.set_meta("src", src)
 	p.set_meta("tip", tip)
+	var text_x := 4.0
+	if icon != null:
+		var icon_h: float = minf(size.y - 6.0, 72.0)
+		var pic := TextureRect.new()
+		pic.texture = icon
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.position = Vector2(3, 3)
+		pic.size = Vector2(icon_h, icon_h)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(pic)
+		text_x = icon_h + 7.0
 	var l := Label.new()
 	l.text = text
-	l.position = Vector2(4, 2)
-	l.size = size - Vector2(8, 4)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.position = Vector2(text_x, 2)
+	l.size = size - Vector2(text_x + 4, 4)
+	var small_cell := size.y <= 60 and "\n" not in text
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF if small_cell else TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = small_cell
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if icon != null else HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_px)
+	l.add_theme_font_size_override("font_size", _cell_font_size(text, font_px) if small_cell else font_px)
 	l.add_theme_color_override("font_color", Color.WHITE)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
@@ -2983,7 +3788,7 @@ func _show_loadout() -> void:
 			loadout_msg = ""
 			_show_loadout(), false, 90)
 	var st := Data.member_stats(m)
-	_screen_label("%s（%s・%s）Lv%d　HP%d 攻%d 防%d 移%d 射程%d-%d MP%d　技能 %d/%d（剩%d）・被動 %d/%d（剩%d）・道具格%d" % [m["name"], m["branch"], m["job"], m["level"], st["hp"], st["atk"], st["def"], st["move"], st["rmin"], st["rmax"], st["mp"], m["skills"].size(), job["skill_slots"], int(job["skill_slots"]) - m["skills"].size(), Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m), Data.item_slots(m)], Vector2(40, 76), 15, 1200)
+	_screen_label("%s（%s・%s%s）Lv%d　HP%d 攻%d 防%d 移%d 射程%d-%d MP%d　技能 %d/%d（剩%d）・被動 %d/%d（剩%d）・道具格%d" % [m["name"], m["branch"], m["job"], "・特殊職業12格" if Data.is_special_job(m["job"]) else "", m["level"], st["hp"], st["atk"], st["def"], st["move"], st["rmin"], st["rmax"], st["mp"], m["skills"].size(), job["skill_slots"], int(job["skill_slots"]) - m["skills"].size(), Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m), Data.item_slots(m)], Vector2(40, 76), 15, 1200)
 	# 上方一橫條格子：技能格藍、道具格橘（空間徽章道具格+3，格寬自動縮小）
 	var total_slots := int(job["skill_slots"]) + Data.item_slots(m)
 	var slot_w := minf(112.0, 1200.0 / float(total_slots) - 8.0)
@@ -2994,13 +3799,15 @@ func _show_loadout() -> void:
 		var pos := Vector2(44 + i * (slot_w + 8), 104)
 		slot_rects.append({"kind": kind, "idx": idx, "rect": Rect2(pos, Vector2(slot_w, 54))})
 		var bg := Color(0.16, 0.30, 0.55) if kind == "skill" else Color(0.55, 0.34, 0.14)
-		var slot_border := Color(0.9, 0.8, 0.4)
+		var slot_border := Color(0.48, 0.54, 0.68)
 		if idx < arr.size():
 			var is_p: bool = kind == "skill" and Data.is_passive(arr[idx])
 			var nm: String = (Data.passive_by_id(arr[idx])["name"] if is_p else Data.skill_by_id(arr[idx])["name"]) if kind == "skill" else Data.item_by_id(arr[idx])["name"]
 			var tip: String = (_passive_tip(Data.passive_by_id(arr[idx])) if is_p else _skill_tip(Data.skill_by_id(arr[idx]))) if kind == "skill" else _item_tip(Data.item_by_id(arr[idx]))
-			_icon_box(("【被】" if is_p else "") + nm, pos, Vector2(slot_w, 54), Color(0.32, 0.20, 0.48) if is_p else bg.lightened(0.25), Color(0.75, 0.4, 1.0) if is_p else slot_border, 15,
-				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": nm}, tip + "\n點此卸下。")
+			_icon_box(nm,  # 被動靠紫底＋圖示區分，不加【被】前綴避免名稱被擠掉
+				 pos, Vector2(slot_w, 54), Color(0.32, 0.20, 0.48) if is_p else bg.lightened(0.25), Color(0.58, 0.45, 0.78) if is_p else slot_border, 15,
+				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": nm}, tip + "\n點此卸下。", "", false, true,
+				(_passive_icon_texture(arr[idx]) if is_p else _skill_icon_texture(String(Data.skill_by_id(arr[idx]).get("implemented", "")))) if kind == "skill" else _item_icon_texture(arr[idx]))
 		else:
 			_icon_box("技能格" if kind == "skill" else "道具格", pos, Vector2(slot_w, 54), bg.darkened(0.35), Color(0.6, 0.6, 0.6), 13,
 				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": ""}, "點下方技能／被動直接裝卸。" if kind == "skill" else "")
@@ -3035,10 +3842,10 @@ func _passive_tip(pv: Dictionary) -> String:
 
 func _item_tip(it: Dictionary) -> String:
 	if it["kind"] == "achievement":
-		return "%s（成就道具・%s）\n%s\n%s\n達成條件：%s\n限制：全支線，每人最多1件，佔道具格，跨周回保留；%s\n裝在：%s" % [it["name"], it["achievement"], it.get("flavor", ""), Data.item_description(it), it["condition"], "已取得" if it["id"] in achievements_owned else "尚未取得", _equipped_by("item", it["id"])]
+		return "%s（成就道具・%s）\n%s\n%s\n達成條件：%s\n限制：全職業，每人最多1件，佔道具格，跨周回保留；%s\n裝在：%s" % [it["name"], it["achievement"], it.get("flavor", ""), Data.item_description(it), it["condition"], "已取得" if it["id"] in achievements_owned else "尚未取得", _equipped_by("item", it["id"])]
 	var owned := "基礎裝備（不限量）" if it["basic"] else "持有 %d 件" % int(inventory.get(it["id"], 0))
 	var fx := Data.item_fx_text(it)
-	return "%s\n%s\n%s%s\n限制：%s；%s\n裝在：%s" % [it["name"], it.get("flavor", ""), Data.item_description(it), ("\n實際影響：" + fx) if fx != "" and fx not in Data.item_description(it) else "", "不限支線" if it["limit"] == "全" else "限%s支線" % it["limit"], owned, _equipped_by("item", it["id"])]
+	return "%s\n%s\n%s%s\n限制：%s；%s\n裝在：%s" % [it["name"], it.get("flavor", ""), Data.item_description(it), ("\n實際影響：" + fx) if fx != "" and fx not in Data.item_description(it) else "", "不限職業" if it["limit"] == "全" else "限%s職業" % it["limit"], owned, _equipped_by("item", it["id"])]
 
 func _render_skill_table(m: Dictionary) -> void:
 	var jobs := Data.JOB_SKILLS.keys()
@@ -3053,9 +3860,10 @@ func _render_skill_table(m: Dictionary) -> void:
 			var reason := "" if equipped else Data.can_equip_skill(m, s)
 			var picked: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "skill" and loadout_picked["id"] == s["id"]
 			var bg := Color(0.20, 0.42, 0.30) if equipped else (Color(0.45, 0.38, 0.16) if picked else (Color(0.22, 0.22, 0.26) if reason != "" else Color(0.18, 0.30, 0.52)))
-			var border := Color(1, 0.85, 0.2) if picked or equipped else Color(0.55, 0.55, 0.6)
+			var border := Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else Color(0.45, 0.48, 0.55))
 			_icon_box(s["name"], Vector2(140 + t * 152, 238 + r * 38), Vector2(144, 34), bg, border, 14,
-				{"type": "skill", "id": s["id"], "label": s["name"]}, _skill_tip(s) + (("\n不可裝：" + reason) if reason != "" else ""), "", equipped)
+				{"type": "skill", "id": s["id"], "label": s["name"]}, _skill_tip(s) + (("\n不可裝：" + reason) if reason != "" else ""), "", equipped, true,
+				_skill_icon_texture(String(s.get("implemented", ""))))
 	# 被動列（獨立池18種，全職業通用；點選直接切換裝卸，不強制裝）
 	_screen_label("被動 %d/%d 剩%d" % [Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m)], Vector2(28, 596), 15, 110)
 	for i in range(Data.PASSIVES.size()):
@@ -3064,15 +3872,16 @@ func _render_skill_table(m: Dictionary) -> void:
 		var reason2 := "" if equipped2 else Data.can_equip_passive(m, pv)
 		var picked2: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "passive" and loadout_picked["id"] == pv["id"]
 		var bg2 := Color(0.20, 0.42, 0.30) if equipped2 else (Color(0.45, 0.38, 0.16) if picked2 else (Color(0.22, 0.22, 0.26) if reason2 != "" else Color(0.32, 0.20, 0.48)))
-		var border2 := Color(1, 0.85, 0.2) if picked2 or equipped2 else Color(0.75, 0.4, 1.0)
+		var border2 := Color(0.45, 0.65, 0.50) if equipped2 else (Color(0.75, 0.80, 0.90) if picked2 else Color(0.58, 0.45, 0.78))
 		_icon_box(pv["name"], Vector2(140 + (i % 9) * 118, 584 + (i / 9) * 40), Vector2(112, 36), bg2, border2, 13,
-			{"type": "passive", "id": pv["id"], "label": pv["name"]}, _passive_tip(pv) + (("\n不可裝：" + reason2) if reason2 != "" else ""), "", equipped2)
+			{"type": "passive", "id": pv["id"], "label": pv["name"]}, _passive_tip(pv) + (("\n不可裝：" + reason2) if reason2 != "" else ""), "", equipped2, true,
+			_passive_icon_texture(pv["id"]))
 
 func _render_item_table(m: Dictionary) -> void:
 	# 武器/防具再以職業支線分區；特殊品/工具各一區
 	var sections := [
 		["武器・近戰", "weapon", "近戰"], ["武器・遠攻", "weapon", "遠攻"], ["武器・輔助", "weapon", "輔助"],
-		["防具・全支線", "armor", "全"], ["防具・近戰重甲", "armor", "近戰"],
+		["防具・全職業", "armor", "全"], ["防具・近戰重甲", "armor", "近戰"],
 		["特殊品", "special", ""], ["工具", "tool", ""], ["成就道具", "achievement", ""],
 	]
 	var y := 238.0
@@ -3098,10 +3907,11 @@ func _render_item_table(m: Dictionary) -> void:
 					{"type": "item", "id": it["id"], "label": "？？？"}, "尚未取得。", "0")
 			else:
 				var bg := Color(0.20, 0.42, 0.30) if equipped else (Color(0.45, 0.38, 0.16) if picked else (Color(0.22, 0.22, 0.26) if reason != "" else (Color(0.45, 0.36, 0.10) if it["kind"] == "achievement" else Color(0.50, 0.32, 0.14))))
-				var border := Color(1, 0.85, 0.2) if picked or equipped or it["kind"] == "achievement" else Color(0.55, 0.55, 0.6)
+				var border := Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else (Color(0.62, 0.52, 0.30) if it["kind"] == "achievement" else Color(0.45, 0.48, 0.55)))
 				_icon_box(it["name"], pos, Vector2(96, 38), bg, border, 13,
 					{"type": "item", "id": it["id"], "label": it["name"]}, _item_tip(it) + (("\n不可裝：" + reason) if reason != "" else ""),
-					"∞" if it["basic"] else (str(1 if it["id"] in achievements_owned else 0) if it["kind"] == "achievement" else str(owned)), equipped)
+					"∞" if it["basic"] else (str(1 if it["id"] in achievements_owned else 0) if it["kind"] == "achievement" else str(owned)), equipped, true,
+					_item_icon_texture(it["id"]))
 		y += ceil(float(ids.size()) / 11.0) * 42 + 4
 
 # ===== 轉職（城鎮獨立，不扣行動；對話框占位，劇情之後再做） =====
@@ -3126,6 +3936,8 @@ func _show_class_change() -> void:
 	add_child(panel)
 	screen_nodes.append(panel)
 	var dlg := "公會櫃台：「%s 現在是%s。想轉成哪個職業？」" % [m["name"], m["job"]]
+	if Data.is_special_job(m["job"]):
+		dlg = "公會櫃台：「%s 是%s，特殊職業共12格，不用轉職。」" % [m["name"], m["job"]]
 	if pending_job != "":
 		dlg = "公會櫃台：「%s 從%s轉職為%s，確定嗎？不合的技能與道具會自動卸下。」" % [m["name"], m["job"], pending_job]
 	_screen_label(dlg, Vector2(170, 185), 22, 940)
@@ -3158,7 +3970,7 @@ func _show_town_recruit() -> void:
 	if recruit_done:
 		_screen_label("本次停留已招募，下次再來。", Vector2(180, 140), 20)
 	elif town_candidate.is_empty():
-		_screen_label("選支線後隨機一位候選。拒絕後本次不刷新。", Vector2(180, 140), 20, 900)
+		_screen_label("選職業類別後隨機一位候選。拒絕後本次不刷新。", Vector2(180, 140), 20, 900)
 		for i in range(Data.BRANCHES.size()):
 			var br: String = Data.BRANCHES[i]
 			_screen_button(br, Vector2(180 + i * 300, 240), func() -> void:
@@ -3167,7 +3979,7 @@ func _show_town_recruit() -> void:
 					names.append(m["name"])
 				town_candidate = Data.draw_recruit(rng, br, names)
 				if town_candidate.is_empty():
-					town_msg = "%s支線已無可招募者。" % br
+					town_msg = "%s職業已無可招募者。" % br
 					recruit_done = true
 					_show_town()
 				else:
@@ -3338,23 +4150,24 @@ func _render_drops() -> void:
 			var it := Data.item_by_id(drop_choices[i])
 			var owned := int(inventory.get(it["id"], 0))
 			var picked: bool = it["id"] in drop_selected
-			var limit_txt := "不限支線" if it["limit"] == "全" else "限%s" % it["limit"]
+			var limit_txt := "不限職業" if it["limit"] == "全" else "限%s職業" % it["limit"]
 			var fx := Data.item_fx_text(it)
 			var desc := Data.item_description(it)
 			# 名稱下先風味句，再效果說明；類別不顯示，限制與持有數統一放右上
 			var body := "%s%s\n%s\n%s%s" % [it["name"], "（新）" if owned == 0 else "", it.get("flavor", ""),
 				desc, ("\n實際影響：" + fx) if fx != "" and fx not in desc else ""]
 			var pos := Vector2(90 + (i % 3) * 380, 150 + (i / 3) * 196)
+			var dicon := _item_icon_texture(it["id"])
 			var card := _icon_box(body, pos, Vector2(356, 176),
 				Color(0.48, 0.38, 0.14) if picked else Color(0.16, 0.18, 0.26),
 				Color(1, 0.85, 0.2) if picked else Color(0.55, 0.55, 0.6), 16,
-				{"type": "drop", "id": it["id"], "label": it["name"]}, _item_tip(it), "", picked)
-			# 卡片內文靠左上，取代置中
-			var lbl: Label = card.get_child(0)
+				{"type": "drop", "id": it["id"], "label": it["name"]}, _item_tip(it), "", picked, true, dicon)
+			# 卡片內文靠左上，取代置中（有圖示時文字右移避開圖示）
+			var lbl: Label = card.get_child(1 if dicon != null else 0)
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-			lbl.position = Vector2(14, 12)
-			lbl.size = Vector2(356 - 28, 176 - 24)
+			lbl.position = Vector2(92 if dicon != null else 14, 12)
+			lbl.size = Vector2(356 - (92 + 14) if dicon != null else 356 - 28, 176 - 24)
 			lbl.add_theme_constant_override("line_spacing", -3)
 			lbl.clip_text = true
 			# 右上：支線限制＋目前持有數（選中打勾在最右，文字留邊避開）
@@ -3430,27 +4243,47 @@ func _boss_presentation(attacker: Dictionary, target: Dictionary, dmg: int) -> v
 	_set_battle_ui_visible(true)
 	queue_redraw()
 
-# ===== 支線事件：奧蘭多 =====
+# ===== 地點拜訪：特殊人才（奧蘭多小酒館／艾莉絲旅店／薇爾丹蒂洞窟深處） =====
 
-func _show_side() -> void:
-	_play_dialogue(["29_a"], _show_side_invite)
+func _show_side_places() -> void:
+	screen = "side_places"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_screen_label("地點拜訪", Vector2(140, 60), 30)
+	_screen_label("剩餘行動：%d 次。去哪裡走走？" % actions_left, Vector2(140, 120), 20, 980)
+	var y := 200
+	for t in _available_talents():
+		var tid := String(t["id"])
+		_screen_button("%s（行動 -1）" % t["place"], Vector2(140, y), func() -> void: _show_side(tid), actions_left <= 0, 480)
+		y += 64
+	_screen_button("回城鎮", Vector2(140, y + 20), _show_town, false, 320)
+	queue_redraw()
 
-func _show_side_invite() -> void:
+func _show_side(talent_id: String = "orlando") -> void:
+	var t := Flow.talent_by_id(talent_id)
+	if t.is_empty():
+		_show_town()
+		return
+	_play_dialogue([t["scene_a"]], func() -> void: _show_side_invite(talent_id))
+
+func _show_side_invite(talent_id: String = "orlando") -> void:
+	var t := Flow.talent_by_id(talent_id)
+	side_talent_id = talent_id
 	screen = "side"
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	_screen_label("支線事件", Vector2(140, 60), 30)
-	_screen_label("奧蘭多（近戰・劍士）", Vector2(140, 140), 24, 980)
+	_screen_label(t["place"], Vector2(140, 60), 30)
+	_screen_label(t["intro"], Vector2(140, 120), 20, 980)
+	_screen_label("%s（%s・%s，特殊職業12格）\n%s" % [t["name"], t["branch"], t["job"], t["bg"]], Vector2(140, 180), 24, 980)
 	_screen_button("邀請加入", Vector2(140, 460), func() -> void:
 		_spend_town_action("side")
-		side_done = true
-		var m := Data.make_member(Flow.ORLANDO)
-		m["exp"] = 1000
-		m["level"] = 2
-		party.append(m)
+		side_done_map[talent_id] = true
+		if talent_id == "orlando":
+			side_done = true
+		party.append(Data.make_member(t))
 		_recover_party()
-		town_msg = "奧蘭多加入隊伍（隊伍 %d 人），全隊恢復。" % party.size()
-		_play_dialogue(["29_b"], _show_town), actions_left <= 0, 480)
+		town_msg = "%s加入隊伍（隊伍 %d 人），全隊恢復。" % [t["name"], party.size()]
+		_play_dialogue([t["scene_b"]], _show_town), actions_left <= 0, 480)
 	_screen_button("回城鎮", Vector2(680, 460), _show_town, false, 320)
 	queue_redraw()
 
@@ -3493,7 +4326,7 @@ func _state_dict() -> Dictionary:
 	return JSON.parse_string(JSON.stringify({
 		"party": party, "inventory": inventory, "seen_items": seen_items, "schedule": schedule,
 		"round_idx": round_idx, "actions_left": actions_left,
-		"recruit_done": recruit_done, "side_done": side_done,
+		"recruit_done": recruit_done, "side_done": side_done, "side_done_map": side_done_map,
 		"deployed": deployed, "town_entered": town_entered,
 		"achievements_owned": achievements_owned, "run_tracking": run_tracking,
 		"ng_cycle": ng_cycle, "compass_bonus_used": compass_bonus_used,
@@ -3527,6 +4360,16 @@ func _apply_state(d: Dictionary) -> void:
 	actions_left = int(d.get("actions_left", 4))
 	recruit_done = bool(d.get("recruit_done", false))
 	side_done = bool(d.get("side_done", false))
+	side_done_map = {}
+	for k in d.get("side_done_map", {}).keys():
+		if bool(d["side_done_map"][k]):
+			side_done_map[String(k)] = true
+	if side_done:
+		side_done_map["orlando"] = true
+	for m in party:  # 已在隊伍的特殊人才視為已完成（舊存檔防重複招募）
+		for t in Flow.SPECIAL_TALENTS:
+			if m["name"] == t["name"]:
+				side_done_map[t["id"]] = true
 	deployed = d.get("deployed", [])
 	town_entered = bool(d.get("town_entered", true))
 	for aid in d.get("achievements_owned", []):

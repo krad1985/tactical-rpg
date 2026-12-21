@@ -203,9 +203,10 @@ func _init() -> void:
 	check(archer_fill_kinds == 30 and archer_fill_kinds * 2 >= 30, "覆蓋檢查六弓手特殊/工具30種可填30格")
 	var slots_ok := true
 	for job in Data.JOBS.keys():
-		if int(Data.JOBS[job]["skill_slots"]) + int(Data.JOBS[job]["item_slots"]) != 10:
+		var want := 12 if Data.is_special_job(job) else 10
+		if Data.total_slots(job) != want:
 			slots_ok = false
-	check(slots_ok, "九職業技能+道具格皆10")
+	check(slots_ok, "一般九職業共10格、特殊三職業共12格")
 	check(Data.tier_unlock_level(2) == 1 and Data.tier_unlock_level(3) == 4 and Data.tier_unlock_level(7) == 16, "技能三級一階解鎖")
 	var member := Data.make_member({"name": "測試員", "branch": "近戰", "job": "劍士", "bg": ""})
 	check(member["skills"].size() == 2 and member["items"].size() == 2, "招募者自帶技能與基礎裝備")
@@ -240,6 +241,37 @@ func _init() -> void:
 	var lorn_m := Data.make_member({"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": ""})
 	check(Data.allowed_jobs(lorn_m).size() == 9, "洛恩可轉三系九職業")
 	check(Data.allowed_jobs(member).size() == 3, "一般隊員限支線內轉職")
+	# 特殊人才：12格、專精技能樹、固定特殊職業、加入等級
+	var alice_m := Data.make_member(Flow.ALICE)
+	var verd_m := Data.make_member(Flow.VERDANDI)
+	var orl_m := Data.make_member(Flow.ORLANDO)
+	check(alice_m["job"] == "聖女" and verd_m["job"] == "大魔導" and orl_m["job"] == "劍聖", "特殊人才特殊職業")
+	check(Data.total_slots("聖女") == 12 and Data.total_slots("大魔導") == 12 and Data.total_slots("劍聖") == 12, "特殊職業12格")
+	check(int(Data.JOBS["聖女"]["skill_slots"]) == 8 and Data.item_slots(alice_m) == 4, "聖女技能8道具4")
+	check(alice_m["skills"] == ["治療師_1", "祝福者_1"], "艾莉絲治療＋祝福起手")
+	check(int(alice_m["level"]) == 3 and int(verd_m["level"]) == 5 and int(orl_m["level"]) == 2, "特殊人才加入等級依解鎖輪次")
+	check("元素法師_3" in verd_m["skills"], "薇爾丹蒂加入自帶雷鏈")
+	alice_m["level"] = 16
+	alice_m["skills"] = []
+	check(Data.can_equip_skill(alice_m, Data.skill_by_id("治療師_7")) == "" and Data.can_equip_skill(alice_m, Data.skill_by_id("祝福者_7")) == "", "聖女可裝治療＋祝福專精")
+	check(Data.can_equip_skill(alice_m, Data.skill_by_id("詛咒師_3")) != "", "聖女不可裝詛咒專精")
+	verd_m["level"] = 16
+	verd_m["skills"] = []
+	check(Data.can_equip_skill(verd_m, Data.skill_by_id("元素法師_7")) == "" and Data.can_equip_skill(verd_m, Data.skill_by_id("遊俠_3")) != "", "大魔導沿用元素法師專精")
+	orl_m["level"] = 16
+	orl_m["skills"] = []
+	check(Data.can_equip_skill(orl_m, Data.skill_by_id("劍士_7")) == "" and Data.can_equip_skill(orl_m, Data.skill_by_id("狂戰_3")) != "", "劍聖沿用劍士專精")
+	check(Data.allowed_jobs(alice_m) == ["聖女"], "特殊人才固定特殊職業不可轉職")
+	check("聖女" not in Data.allowed_jobs(lorn_m) and Data.allowed_jobs(lorn_m).size() == 9, "一般人不可轉入特殊職業")
+	check(Data.passive_cap("劍聖") == 3 and Data.passive_cap("聖女") == 4 and Data.passive_cap("大魔導") == 4, "特殊職業被動上限")
+	alice_m["skills"] = ["治療師_3", "祝福者_3", "詛咒師_3"]
+	Data.cleanup_loadout(alice_m)
+	check(alice_m["skills"] == ["治療師_3", "祝福者_3"], "整裝清理保留聖女雙專精")
+	check(Rules.job_matches({"job": "聖女"}, "治療師") and Rules.job_matches({"job": "大魔導"}, "元素法師") and not Rules.job_matches({"job": "聖女"}, "詛咒師"), "工具專精加強特殊職業視同對應職業")
+	check(Flow.talent_available(Flow.ORLANDO, 1, {}, []) and not Flow.talent_available(Flow.ALICE, 1, {}, []), "奧蘭多第1輪後、艾莉絲第2輪後解鎖")
+	check(Flow.talent_available(Flow.ALICE, 2, {}, []) and not Flow.talent_available(Flow.VERDANDI, 2, {}, []), "薇爾丹蒂第3輪後解鎖")
+	check(Flow.talent_available(Flow.VERDANDI, 4, {}, []) and not Flow.talent_available(Flow.VERDANDI, 5, {}, []), "特殊人才開放至決賽前城鎮、決賽後不觸發")
+	check(not Flow.talent_available(Flow.ALICE, 3, {"alice": true}, []) and not Flow.talent_available(Flow.ALICE, 3, {}, ["艾莉絲"]), "已完成或已在隊伍不重複招募")
 	# 道具限制：一武一防、支線、持有量
 	var inv := {"steel_sword": 1, "chainmail": 1, "wind_boots": 1}
 	member["items"] = ["iron_sword", "cloth"]
@@ -3582,7 +3614,7 @@ func _init() -> void:
 	for st in range(13, 32):
 		if not dlg_stages.has(st):
 			dlg_all_stages = false
-	check(DialogueData.scene_ids().size() == 52 and dlg_line_count == 339 and dlg_lines_ok, "對話資料52場339行完整")
+	check(DialogueData.scene_ids().size() == 52 and dlg_line_count == 353 and dlg_lines_ok, "對話資料52場353行完整")
 	check(dlg_all_stages, "對話階段13–31齊全")
 	check(DialogueData.render_text("『{團名}』晉級", "疾風冒險團") == "『疾風冒險團』晉級", "對話{團名}代入")
 	check(DialogueData.render_text("{團名}", "") == "無名冒險團", "對話團名空白預設無名")
@@ -3595,7 +3627,7 @@ func _init() -> void:
 	check(DialogueData.pre_battle_scenes(4, "瑟琳娜") == ["24_a", "24_b"], "決賽賽前不重播階段31引用句")
 	check(DialogueData.post_battle_scenes(2, "莫爾嘉娜") == ["31_莫爾嘉娜_post", "19_b", "20"], "第3輪賽後隊長＋19賽後＋20城鎮")
 	check(DialogueData.post_battle_scenes(4, "瑟琳娜") == ["25_a", "25_b"], "決賽結尾只播階段25")
-	check(DialogueData.has_scene("28_a") and DialogueData.has_scene("28_b") and DialogueData.has_scene("30_a") and DialogueData.has_scene("30_b"), "艾莉絲／薇爾丹蒂台詞已備待觸發")
+	check(DialogueData.has_scene("28_a") and DialogueData.has_scene("28_b") and DialogueData.has_scene("30_a") and DialogueData.has_scene("30_b"), "艾莉絲／薇爾丹蒂支線兩場台詞齊全")
 	check(DialogueData.has_scene("29_a") and DialogueData.has_scene("29_b"), "奧蘭多支線兩場台詞齊全")
 
 	if failures == 0:

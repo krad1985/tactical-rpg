@@ -11,7 +11,7 @@ const BRANCHES := ["近戰", "遠攻", "輔助"]
 # 平均練6人者第四章城鎮一兩次訓練達16級開七階，可整裝並外出試招；專練3人決賽前約19級
 const EXP_TUTORIAL := 1625
 
-# 職業：技能格/道具格合計10；stats 為原型戰鬥尺度
+# 職業：技能格/道具格合計10（特殊職業12）；stats 為原型戰鬥尺度
 const JOBS := {
 	"重裝": {"branch": "近戰", "skill_slots": 4, "item_slots": 6, "hp": 34, "atk": 9, "def": 9, "move": 4, "rmin": 1, "rmax": 1, "mp": 24, "healer": false, "color": Color(0.20, 0.65, 0.75)},
 	"狂戰": {"branch": "近戰", "skill_slots": 6, "item_slots": 4, "hp": 28, "atk": 13, "def": 4, "move": 5, "rmin": 1, "rmax": 1, "mp": 24, "healer": false, "color": Color(0.85, 0.45, 0.20)},
@@ -22,7 +22,25 @@ const JOBS := {
 	"治療師": {"branch": "輔助", "skill_slots": 6, "item_slots": 4, "hp": 20, "atk": 8, "def": 3, "move": 5, "rmin": 1, "rmax": 2, "mp": 40, "healer": true, "color": Color(0.95, 0.85, 0.35)},
 	"祝福者": {"branch": "輔助", "skill_slots": 7, "item_slots": 3, "hp": 20, "atk": 7, "def": 3, "move": 5, "rmin": 1, "rmax": 2, "mp": 36, "healer": false, "color": Color(0.95, 0.65, 0.30)},
 	"詛咒師": {"branch": "輔助", "skill_slots": 7, "item_slots": 3, "hp": 20, "atk": 9, "def": 3, "move": 5, "rmin": 1, "rmax": 3, "mp": 36, "healer": false, "color": Color(0.45, 0.30, 0.60)},
+	# 特殊職業（特殊人才專屬，12格；技能樹沿用對應職業，見 SPECIAL_SKILL_JOBS）
+	"劍聖": {"branch": "近戰", "skill_slots": 6, "item_slots": 6, "hp": 28, "atk": 12, "def": 6, "move": 5, "rmin": 1, "rmax": 1, "mp": 34, "healer": false, "color": Color(0.35, 0.55, 0.45)},
+	"聖女": {"branch": "輔助", "skill_slots": 8, "item_slots": 4, "hp": 22, "atk": 9, "def": 4, "move": 5, "rmin": 1, "rmax": 2, "mp": 44, "healer": true, "color": Color(0.98, 0.92, 0.70)},
+	"大魔導": {"branch": "遠攻", "skill_slots": 8, "item_slots": 4, "hp": 20, "atk": 13, "def": 3, "move": 4, "rmin": 1, "rmax": 2, "mp": 46, "healer": false, "color": Color(0.50, 0.40, 0.70)},
 }
+
+# 特殊職業可裝的專精技能樹：劍聖沿用劍士、聖女治療＋祝福兼備、大魔導沿用元素法師
+const SPECIAL_SKILL_JOBS := {"劍聖": ["劍士"], "聖女": ["治療師", "祝福者"], "大魔導": ["元素法師"]}
+
+static func is_special_job(job: String) -> bool:
+	return job in SPECIAL_SKILL_JOBS
+
+## 該職業可裝 3–7 階專精技能的職業清單（一般職業＝自己）
+static func skill_jobs_for(job: String) -> Array:
+	return SPECIAL_SKILL_JOBS.get(job, [job])
+
+## 總格數（技能＋道具，不含空間徽章加成）
+static func total_slots(job: String) -> int:
+	return int(JOBS[job]["skill_slots"]) + int(JOBS[job]["item_slots"])
 
 # 每職業七階技能 [名稱, MP(原尺度)]，依 SKILLS.md；1-2階通用、3-7階專精
 const JOB_SKILLS := {
@@ -256,16 +274,20 @@ static func can_equip_skill(member: Dictionary, skill: Dictionary) -> String:
 		return "已裝備"
 	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
 		return "技能格已滿"
-	if int(skill["tier"]) >= 3 and skill["job"] != member["job"]:
+	if int(skill["tier"]) >= 3 and skill["job"] not in skill_jobs_for(member["job"]):
 		return "專精技能限本職業"
 	if int(member["level"]) < tier_unlock_level(int(skill["tier"])):
 		return "需 %d 級解鎖" % tier_unlock_level(int(skill["tier"]))
 	return ""
 
-## 可轉職業：支線內；洛恩三系
+## 可轉職業：支線內；洛恩三系。特殊人才固定特殊職業（12格），一般人不可轉入特殊職業
 static func allowed_jobs(member: Dictionary) -> Array:
+	if is_special_job(member["job"]):
+		return [member["job"]]
 	var out: Array = []
 	for job in JOBS.keys():
+		if is_special_job(job):
+			continue
 		if member["name"] == "洛恩" or JOBS[job]["branch"] == member["branch"]:
 			out.append(job)
 	return out
@@ -336,19 +358,19 @@ const ITEMS := [
 const BASIC_ITEMS := ["iron_sword", "wood_shield", "hunting_bow", "apprentice_staff", "apprentice_heal_staff", "cloth", "leather"]
 
 ## 道具與技能效果重複原則【已定】：非專精者裝備得類似效果使用權；
-## 專精職業裝備不另開行動、不重複生效，改大幅加強原技能（幅度草案待平衡，見 ITEMS.md）
+## 專精職業裝備時改為加強效果（不另開行動），大幅加強原技能（幅度草案待平衡，見 ITEMS.md）
 const ITEM_NOTES := {
-	"trap_tool": "工具行動（不耗MP、封魔不擋）：相鄰空格佈置陷阱2回合，敵人踩上固定傷害（原型12）減防禦＋緩速移動-2一回合。遊俠已裝「陷阱」不另開行動，改傷害+50%、定身2回合",
-	"heavy_trap_tool": "工具行動（不耗MP、封魔不擋）：相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害（原型20）減防禦＋定身1回合。遊俠已裝「陷阱」不另開行動，改傷害+100%、定身2回合、持續+1回合",
-	"poison_arrow": "攻擊附毒（每回合40傷、3回合）；弓手／遊俠裝備加強為60傷、4回合，法師只基本附毒",
-	"heal_totem": "工具行動（不耗MP、封魔不擋）：相鄰空格放置圖騰3回合，3×3內友軍每回合回復5（原型，設計50）。治療師已裝範圍治療／聖光領域不另開行動，改範圍治療+60%、聖光領域持續+1回合",
-	"barricade_tool": "工具行動（不耗MP、封魔不擋）：相鄰空格放置1格路障2回合，只擋移動不擋射擊。法師／重裝已裝土牆／城牆不另開行動，改持續+1回合、城牆寬度3→5格",
-	"fire_oil": "工具行動（不耗MP、封魔不擋）：射程1-2點燃一格草地（燃燒3回合可疊加；森林只燒命中格1回合），無立即傷害。法師已裝火系技能不另開行動，改火系傷害+30%、燃燒持續+1回合",
-	"freeze_device": "工具行動（不耗MP、封魔不擋）：射程1-2凍結水面成可走冰面／凍結一格地面（移動成本+1），持續3回合。法師已裝冰系技能不另開行動，改冰系傷害+30%、凍結持續+1回合",
-	"rope": "工具行動（不耗MP、封魔不擋）：射程2-4將一名敵人拉近2格（不動如山免疫）。狂戰已裝「擒抱投擲」不另開行動，改距離3→4格、傷害+50%",
-	"grapple_hook": "工具行動（不耗MP、封魔不擋）：射程2-5將一名敵人拉近3格（不動如山免疫）。狂戰已裝「擒抱投擲」不另開行動，改距離3→5格、傷害+100%",
-	"smoke_tool": "工具行動（不耗MP、封魔不擋）：射程1-3十字敵人攻擊-2持續2回合。遊俠已裝「林間隱匿」不另開行動，改不限森林格",
-	"dense_fog_device": "工具行動（不耗MP、封魔不擋）：射程0-3十字濃霧2回合，霧內單位不可被遠程普通攻擊選為目標（遠望鏡看穿）。遊俠已裝「林間隱匿」不另開行動，改不限森林格、被打破可再觸發一次",
+	"trap_tool": "工具（不耗MP）：相鄰空格佈置陷阱2回合，敵人踩上固定傷害12（減防禦）＋緩速移動-2一回合。遊俠職業裝備時改為加強效果：陷阱傷害+50%、定身2回合",
+	"heavy_trap_tool": "工具（不耗MP）：相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害20（減防禦）＋定身1回合。遊俠職業裝備時改為加強效果：陷阱傷害+100%、定身2回合、持續+1回合",
+	"poison_arrow": "攻擊附毒（每回合40傷、3回合）；弓手／遊俠職業裝備時改為加強效果：60傷、4回合；元素法師只基本附毒",
+	"heal_totem": "工具（不耗MP）：相鄰空格放置圖騰3回合，3×3內友軍每回合回復5。治療師職業裝備時改為加強效果：範圍治療+60%、聖光領域持續+1回合",
+	"barricade_tool": "工具（不耗MP）：相鄰空格放置1格路障2回合，只擋移動不擋射擊。元素法師／重裝職業裝備時改為加強效果：土牆／城牆持續+1回合、城牆寬度3→5格",
+	"fire_oil": "工具（不耗MP）：射程1-2點燃一格草地（燃燒3回合可疊加；森林只燒命中格1回合），無立即傷害。元素法師職業裝備時改為加強效果：火系傷害+30%、燃燒持續+1回合",
+	"freeze_device": "工具（不耗MP）：射程1-2凍結水面成可走冰面／凍結一格地面（移動成本+1），持續3回合。元素法師職業裝備時改為加強效果：冰系傷害+30%、凍結持續+1回合",
+	"rope": "工具（不耗MP）：射程2-4將一名敵人拉近2格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→4格、傷害+50%",
+	"grapple_hook": "工具（不耗MP）：射程2-5將一名敵人拉近3格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→5格、傷害+100%",
+	"smoke_tool": "工具（不耗MP）：射程1-3十字敵人攻擊-2持續2回合。遊俠職業裝備時改為加強效果：林間隱匿不限森林格",
+	"dense_fog_device": "工具（不耗MP）：射程0-3十字濃霧2回合，霧內單位不可被遠程普通攻擊選為目標（遠望鏡看穿）。遊俠職業裝備時改為加強效果：林間隱匿不限森林格、被打破可再觸發一次",
 }
 
 # 道具風味說明（60 種各一句，奇幻輕鬆；顯示於掉落卡名稱下與整裝 hover）
@@ -466,13 +488,13 @@ static func item_description(item: Dictionary) -> String:
 # 成就道具 8 件【已實作】：跨周回保留、不進掉落池、每人最多1件、佔1格道具格
 # [id, 道具名, 成就名, 達成條件, 效果說明, 風味句]
 const ACHIEVEMENT_DEFS := [
-	["iron_wall_emblem", "鐵壁紋章", "鐵壁同盟", "決賽以6名近戰支線出戰並通關", "可裝2件防具（一武兩防）", "紋章沉甸甸的，像把一面城牆別在胸前。"],
-	["eagle_eye_lens", "鷹眼透鏡", "箭雨與星火", "決賽以6名遠攻支線出戰並通關", "普通攻擊與單體技能最大射程+1，最小射程取消（可貼身攻擊）", "透鏡裡的世界，連敵人的睫毛都數得清。"],
-	["space_badge", "空間徽章", "聖歌隊", "決賽以6名輔助支線出戰並通關", "道具格+3（徽章本身佔1格，淨+2格）", "徽章背後好像藏著一個看不見的口袋。"],
+	["iron_wall_emblem", "鐵壁紋章", "鐵壁同盟", "決賽以6名近戰職業出戰並通關", "可裝2件防具（一武兩防）", "紋章沉甸甸的，像把一面城牆別在胸前。"],
+	["eagle_eye_lens", "鷹眼透鏡", "箭雨與星火", "決賽以6名遠攻職業出戰並通關", "普通攻擊與單體技能最大射程+1，最小射程取消（可貼身攻擊）", "透鏡裡的世界，連敵人的睫毛都數得清。"],
+	["space_badge", "空間徽章", "聖歌隊", "決賽以6名輔助職業出戰並通關", "道具格+3（徽章本身佔1格，淨+2格）", "徽章背後好像藏著一個看不見的口袋。"],
 	["undefeated_banner", "不敗旗幟", "無人倒地", "全程主戰鬥無我方倒地並通關", "受到的傷害減輕30%", "旗面沒有破洞，風再大也吹不倒。"],
 	["wanbao", "萬寶囊", "萬寶收藏家", "一輪內集滿60種一般道具（各至少1件）", "裝備中掉落候選+1（6選3變7選3）", "袋口不大，裡面卻好像什麼都裝得下。"],
 	["hunter_compass", "獵手羅盤", "野外實戰派", "全程章間行動全部用於外出戰鬥並通關", "章間行動+1（裝備後當次停留立刻生效，同次停留只生效一次）", "指針永遠指向城外，催著人出發。"],
-	["dual_swordsman_proof", "雙劍士的證明", "雙劍士的證明", "決賽以6名劍士出戰並通關", "可裝2件武器、不裝防具（雙劍／雙弓／雙杖，武器仍限支線）", "證明上刻著兩把交叉的劍，鋒芒畢露。"],
+	["dual_swordsman_proof", "雙劍士的證明", "雙劍士的證明", "決賽以6名劍士出戰並通關", "可裝2件武器、不裝防具（雙劍／雙弓／雙杖，武器仍限職業類別）", "證明上刻著兩把交叉的劍，鋒芒畢露。"],
 	["strongest_firepower", "最強火力", "全魔法", "決賽以6名元素法師出戰並通關", "攻擊力加倍（治療量不加倍）", "握著它，連空氣都開始發燙。"],
 ]
 const ACHIEVEMENT_ITEMS := ["iron_wall_emblem", "eagle_eye_lens", "space_badge", "undefeated_banner", "wanbao", "hunter_compass", "dual_swordsman_proof", "strongest_firepower"]
@@ -558,7 +580,7 @@ static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dict
 		return "道具格已滿"
 	var job_branch: String = JOBS[member["job"]]["branch"]
 	if item["limit"] != "全" and item["limit"] != job_branch:
-		return "限%s支線" % item["limit"]
+		return "限%s職業" % item["limit"]
 	if item["kind"] == "achievement":
 		if achievement_item_of(member) != "":
 			return "每人最多裝1件成就道具"
@@ -638,7 +660,7 @@ static func cleanup_loadout(member: Dictionary) -> void:
 		var s := skill_by_id(sid)
 		if s.is_empty():
 			continue
-		if int(s["tier"]) >= 3 and s["job"] != member["job"]:
+		if int(s["tier"]) >= 3 and s["job"] not in skill_jobs_for(member["job"]):
 			continue
 		kept_skills.append(sid)
 	member["skills"] = kept_skills.slice(0, int(JOBS[member["job"]]["skill_slots"]))
@@ -732,7 +754,16 @@ static func draw_recruit(rng: RandomNumberGenerator, branch: String, party_names
 static func make_member(base: Dictionary) -> Dictionary:
 	var m := {"name": base["name"], "branch": base["branch"], "job": base["job"], "bg": base["bg"], "level": 1, "exp": 0, "skills": [], "items": [], "cur_hp": -1}
 	# 起始技能：本職業1、2階（通用）；原團隊代表技能在 main 另行覆寫
-	m["skills"] = [skill_id(base["job"], 1), skill_id(base["job"], 2)]
+	# 特殊人才：沿用對應技能樹（聖女治療＋祝福各1階起手），加入經驗依解鎖輪次給（join_exp）
+	if is_special_job(base["job"]):
+		var trees: Array = skill_jobs_for(base["job"])
+		m["skills"] = [skill_id(trees[0], 1), skill_id(trees[1], 1)] if trees.size() > 1 else [skill_id(trees[0], 1), skill_id(trees[0], 2)]
+		m["exp"] = int(base.get("join_exp", 0))
+		m["level"] = level_from_exp(int(m["exp"]))
+		if int(m["level"]) >= tier_unlock_level(3):
+			m["skills"].append(skill_id(trees[0], 3))
+	else:
+		m["skills"] = [skill_id(base["job"], 1), skill_id(base["job"], 2)]
 	# 起始道具：依支線基礎武器＋防具（低階不計持有上限）
 	match base["branch"]:
 		"近戰":
