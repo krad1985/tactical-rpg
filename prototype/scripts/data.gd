@@ -42,7 +42,7 @@ static func skill_jobs_for(job: String) -> Array:
 static func total_slots(job: String) -> int:
 	return int(JOBS[job]["skill_slots"]) + int(JOBS[job]["item_slots"])
 
-# 每職業七階技能 [名稱, MP(原尺度)]，依 SKILLS.md；1-2階通用、3-7階專精
+# 每職業七階技能 [名稱, MP(原尺度)]，依 SKILLS.md；1階全職業、2階同系、3-7階本職業
 const JOB_SKILLS := {
 	"重裝": [["盾擊", 40], ["守勢", 60], ["挑釁", 90], ["掩護", 120], ["鐵壁推進", 170], ["不動如山", 240], ["城牆", 380]],
 	"狂戰": [["怒吼", 40], ["捨身擊", 70], ["跳劈", 110], ["旋風斬", 150], ["血怒", 200], ["擒抱投擲", 260], ["修羅場", 400]],
@@ -95,28 +95,28 @@ static func skill_by_id(id: String) -> Dictionary:
 			return s
 	return {}
 
-# 被動技能池【已定】：獨立於9系以外、全職業通用，共18種（數值/地形/觸發各6）
+# 被動技能池【已定】：獨立於9系以外，共18種（數值/地形/觸發各6），限同系職業可裝（近戰/遠攻/輔助各6，2026-12-24）
 # 解鎖1級6種、7級6種、13級6種；裝技能格，上限=技能格一半無條件進位
 # fx 為原型尺度（設計尺度約x10，移動不放大）；攻擊被動+4≈設計+40，與武器同尺度
 const PASSIVES := [
-	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "unlock": 1, "fx": {"atk": 4}, "desc": "攻擊+40。不裝武器也能靠修練打出火力。"},
-	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "unlock": 1, "fx": {"hp": 8}, "desc": "HP上限+80。"},
-	{"id": "passive_forest_walk", "name": "林間行者", "cat": "地形", "unlock": 1, "fx": {}, "desc": "在森林格移動成本視為1（不加倍）。"},
-	{"id": "passive_grass_wind", "name": "草原之風", "cat": "地形", "unlock": 1, "fx": {}, "desc": "站在草地格時攻擊+20。"},
-	{"id": "passive_kill_mp", "name": "擊殺回魔", "cat": "觸發", "unlock": 1, "fx": {}, "desc": "擊殺敵人時回復MP（約上限10%）。"},
-	{"id": "passive_heal_up", "name": "治療增幅", "cat": "觸發", "unlock": 1, "fx": {}, "desc": "治療量+30。"},
-	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "unlock": 7, "fx": {"mp": 8}, "desc": "MP上限+80。"},
-	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "unlock": 7, "fx": {"def": 3}, "desc": "防禦+30。"},
-	{"id": "passive_water", "name": "水畔親和", "cat": "地形", "unlock": 7, "fx": {}, "desc": "相鄰有水域格時攻擊+30。"},
-	{"id": "passive_rock", "name": "岩壁掩護", "cat": "地形", "unlock": 7, "fx": {}, "desc": "相鄰有岩石格時防禦+30。"},
-	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "被攻擊且攻擊者在射程內時，反擊30%傷害。基本規則不反擊，反擊靠打造。"},
-	{"id": "passive_lowhp", "name": "低血奮戰", "cat": "觸發", "unlock": 7, "fx": {}, "desc": "HP低於30%時攻擊+40。"},
-	{"id": "passive_move", "name": "疾行", "cat": "數值", "unlock": 13, "fx": {"move": 1}, "desc": "移動力+1。"},
-	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "unlock": 13, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
-	{"id": "passive_burn_resist", "name": "燃燒耐性", "cat": "地形", "unlock": 13, "fx": {}, "desc": "站在燃燒格不受燃燒傷害。"},
-	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響（森林成本視為1）。"},
-	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "每場戰鬥第一次攻擊傷害+40、暴擊率+20%。"},
-	{"id": "passive_regen", "name": "逆境回復", "cat": "觸發", "unlock": 13, "fx": {}, "desc": "回合開始HP低於50%時回復HP（約上限5%）。"},
+	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "branch": "遠攻", "unlock": 1, "fx": {"atk": 4}, "desc": "攻擊+40。"},
+	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "branch": "近戰", "unlock": 1, "fx": {"hp": 8}, "desc": "HP上限+80。"},
+	{"id": "passive_forest_walk", "name": "林間行者", "cat": "地形", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "森林格移動成本視為1。"},
+	{"id": "passive_grass_wind", "name": "草原之風", "cat": "地形", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "站草地格攻擊+20。"},
+	{"id": "passive_kill_mp", "name": "擊殺回魔", "cat": "觸發", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "擊殺敵人回復MP上限10%。"},
+	{"id": "passive_heal_up", "name": "治療增幅", "cat": "觸發", "branch": "輔助", "unlock": 1, "fx": {}, "desc": "治療量+30。"},
+	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "branch": "輔助", "unlock": 7, "fx": {"mp": 8}, "desc": "MP上限+80。"},
+	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "branch": "近戰", "unlock": 7, "fx": {"def": 3}, "desc": "防禦+30。"},
+	{"id": "passive_water", "name": "水畔親和", "cat": "地形", "branch": "遠攻", "unlock": 7, "fx": {}, "desc": "相鄰有水域攻擊+30。"},
+	{"id": "passive_rock", "name": "岩壁掩護", "cat": "地形", "branch": "輔助", "unlock": 7, "fx": {}, "desc": "相鄰有岩石防禦+30。"},
+	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "branch": "近戰", "unlock": 7, "fx": {}, "desc": "受擊且攻擊者在射程內時，反擊30%傷害。"},
+	{"id": "passive_lowhp", "name": "低血奮戰", "cat": "觸發", "branch": "近戰", "unlock": 7, "fx": {}, "desc": "HP低於30%攻擊+40。"},
+	{"id": "passive_move", "name": "疾行", "cat": "數值", "branch": "近戰", "unlock": 13, "fx": {"move": 1}, "desc": "移動+1。"},
+	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "branch": "輔助", "unlock": 13, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
+	{"id": "passive_burn_resist", "name": "燃燒耐性", "cat": "地形", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "站燃燒格不受燃燒傷害。"},
+	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "branch": "遠攻", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響。"},
+	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "branch": "近戰", "unlock": 13, "fx": {}, "desc": "每場第一次攻擊傷害+40、暴擊率+20%。"},
+	{"id": "passive_regen", "name": "逆境回復", "cat": "觸發", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "回合開始HP低於50%回復HP上限5%。"},
 ]
 
 static func is_passive(id: String) -> bool:
@@ -142,6 +142,8 @@ static func passive_count(member: Dictionary) -> int:
 static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String:
 	if passive["id"] in member["skills"]:
 		return "已裝備"
+	if String(passive.get("branch", "")) != String(JOBS[member["job"]]["branch"]):
+		return "被動限%s職業" % String(passive.get("branch", ""))
 	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
 		return "技能格已滿"
 	if passive_count(member) >= passive_cap(member["job"]):
@@ -152,15 +154,15 @@ static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String
 
 # 技能一句話說明（依 SKILLS.md，整裝浮窗用）
 const SKILL_DESC := {
-	"重裝": ["低傷害，擊退目標1格，撞牆或撞單位追加傷害", "防禦提升、移動歸零原地堅守，期間被攻擊時反擊50%傷害", "環形2格內敵人下回合優先攻擊自己", "與相鄰隊友交換位置，並替其承受下一次攻擊", "向前推進2格，沿途敵人被擊退並受低傷害", "自身與相鄰隊友防禦大升，免疫擊退／拉近2回合", "點相鄰格築直向或橫向3格城牆2回合，阻擋移動與直線射擊，牆後友軍遠程傷害減半"],
-	"狂戰": ["自buff不佔行動（每回合限一招）：本回合攻擊+4、防禦-3到下回合開始前", "中傷害，自身受少量反傷", "跳到2格內空地，落點相鄰敵人受低傷害", "攻擊周圍所有單位（不分敵我），中傷害", "HP越低攻擊越高3回合（最高+6），期間治療效果減半", "投擲相鄰敵人到3格內空地，落點與相鄰單位受中傷害（不分敵我；繩索／鉤索加強距離與傷害）", "十字2格內所有單位受高傷害，自己HP降至1"],
-	"劍士": ["直線2格低傷害，可打到隔一格的目標", "自buff不佔行動（每回合限一招）：本回合攻擊後可再移動2格", "中傷害，目標防禦下降2回合", "中傷害，攻擊後與目標交換位置", "連續攻擊兩次各低傷害，第二擊可換相鄰目標", "直線4格穿透所有單位，距離越遠傷害越低", "高傷害；擊殺目標回復全部MP並可再行動一次（每場一次）"],
-	"弓手": ["自buff不佔行動（每回合限一招）：下一次攻擊最大射程+1（普通攻擊／單體攻擊技能）", "環形3–4格越過障礙攻擊，低傷害", "低傷害，目標移動力下降1回合", "對同一目標射兩箭，或分射兩個目標", "十字範圍低傷害並點燃草地；森林只燒命中格1回合", "直線5格穿透所有單位，中傷害距離越遠越低", "指定3×3區域（射程4）不分敵我中傷害，地形變泥濘2回合（移動成本+1）"],
-	"元素法師": ["射程1-2低火傷害並點燃目標格（可點空草地／森林格只點燃）；法師裝火油瓶傷害+30%、燃燒持續+1回合", "射程1-2低冰傷害＋移動-2（可點空水面凍成可走冰面3回合）；法師裝冰凍裝置傷害+30%、凍結持續+1回合", "射程1-3中雷傷害，跳躍到相鄰另一敵人低傷害（只跳一次，跳 HP 最低者）；站在水面或冰面上的目標傷害+50%", "2格內空格生成1格土牆2回合，只擋移動不擋射擊、無掩護；法師裝路障工具持續+1回合", "射程1-3十字中火傷害傷敵，點燃草地並沿草地擴散（森林只燒十字內1回合）；法師裝火油瓶傷害+30%、燃燒持續+1回合", "環形2-4低冰傷害＋移動-2傷敵，環內水面大片凍結3回合；法師裝冰凍裝置傷害+30%、凍結持續+1回合", "指定3×3區域（射程4）高傷害傷敵，地形變焦土3回合（防禦加成消失）"],
-	"遊俠": ["自buff不佔行動（每回合限一招）：本回合移動力+2（移動前施放）", "射程2-4標記敵人2回合，標記者一方對其傷害+3（位置以圖示標示）", "射程2-3低傷害，攻擊後退到2格內更遠離目標的空地（玩家選落點）", "相鄰空格放陷阱2回合，敵人踩上受中傷害＋定身1回合（我方可見、敵方隱藏；陷阱工具加強）", "森林格不可被選為目標（範圍仍波及），持續到攻擊為止；遊俠裝煙霧／濃霧不限森林，濃霧被打破可再觸發一次", "射程2-4十字低傷害，十字內敵人移動-2（只傷敵人）", "標記所有敵人2回合（我方傷害+3），我方移動不受地形成本影響1回合"],
-	"治療師": ["單體低回復，射程0–2含自己", "射程0–2解除隊友一個負面狀態（定身＞混亂＞封魔＞緩速＞中毒＞攻擊下降＞破甲＞標記＞挑釁；淨化符額外解除一個）", "單體中回復，射程0–2含自己", "射程0–2隊友獲得護盾吸收一次傷害2回合（已有護盾不可重複）", "自身十字2格內我方低回復", "復活倒地隊友（低HP，本回合不可行動）", "3×3區域我方中回復＋解除負面，區域持續2回合"],
-	"祝福者": ["射程0–2隊友攻擊+3，持續2回合（祝福符+1回合）", "射程0–2隊友移動力+2，持續2回合（祝福符+1回合）", "射程0–2隊友防禦+4，持續2回合（祝福符+1回合）", "射程0–3選中心，十字內我方攻擊+2、防禦+2，持續2回合（祝福符+1回合）", "周圍2格內我方回復MP上限15%（含自己）", "射程0–2已行動隊友再行動一次（同回合不可連續對同一人）", "全場我方攻擊+3／防禦+4／移動+2，持續2回合並解除全部負面（祝福符+1回合）"],
-	"詛咒師": ["目標攻擊下降2回合", "目標移動力下降2回合", "十字範圍中毒，每回合低傷害3回合", "目標2回合內不可使用技能", "射程1-3目標下回合朝最近單位（不分敵我，同距離隨機）移動並只用普通攻擊；詛咒符+1回合", "指定3×3區域敵人防禦下降2回合，離開失效", "射程1-4目標攻／防／移動增益全部轉為等量減益，護盾消除（詛咒符減益持續+1回合）"],
+	"重裝": ["低傷害，擊退1格；撞牆／撞單位追加傷害", "防禦提升、移動歸零，受擊反擊50%傷害，1回合", "環形2格內敵人下回合優先攻擊自己", "與相鄰隊友交換位置，替其承受下一次攻擊", "向前推進2格，沿途敵人受低傷害並被擊退", "自身與相鄰隊友防禦大升、免疫擊退／拉近，2回合", "相鄰格築直向／橫向3格城牆，2回合；擋移動與直線射擊，牆後友軍遠程傷害減半"],
+	"狂戰": ["攻擊+4、防禦-3，1回合", "中傷害，自身受少量反傷", "跳到2格內空地，相鄰敵人受低傷害", "周圍所有單位受中傷害（不分敵我）", "HP越低攻擊越高（最高+6），3回合；期間治療減半", "投擲相鄰敵人至3格內空地，落點與相鄰單位受中傷害（不分敵我；繩索／鉤索加強）", "十字2格內所有單位受高傷害（不分敵我），自己HP降至1"],
+	"劍士": ["直線2格低傷害，可打隔一格目標", "本回合攻擊後可再移動2格", "中傷害，目標防禦下降，2回合", "中傷害，攻擊後與目標交換位置", "連擊兩次，各低傷害；第二擊可換相鄰目標", "直線4格穿透所有單位，距離越遠傷害越低", "高傷害；擊殺回復全部MP並再行動（每場1次）"],
+	"弓手": ["本回合下一次攻擊最大射程+1（普攻／單體技能）", "環形3-4格低傷害，越過障礙與單位", "低傷害，目標移動-2，1回合", "射兩箭，各低傷害；可同目標或分射兩名", "十字低傷害並點燃草地；森林只燒命中格，1回合", "直線5格穿透所有單位，中傷害，距離越遠越低", "指定3×3（射程4）中傷害（不分敵我），地形變泥濘2回合（移動成本+1）"],
+	"元素法師": ["射程1-2低火傷害並點燃目標格（可點空草地／森林）；火油瓶加強：傷害+30%、燃燒+1回合", "射程1-2低冰傷害，目標移動-2，1回合（可點空水面凍成冰面3回合）；冰凍裝置加強：傷害+30%、凍結+1回合", "射程1-3中雷傷害，跳至相鄰另一敵人低傷害（只跳1次）；目標站水面／冰面傷害+50%", "2格內空格築1格土牆，2回合；只擋移動；路障工具加強：持續+1回合", "射程1-3十字中火傷害，點燃草地並沿草地擴散（森林只燒十字內，1回合）；火油瓶加強：傷害+30%、燃燒+1回合", "環形2-4低冰傷害，敵人移動-2，1回合；環內水面凍結3回合；冰凍裝置加強：傷害+30%、凍結+1回合", "指定3×3（射程4）高傷害，地形變焦土3回合（防禦加成消失）"],
+	"遊俠": ["本回合移動+2（移動前施放）", "射程2-4標記敵人2回合，我方對其傷害+3", "射程2-3低傷害，攻擊後退至2格內更遠離目標的空地", "相鄰空格放陷阱2回合，敵人踩上受中傷害＋定身1回合（我方可見；陷阱工具加強）", "在森林格不可被選為目標（範圍仍波及），至攻擊為止；煙霧／濃霧加強：不限森林", "射程2-4十字低傷害，敵人移動-2，1回合（只傷敵人）", "標記所有敵人2回合（我方傷害+3），我方移動不受地形成本影響，1回合"],
+	"治療師": ["射程0-2（含自己）單體低回復", "射程0-2解除1個負面狀態（依優先序；淨化符多解1個）", "射程0-2（含自己）單體中回復", "射程0-2隊友護盾吸收1次傷害，2回合（不可重複）", "射程0-2選中心，十字內我方低回復", "相鄰倒地隊友以25% HP復活，本回合不可行動", "自身3×3我方中回復＋解除負面，區域2回合"],
+	"祝福者": ["射程0-2隊友攻擊+3，2回合（祝福符+1回合）", "射程0-2隊友移動+2，2回合（祝福符+1回合）", "射程0-2隊友防禦+4，2回合（祝福符+1回合）", "射程0-3選中心，十字內我方攻擊+2、防禦+2，2回合（祝福符+1回合）", "周圍2格內我方回復MP上限15%（含自己）", "射程0-2已行動隊友再行動（同回合不可連續對同一人）", "全場我方攻擊+3、防禦+4、移動+2，2回合，並解除全部負面（祝福符+1回合）"],
+	"詛咒師": ["射程1-3目標攻擊下降，2回合（詛咒符+1回合）", "射程1-3目標移動下降，2回合（詛咒符+1回合）", "射程1-3十字中毒，每回合低傷害，3回合（詛咒符+1回合）", "射程1-3目標不可用技能，2回合（詛咒符+1回合）", "射程1-3目標下回合攻擊最近單位（不分敵我，只用普攻；詛咒符+1回合）", "指定3×3（射程3）敵人防禦下降，2回合，離開失效（詛咒符+1回合）", "射程1-4目標攻／防／移動增益轉為等量減益，護盾消除（詛咒符+1回合）"],
 }
 
 static func skill_description(skill: Dictionary) -> String:
@@ -266,7 +268,7 @@ static func temple_gain(source_exp: int) -> int:
 	var cap := exp_required(level_from_exp(e))
 	return mini(e, maxi(int(floor(e * 0.8)), e - cap))
 
-## 可否裝備技能：格數、通用/專精、等級解鎖、不可重複
+## 可否裝備技能：1階全職業、2階限同系、3階以上限本職業（特殊職業沿用技能樹）；格數、等級解鎖、不可重複
 static func can_equip_skill(member: Dictionary, skill: Dictionary) -> String:
 	if skill.has("cat"):
 		return can_equip_passive(member, skill)
@@ -274,6 +276,8 @@ static func can_equip_skill(member: Dictionary, skill: Dictionary) -> String:
 		return "已裝備"
 	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
 		return "技能格已滿"
+	if int(skill["tier"]) == 2 and String(JOBS[skill["job"]]["branch"]) != String(JOBS[member["job"]]["branch"]):
+		return "2階技能限同系職業（%s）" % String(JOBS[skill["job"]]["branch"])
 	if int(skill["tier"]) >= 3 and skill["job"] not in skill_jobs_for(member["job"]):
 		return "專精技能限本職業"
 	if int(member["level"]) < tier_unlock_level(int(skill["tier"])):
@@ -362,14 +366,14 @@ const BASIC_ITEMS := ["iron_sword", "wood_shield", "hunting_bow", "apprentice_st
 const ITEM_NOTES := {
 	"trap_tool": "工具（不耗MP）：相鄰空格佈置陷阱2回合，敵人踩上固定傷害12（減防禦）＋緩速移動-2一回合。遊俠職業裝備時改為加強效果：陷阱傷害+50%、定身2回合",
 	"heavy_trap_tool": "工具（不耗MP）：相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害20（減防禦）＋定身1回合。遊俠職業裝備時改為加強效果：陷阱傷害+100%、定身2回合、持續+1回合",
-	"poison_arrow": "攻擊附毒（每回合40傷、3回合）；弓手／遊俠職業裝備時改為加強效果：60傷、4回合；元素法師只基本附毒",
+	"poison_arrow": "攻擊附毒（每回合40傷、3回合）；弓手／遊俠職業裝備時改為加強效果：60傷、4回合",
 	"heal_totem": "工具（不耗MP）：相鄰空格放置圖騰3回合，3×3內友軍每回合回復5。治療師職業裝備時改為加強效果：範圍治療+60%、聖光領域持續+1回合",
 	"barricade_tool": "工具（不耗MP）：相鄰空格放置1格路障2回合，只擋移動不擋射擊。元素法師／重裝職業裝備時改為加強效果：土牆／城牆持續+1回合、城牆寬度3→5格",
 	"fire_oil": "工具（不耗MP）：射程1-2點燃一格草地（燃燒3回合可疊加；森林只燒命中格1回合），無立即傷害。元素法師職業裝備時改為加強效果：火系傷害+30%、燃燒持續+1回合",
-	"freeze_device": "工具（不耗MP）：射程1-2凍結水面成可走冰面／凍結一格地面（移動成本+1），持續3回合。元素法師職業裝備時改為加強效果：冰系傷害+30%、凍結持續+1回合",
+	"freeze_device": "工具（不耗MP）：射程1-2凍結水面成可走冰面／凍結一格地面（移動成本+1），3回合。元素法師職業裝備時改為加強效果：冰系傷害+30%、凍結+1回合",
 	"rope": "工具（不耗MP）：射程2-4將一名敵人拉近2格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→4格、傷害+50%",
 	"grapple_hook": "工具（不耗MP）：射程2-5將一名敵人拉近3格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→5格、傷害+100%",
-	"smoke_tool": "工具（不耗MP）：射程1-3十字敵人攻擊-2持續2回合。遊俠職業裝備時改為加強效果：林間隱匿不限森林格",
+	"smoke_tool": "工具（不耗MP）：射程1-3十字敵人攻擊-2，2回合。遊俠職業裝備時改為加強效果：林間隱匿不限森林格",
 	"dense_fog_device": "工具（不耗MP）：射程0-3十字濃霧2回合，霧內單位不可被遠程普通攻擊選為目標（遠望鏡看穿）。遊俠職業裝備時改為加強效果：林間隱匿不限森林格、被打破可再觸發一次",
 }
 
@@ -421,7 +425,7 @@ const ITEM_FLAVOR := {
 	"scope": "裝在弓上，瞄準時手都不抖了。",
 	"earth_heart": "沉甸甸的石心，握著覺得腳踏實地。",
 	"wind_wings": "背上輕飄飄的，風都繞著你走。",
-	"trap_tool": "不知道誰用過的設置陷阱工具，或許可以用來絆住敵人的腳。",
+	"trap_tool": "絆住敵人腳步的設置工具。",
 	"smoke_tool": "一拉繩子就冒煙，逃跑時很好用。",
 	"rope": "結實的麻繩，綁什麼都牢靠。",
 	"barricade_tool": "展開就是一排木樁，擋路效果一流。",
@@ -439,29 +443,27 @@ const ITEM_FLAVOR := {
 
 # 道具一句話說明（無專精加強註記者；數值型另由 item_fx_text 顯示實際影響）
 const ITEM_DESC := {
-	"magic_spring": "HP上限+70，每回合回復HP上限5%",
-	"mana_stone": "MP上限+70，每回合額外回復MP上限5%",
+	"magic_spring": "每回合回復HP上限5%",
+	"mana_stone": "每回合額外回復MP上限5%",
 	"pierce_arrow": "攻擊無視目標部分防禦",
 	"fire_arrow": "攻擊附帶火焰，可點燃草地格",
-	"wind_boots": "移動力+1",
-	"thorn_armor": "HP上限+80，受近戰攻擊時反傷50",
+	"wind_boots": "移動+1",
+	"thorn_armor": "受近戰攻擊時反傷50",
 	"vampire_fang": "攻擊造成傷害的一部分回復自身HP",
-	"calm_heart": "暴擊率+15%（原沉靜之心改）",
-	"phoenix_feather": "HP上限+50，倒地時以少量HP站起一次",
-	"clear_spring": "HP上限+40，每回合回復HP上限2.5%",
-	"dim_mana_stone": "MP上限+40，每回合額外回復MP上限2.5%",
-	"far_sight_lens": "看穿隱匿與煙霧，暴擊率+10%",
-	"scope": "普通攻擊最大射程+1、攻擊+30（射程不與精靈弓疊加）",
-	"earth_heart": "HP上限+60，自己造成的地形／障礙／陷阱持續+1回合",
-	"wind_wings": "移動力+1，移動不受森林等地形成本加倍影響",
-	"heal_totem": "相鄰放置圖騰3回合，3×3內友軍每回合回復5（原型）",
-	"hourglass": "移動力+1（設計：每場一次攻擊後可再移動，待實作）",
+	"phoenix_feather": "倒地時以HP上限20%站起（每場一次）",
+	"clear_spring": "每回合回復HP上限2.5%",
+	"dim_mana_stone": "每回合額外回復MP上限2.5%",
+	"far_sight_lens": "看穿隱匿與煙霧",
+	"scope": "攻擊+30、最大射程+1（普通攻擊；射程不與精靈弓疊加）",
+	"earth_heart": "自己造成的地形／障礙／陷阱持續+1回合",
+	"wind_wings": "移動+1，移動不受森林等地形成本加倍影響",
+	"hourglass": "移動+1；每場一次攻擊後可再移動（待實作）",
 	"hunter_badge": "攻擊+20，站在森林格時額外攻擊+20（待實作）",
 	"lucky_dice": "被攻擊且攻擊者在射程內時，反擊50%傷害",
-	"resonance_stone": "MP上限+50，被治療時額外回復MP（待實作）",
-	"bless_talisman": "增益技能持續+1回合（鼓舞／疾風祝福／鐵壁祝福／連鎖祝福／英雄史詩）",
-	"curse_talisman": "減益技能持續+1回合（弱化／緩速咒／毒霧／封魔／衰弱領域／命運逆轉）",
-	"purify_talisman": "治療／淨化時額外解除一個負面狀態（依定身＞封魔＞緩速＞中毒＞攻擊下降＞破甲＞標記＞挑釁順序）",
+	"resonance_stone": "被治療時額外回復MP（待實作）",
+	"bless_talisman": "增益技能持續+1回合",
+	"curse_talisman": "減益技能持續+1回合",
+	"purify_talisman": "治療／淨化時額外解除一個負面狀態",
 	"shadow_cloth": "在森林格時較不易被選為目標",
 }
 
@@ -646,25 +648,37 @@ static func normalize_items(member: Dictionary) -> void:
 		kept.append(iid)
 	member["items"] = kept.slice(0, item_slots(member))
 
-## 轉職後清理不合法裝備：專精技能（非本職業3階+）與支線不符道具卸下；格數超限從尾端卸下
-static func cleanup_loadout(member: Dictionary) -> void:
+## 清理不合法裝備（轉職後／舊存檔讀取）：2階跨系、3階+非本職業、被動跨系、支線不符道具卸下；
+## 格數超限從尾端卸下。回傳被卸下的技能／被動名稱（提示用），不卡存檔。
+static func cleanup_loadout(member: Dictionary) -> Array:
+	var removed: Array = []
 	var kept_skills: Array = []
 	var kept_passives := 0
+	var job_branch: String = JOBS[member["job"]]["branch"]
 	for sid in member["skills"]:
 		if is_passive(sid):
-			if kept_passives >= passive_cap(member["job"]):
+			var pv := passive_by_id(sid)
+			if pv.is_empty() or String(pv.get("branch", "")) != job_branch or kept_passives >= passive_cap(member["job"]):
+				if not pv.is_empty():
+					removed.append(pv["name"])
 				continue
 			kept_passives += 1
 			kept_skills.append(sid)
 			continue
-		var s := skill_by_id(sid)
-		if s.is_empty():
+		var sk := skill_by_id(sid)
+		if sk.is_empty():
 			continue
-		if int(s["tier"]) >= 3 and s["job"] not in skill_jobs_for(member["job"]):
+		if int(sk["tier"]) == 2 and String(JOBS[sk["job"]]["branch"]) != job_branch:
+			removed.append(sk["name"])
+			continue
+		if int(sk["tier"]) >= 3 and sk["job"] not in skill_jobs_for(member["job"]):
+			removed.append(sk["name"])
 			continue
 		kept_skills.append(sid)
-	member["skills"] = kept_skills.slice(0, int(JOBS[member["job"]]["skill_slots"]))
-	var job_branch: String = JOBS[member["job"]]["branch"]
+	var slot_cap := int(JOBS[member["job"]]["skill_slots"])
+	for sid in kept_skills.slice(slot_cap):
+		removed.append(passive_by_id(sid)["name"] if is_passive(sid) else skill_by_id(sid)["name"])
+	member["skills"] = kept_skills.slice(0, slot_cap)
 	var kept_items: Array = []
 	for iid in member["items"]:
 		var it := item_by_id(iid)
@@ -673,6 +687,7 @@ static func cleanup_loadout(member: Dictionary) -> void:
 		kept_items.append(iid)
 	member["items"] = kept_items
 	normalize_items(member)
+	return removed
 
 ## 神殿經驗轉移：目標得來源80%、損失上限約一級需求（加在自身經驗上），來源回初始（exp0/1級）
 static func temple_transfer(source: Dictionary, target: Dictionary) -> int:

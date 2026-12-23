@@ -160,6 +160,24 @@ func _init() -> void:
 		cand_names.append(c["name"])
 	check(cand_names[0] != cand_names[1] and cand_names[1] != cand_names[2] and cand_names[0] != cand_names[2], "候選不重複")
 	check(Flow.RECRUIT_POOL.size() == 12, "招募池12人")
+	# 開頭招募選取：選一取消改選、滿額拒第三人、換批清零、確認條件（2026-12-21 使用者實測 bug）
+	var batch: Array = Flow.RECRUIT_POOL.slice(0, 3)
+	var pick: Array = Flow.toggle_recruit_choice([], batch, batch[0]["name"])
+	check(pick == [batch[0]["name"]], "招募選一位")
+	pick = Flow.toggle_recruit_choice(pick, batch, batch[0]["name"])
+	check(pick.is_empty(), "招募再點已選者取消、名額釋出")
+	pick = Flow.toggle_recruit_choice(pick, batch, batch[1]["name"])
+	pick = Flow.toggle_recruit_choice(pick, batch, batch[2]["name"])
+	check(pick.size() == 2 and Flow.recruit_ready(pick, batch), "招募取消後改選他人並選滿可確認")
+	check(Flow.toggle_recruit_choice(pick, batch, batch[0]["name"]).size() == 2, "招募選滿後第三位不加入")
+	check(not Flow.recruit_ready([batch[0]["name"]], batch), "招募未選滿不可確認")
+	check(not Flow.recruit_ready([], batch), "招募未選不可確認")
+	# 換一批：已選清零重選，舊批名字不在新批時不可選、也不可確認
+	var pick_after_refresh: Array = []
+	check(pick_after_refresh.is_empty() and not Flow.recruit_ready(pick_after_refresh, batch), "招募換批後已選清零")
+	var other_batch: Array = Flow.RECRUIT_POOL.slice(3, 6)
+	check(Flow.toggle_recruit_choice([], other_batch, batch[0]["name"]).is_empty(), "招募舊批候選不在新批不可選")
+	check(not Flow.recruit_ready([batch[0]["name"], other_batch[0]["name"]], other_batch), "招募跨批湊兩位不可確認")
 	var sched := Flow.make_schedule(rng)
 	check(sched.size() == 5, "賽程5場")
 	check(sched[4]["final"] == true and sched[4]["team"] == "輝煌冒險團" and sched[4]["captain"] == "瑟琳娜", "決賽為輝煌冒險團（瑟琳娜）")
@@ -217,6 +235,31 @@ func _init() -> void:
 	check(Data.can_equip_skill(member, Data.skill_by_id("劍士_3")) != "", "本職業3階需4級解鎖")
 	member["level"] = 4
 	check(Data.can_equip_skill(member, Data.skill_by_id("劍士_3")) == "", "4級可裝本職業3階")
+	# 技能裝備限制【2026-12-24】：1階全職業、2階同系、3階以上本職業；被動限同系
+	member["skills"] = []
+	check(Data.can_equip_skill(member, Data.skill_by_id("治療師_2")) != "", "2階跨系不可裝（劍士裝淨化）")
+	check(Data.can_equip_skill(member, Data.skill_by_id("重裝_2")) == "", "2階同系可裝（劍士裝守勢）")
+	check(Data.can_equip_skill(member, Data.skill_by_id("元素法師_1")) == "", "1階全職業可裝（劍士裝火花）")
+	check(Data.can_equip_passive(member, Data.passive_by_id("passive_heal_up")) != "", "被動跨系不可裝（劍士裝治療增幅）")
+	check(Data.can_equip_passive(member, Data.passive_by_id("passive_hp")) == "", "被動同系可裝（劍士裝體魄鍛鍊）")
+	var branch_counts := {"近戰": 0, "遠攻": 0, "輔助": 0}
+	for pv in Data.PASSIVES:
+		branch_counts[pv["branch"]] += 1
+	check(branch_counts == {"近戰": 6, "遠攻": 6, "輔助": 6}, "被動三系各6種")
+	# 洛恩依當前職業系別判定
+	var lorn_rule := Data.make_member({"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": ""})
+	lorn_rule["skills"] = []
+	check(Data.can_equip_skill(lorn_rule, Data.skill_by_id("治療師_2")) != "", "洛恩劍士時2階輔助不可裝")
+	lorn_rule["job"] = "治療師"
+	check(Data.can_equip_skill(lorn_rule, Data.skill_by_id("治療師_2")) == "", "洛恩轉治療師後2階輔助可裝")
+	check(Data.can_equip_passive(lorn_rule, Data.passive_by_id("passive_hp")) != "", "洛恩轉治療師後近戰被動不可裝")
+	# 舊存檔清理：不合規自動卸下並回報名稱，合規保留
+	var old_save_m := Data.make_member({"name": "舊檔員", "branch": "近戰", "job": "劍士", "bg": ""})
+	old_save_m["level"] = 16
+	old_save_m["skills"] = ["劍士_1", "治療師_1", "治療師_2", "重裝_2", "重裝_3", "passive_heal_up", "passive_hp"]
+	var removed_names: Array = Data.cleanup_loadout(old_save_m)
+	check(old_save_m["skills"] == ["劍士_1", "治療師_1", "重裝_2", "passive_hp"], "舊存檔清理保留合規技能")
+	check(removed_names.size() == 3 and "淨化" in removed_names and "挑釁" in removed_names and "治療增幅" in removed_names, "舊存檔清理回報卸下名稱")
 	# 被動池：18種/上限進位/解鎖/數值生效
 	check(Data.PASSIVES.size() == 18, "被動18種")
 	check(Data.passive_cap("弓手") == 2 and Data.passive_cap("重裝") == 2 and Data.passive_cap("劍士") == 3 and Data.passive_cap("元素法師") == 4, "被動上限技能格一半進位")
@@ -485,7 +528,7 @@ func _init() -> void:
 		if Data.item_by_id(e[0]).get("flavor", "") == "":
 			flavor_ok = false
 	check(flavor_ok, "60種道具皆有風味說明")
-	check(Data.item_by_id("trap_tool")["flavor"].contains("絆住敵人的腳") and Data.item_by_id("chainmail")["flavor"].contains("比鐵甲輕"), "風味說明範例（陷阱工具／鎖子甲）")
+	check(Data.item_by_id("trap_tool")["flavor"].contains("絆住敵人腳步") and Data.item_by_id("chainmail")["flavor"].contains("比鐵甲輕"), "風味說明範例（陷阱工具／鎖子甲）")
 
 	# ---- 傷害公式與反擊【已定】：攻擊-防禦、保底攻擊10%；基本不反擊 ----
 	var cmap := [".....", ".....", ".....", ".....", "....."]

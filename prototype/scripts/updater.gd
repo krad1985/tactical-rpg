@@ -1,36 +1,25 @@
 extends Node
 ## 版本檢查：啟動時查 GitHub Releases 最新版，只提示不自動下載。
+## 版本號顯示在視窗標題，不疊在畫面右上角（2026-12-24 使用者回饋）。
 ## 有新版時右上顯示「新版 vX 點此下載」按鈕，點擊開瀏覽器到 Release 頁，
 ## 由玩家自己下載替換（自動下載替換在 Windows 上反覆失敗，2026-12-19 改此方式）。
-## 編輯器內執行時跳過檢查（仍顯示版本號）。
+## 編輯器內執行時跳過檢查。
 
 const REPO := "krad1985/tactical-rpg"
 const RELEASES_URL := "https://github.com/krad1985/tactical-rpg/releases/latest"
 
-var label: Label
 var update_btn: Button
 var http: HTTPRequest
 var release_url := RELEASES_URL
 
 func _ready() -> void:
+	DisplayServer.window_set_title("瑟蘭迪亞戰記：千年慶典 v" + _current_version())
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
-	label = Label.new()
-	label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	label.position = Vector2(-320, 8)
-	label.size = Vector2(312, 28)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
-	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	label.add_theme_constant_override("shadow_offset_x", 1)
-	label.add_theme_constant_override("shadow_offset_y", 1)
-	label.text = "v" + _current_version()
-	layer.add_child(label)
 	update_btn = Button.new()
 	update_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	update_btn.position = Vector2(-320, 36)
+	update_btn.position = Vector2(-320, 8)
 	update_btn.size = Vector2(312, 34)
 	update_btn.add_theme_font_size_override("font_size", 16)
 	update_btn.visible = false
@@ -41,11 +30,9 @@ func _ready() -> void:
 	http = HTTPRequest.new()
 	add_child(http)
 	http.request_completed.connect(_on_check_completed)
-	var err := http.request(
+	http.request(
 		"https://api.github.com/repos/%s/releases/latest" % REPO,
 		["User-Agent: tactical-rpg-updater", "Accept: application/vnd.github+json"])
-	if err != OK:
-		label.text += "（更新檢查失敗）"
 
 func _current_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
@@ -67,14 +54,12 @@ static func has_new_version(current: String, latest: String) -> bool:
 
 func _on_check_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		label.text += "（更新檢查失敗）"
 		return
 	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	var new_version := str(data.get("tag_name", "")).trim_prefix("v")
 	if not has_new_version(_current_version(), new_version):
-		label.text += "（最新）"
 		return
 	release_url = str(data.get("html_url", RELEASES_URL))
 	if release_url == "":

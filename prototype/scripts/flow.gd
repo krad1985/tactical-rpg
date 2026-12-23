@@ -62,6 +62,32 @@ static func draw_candidates(rng: RandomNumberGenerator) -> Array:
 		out.append(RECRUIT_POOL[i])
 	return out
 
+## 開頭招募選取切換：兩位限定同一批候選。再點已選者取消（釋出名額可改選）；
+## 未選者僅在未滿 2 位時加入；不在本批的名單一律不接受（換批後舊選擇不殘留）。
+## 回傳新的已選名單，不修改傳入的 chosen。
+static func toggle_recruit_choice(chosen: Array, candidates: Array, member_name: String) -> Array:
+	var in_batch := false
+	for c in candidates:
+		if c["name"] == member_name:
+			in_batch = true
+	if not in_batch:
+		return chosen.duplicate()
+	var out := chosen.duplicate()
+	if member_name in out:
+		out.erase(member_name)
+	elif out.size() < 2:
+		out.append(member_name)
+	return out
+
+## 開頭招募可否確認：恰好選滿 2 位、皆屬本批候選、且不重複。
+static func recruit_ready(chosen: Array, candidates: Array) -> bool:
+	if chosen.size() != 2 or chosen[0] == chosen[1]:
+		return false
+	var names: Array = []
+	for c in candidates:
+		names.append(c["name"])
+	return chosen[0] in names and chosen[1] in names
+
 ## 賽程：教學戰後隨機排。場地與風格隊順序隨機，決賽固定輝煌冒險團（瑟琳娜）、場地隨機。
 ## 回傳 5 場：前 4 場風格隊（不重複）＋決賽。
 static func make_schedule(rng: RandomNumberGenerator) -> Array:

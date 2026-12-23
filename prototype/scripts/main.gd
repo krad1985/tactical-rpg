@@ -3,6 +3,11 @@ extends Node2D
 ## 流程：選單位 -> 藍格移動 / 技能選單（普通攻擊・技能・待機）-> 選技能顯示範圍 -> 點目標施放；可取消返回。
 
 const TILE := 64
+## 不佔行動技能（怒吼／側步／瞄準／疾走）青藍色標示：與一般技能深藍、被動紫、已裝備綠填分開
+const FREE_ACTION_BG := Color(0.07, 0.40, 0.48)
+const FREE_ACTION_BG_EQUIPPED := Color(0.10, 0.52, 0.60)
+const FREE_ACTION_BORDER := Color(0.35, 0.85, 0.90)
+const FREE_ACTION_ICON_TINT := Color(0.65, 1.0, 1.05)
 const ORIGIN := Vector2(32, 80)
 const MAP_TUTORIAL := [
 	"............",
@@ -185,7 +190,7 @@ func _tile_texture(theme: String, ch: String, x: int, y: int, map_size: Vector2i
 		tile_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	return tile_tex_cache[path]
 
-## 地圖單位圖（美術第2批原團隊4人＋第3批招募池近戰4人＋第4批招募池遠攻4人；其他角色之後小批補上，沒有單位圖就維持色圓＋首字）
+## 地圖單位圖：有名角色專屬圖（雷蒙、野狼群首領含）；無名敵人依職業用通用圖（JOB_UNIT_PATHS），色圓只作最後備援。
 const UNIT_PATHS := {
 	"洛恩": "res://assets/units/lorn-unit-v2.webp",
 	"巴爾特": "res://assets/units/balt-unit-v1.webp",
@@ -211,16 +216,34 @@ const UNIT_PATHS := {
 	"莫爾嘉娜": "res://assets/units/morgana-unit-v1.webp",
 	"凱伊": "res://assets/units/kai-unit-v1.webp",
 	"瑟琳娜": "res://assets/units/serena-unit-v1.webp",
+	"雷蒙": "res://assets/units/raymond-unit-v1.webp",
+	"野狼群首領": "res://assets/units/wolf-unit-v1.webp",
+}
+## 無名敵人通用單位圖（九職業各一，教官／主戰鬥雜兵／外出盜匪共用）
+const JOB_UNIT_PATHS := {
+	"重裝": "res://assets/units/enemy-heavy-unit-v1.webp",
+	"狂戰": "res://assets/units/enemy-berserker-unit-v1.webp",
+	"劍士": "res://assets/units/enemy-swordsman-unit-v1.webp",
+	"弓手": "res://assets/units/enemy-archer-unit-v1.webp",
+	"元素法師": "res://assets/units/enemy-mage-unit-v1.webp",
+	"遊俠": "res://assets/units/enemy-ranger-unit-v1.webp",
+	"治療師": "res://assets/units/enemy-healer-unit-v1.webp",
+	"祝福者": "res://assets/units/enemy-blesser-unit-v1.webp",
+	"詛咒師": "res://assets/units/enemy-curser-unit-v1.webp",
 }
 var unit_tex_cache: Dictionary = {}
 ## 白框貼紙（2026-12-21 正式啟用純白框）：0=關閉（原圖）、1=純白框、2=陣營色細邊＋白框。
 ## 素材由 tools/make_unit_sticker.py 預處理至 assets/units-sticker/，不覆蓋原圖。
 var unit_sticker_mode := 1
 
-func _unit_texture(unit_name: String, team: String = "") -> Texture2D:
-	if unit_name not in UNIT_PATHS:
+func _unit_texture(unit_name: String, team: String = "", job: String = "") -> Texture2D:
+	var path := ""
+	if unit_name in UNIT_PATHS:
+		path = String(UNIT_PATHS[unit_name])
+	elif team == "enemy" and job in JOB_UNIT_PATHS:
+		path = String(JOB_UNIT_PATHS[job])
+	else:
 		return null
-	var path := String(UNIT_PATHS[unit_name])
 	if unit_sticker_mode > 0:
 		var stem := path.get_file().trim_suffix(".webp")
 		var suffix := "white" if unit_sticker_mode == 1 else ("ally" if team == "ally" else "enemy")
@@ -465,6 +488,7 @@ var inventory: Dictionary = {}
 var recruit_done := false
 var town_entered := false
 var town_msg := ""
+var load_notice := ""  # 讀檔自動卸下不合規技能的提示
 var loadout_idx := 0
 var temple_src := -1
 var temple_tgt := -1
@@ -475,6 +499,7 @@ var drop_picks := 0  # 本次可選件數（全部戰鬥統一3）
 var drop_next := "town"  # 領完掉落前往：town／schedule（教學戰後）
 var drop_kind := ""  # 掉落來源戰鬥種類（結算時擷取，避免主戰 round_idx 已推進）
 var drop_round := 0  # 掉落來源輪次（決定稀有度權重）
+var pending_post_dialogue: Array = []  # 戰後對話場景 id：先選掉落、領完才播（教學／主戰）
 var battle_resolved := false
 var round_idx := 0
 var side_done := false  # 舊存檔相容（奧蘭多完成旗標）；三位特殊人才以 side_done_map 為準
@@ -555,7 +580,7 @@ func _save_settings() -> void:
 		f.store_string(JSON.stringify({"skip_tutorial_ng": skip_tutorial_ng}))
 
 func _skip_tutorial_label() -> String:
-	return "設定：新周回跳過教學戰［%s］" % ("開" if skip_tutorial_ng else "關")
+	return "新周回跳過教學戰［%s］" % ("開" if skip_tutorial_ng else "關")
 
 func _toggle_skip_tutorial(refresh: Callable) -> void:
 	skip_tutorial_ng = not skip_tutorial_ng
@@ -698,7 +723,7 @@ func _make_ui() -> void:
 	help_panel.z_index = 50
 	add_child(help_panel)
 	var help := Label.new()
-	help.text = "點我方單位→藍格移動，或右側選單選行動。\n紅格=攻擊／技能範圍，紫格=與移動重疊。\n點紅框目標施放，右鍵或 Esc 取消。\n技能耗 MP，每回合回復上限10%。\n草地可點燃（燃燒3回合）；森林移動成本2、防禦+2。\n岩石／水域不可通行。弓手射程2–3，治療0–2。\n城牆阻擋移動與直線射擊，牆後友軍遠程傷害減半。\n旋風斬／擒抱／修羅場／劍氣／貫穿箭不分敵我；修羅場自己HP降至1。\n疾風連斬／連珠箭選兩次目標，第二擊可同目標。\n爆裂箭點命中格十字傷敵點燃；天雨箭指定3×3不分敵我、泥濘移動+1。\n無想劍擊殺再行動；火花點燃；冰錐緩速／凍水面；土牆只擋移動。\n林間隱匿森林不可選目標（範圍波及）；牽制射擊十字傷敵緩速。\n鼓舞攻+3／疾風移動+2／鐵壁防+4；連鎖攻防+2；回魔周圍回MP；再行動。\n弱化攻-3／緩速咒移動-2（2回合）；毒霧十字中毒每回合3傷（3回合）。\n封魔2回合不可用技能；混亂下回合攻擊最近單位（不分敵我、只用普攻）。\n雷鏈跳躍相鄰另一敵人（只跳一次），水面／冰面目標傷害+50%。\n衰弱領域3×3防-4、離開失效。\n獵場全場標記＋地形自由；隕石3×3高傷焦土；英雄史詩全體增益解負面。\n命運逆轉射程1-4：敵人攻／防／移動增益轉等量減益、護盾消除。\n自buff（怒吼／側步／瞄準／疾走）不佔行動、每回合限一招；疾走移動前施放、側步攻擊後再移動2格。"
+	help.text = "點我方單位→藍格移動，或右側選單選行動。\n紅格=攻擊／技能範圍，紫格=與移動重疊。\n點紅框目標施放，右鍵或 Esc 取消。\n技能耗 MP，每回合回復上限10%。\n草地可點燃（燃燒3回合）；森林移動成本2、防禦+2。\n岩石／水域不可通行。弓手射程2–3，治療0–2。\n城牆阻擋移動與直線射擊，牆後友軍遠程傷害減半。\n旋風斬／擒抱／修羅場／劍氣／貫穿箭不分敵我；修羅場自己HP降至1。\n疾風連斬／連珠箭選兩次目標，第二擊可同目標。\n爆裂箭點命中格十字傷敵點燃；天雨箭指定3×3不分敵我、泥濘移動+1。\n無想劍擊殺再行動；火花點燃；冰錐緩速／凍水面；土牆只擋移動。\n林間隱匿森林不可選目標（範圍波及）；牽制射擊十字傷敵緩速。\n鼓舞攻+3／疾風移動+2／鐵壁防+4；連鎖攻防+2；回魔周圍回MP；再行動。\n弱化攻-3／緩速咒移動-2（2回合）；毒霧十字中毒每回合3傷（3回合）。\n封魔2回合不可用技能；混亂下回合攻擊最近單位（不分敵我、只用普攻）。\n雷鏈跳躍相鄰另一敵人（只跳一次），水面／冰面目標傷害+50%。\n衰弱領域3×3防-4、離開失效。\n獵場全場標記＋地形自由；隕石3×3高傷焦土；英雄史詩全體增益解負面。\n命運逆轉射程1-4：敵人攻／防／移動增益轉等量減益、護盾消除。\n青藍色技能不佔行動；疾走移動前施放、側步攻擊後再移動2格。"
 	help.position = Vector2(10, 6)
 	help.size = Vector2(410, 204)
 	help.add_theme_font_size_override("font_size", 13)
@@ -752,13 +777,15 @@ func _rebuild_menu() -> void:
 	y += step
 	for sid in selected["skills"]:
 		var def: Dictionary = Rules.skill_def(sid)
-		var b := _menu_button("%s　MP %d%s" % [def["name"], def["mp"], "・不佔行動" if Rules.is_self_buff(sid) else ""], y, _on_skill_chosen.bind(sid), step - 4)
+		var b := _menu_button("%s　MP %d" % [def["name"], def["mp"]], y, _on_skill_chosen.bind(sid), step - 4)
+		if Rules.is_self_buff(sid):
+			_free_action_button(b)  # 青藍色標示不佔行動；用過後 disabled 灰掉
 		var sicon := _skill_icon_texture(sid)
 		if sicon != null:
 			b.icon = sicon
 			b.expand_icon = true
 		b.disabled = not Rules.can_use_skill(selected, sid) or sid == current_skill or (sid == "sprint" and moved)
-		b.tooltip_text = def["desc"] + ("（封魔中，不可使用技能）" if Rules.is_silenced(selected) else "") + ("（本回合已用過自 buff）" if Rules.is_self_buff(sid) and Rules.self_buff_used(selected) else "") + ("（已移動，疾走須在移動前施放）" if sid == "sprint" and moved else "")
+		b.tooltip_text = def["desc"] + ("（封魔中，不可使用技能）" if Rules.is_silenced(selected) else "") + ("（本回合已用過）" if Rules.is_self_buff(sid) and Rules.self_buff_used(selected) else "") + ("（已移動，疾走須在移動前施放）" if sid == "sprint" and moved else "")
 		y += step
 	for tid in tools:
 		var tdef: Dictionary = Rules.tool_def(tid)
@@ -838,15 +865,13 @@ func _refresh_info(u: Dictionary) -> void:
 	if Rules.buff_amount(u, "def") > 0:
 		status += "　防禦+%d（%d回合）" % [Rules.buff_amount(u, "def"), int(u["def_up_turns"])]
 	if bool(u.get("roar_active", false)):
-		status += "　怒吼攻+4防-3（至下回合開始）"
+		status += "　怒吼攻+4防-3（1回合）"
 	if bool(u.get("sprint_active", false)):
 		status += "　疾走移動+2（本回合）"
 	if Rules.aim_pending(u):
 		status += "　瞄準待發（下一次攻擊射程+1）"
 	if Rules.sidestep_pending(u):
 		status += "　側步待發（攻擊後再移動2格）"
-	if Rules.self_buff_used(u):
-		status += "　自buff已用"
 	if Rules.is_terrain_free(u):
 		status += "　地形自由（獵場）"
 	if Rules.is_hidden(u):
@@ -1212,7 +1237,7 @@ func _on_skill_chosen(skill_id: String) -> void:
 		return
 	if not Rules.can_use_skill(selected, skill_id):
 		if Rules.is_self_buff(skill_id) and Rules.self_buff_used(selected):
-			_update_status("%s：本回合已用過自 buff（每回合限一招）" % selected["name"])
+			_update_status("%s：本回合已用過" % selected["name"])
 		return
 	current_skill = skill_id
 	current_tool = ""
@@ -1316,7 +1341,7 @@ func _on_skill_chosen(skill_id: String) -> void:
 	elif skill_id == "blizzard":
 		hint = "點自身或紅格施放（環形2-4傷敵緩速、凍結水面）"
 	elif Rules.is_self_buff(skill_id):
-		hint = "點自身施放（不佔行動、每回合限一招）" + ("；疾走後藍格立即擴大" if skill_id == "sprint" else ("；瞄準後紅格射程+1" if skill_id == "aim" else ("；攻擊後再移動2格" if skill_id == "sidestep" else "")))
+		hint = "點自身施放" + ("；疾走後藍格立即擴大" if skill_id == "sprint" else ("；瞄準後紅格射程+1" if skill_id == "aim" else ("；攻擊後再移動2格" if skill_id == "sidestep" else "")))
 	elif skill_id == "cover":
 		hint = "點相鄰隊友交換位置並掩護"
 	elif skill_id == "iron_push":
@@ -1751,7 +1776,7 @@ func _finish_presentation() -> void:
 		targets = Rules.action_targets(attacker, units, walls, map_rows, fog_zones)
 		state = "action" if moved else "move"
 		_refresh_info(attacker)
-		_update_status("%s：%s（不佔行動）— %s" % [attacker["name"], Rules.skill_def(pres_skill)["name"], "點紅框行動，或待機" if moved else "點藍格移動，或點紅框行動"])
+		_update_status("%s：%s — %s" % [attacker["name"], Rules.skill_def(pres_skill)["name"], "點紅框行動，或待機" if moved else "點藍格移動，或點紅框行動"])
 		_rebuild_menu()
 		queue_redraw()
 		return
@@ -2208,6 +2233,8 @@ func _screen_bg_key() -> String:
 	match screen:
 		"town":
 			return "town"
+		"tavern":
+			return "tavern"
 		"class_change", "party_name":
 			return "guild"
 		"side":
@@ -2249,8 +2276,7 @@ func _draw() -> void:
 			for i in range(24):
 				var t := float(i) / 23.0
 				draw_rect(Rect2(0, i * 30, 1280, 30), Color(0.05, 0.10, 0.26).lerp(Color(0.02, 0.05, 0.15), t))
-		draw_rect(Rect2(10, 10, 1260, 700), Color(0.79, 0.64, 0.15, 0.85), false, 2.0)
-		draw_rect(Rect2(16, 16, 1248, 688), Color(0.91, 0.78, 0.40, 0.45), false, 1.0)
+		draw_rect(Rect2(10, 10, 1260, 700), Color(0.79, 0.64, 0.15, 0.32), false, 1.0)
 		return
 	var s := Rules.map_size(map_rows)
 	var map_bg := _map_bg_texture()
@@ -2492,7 +2518,7 @@ func _draw() -> void:
 		var dcol: Color = u["color"]
 		dcol = dcol.lerp(Color.GRAY, 0.75)
 		dcol.a = 0.55
-		var dtex := _unit_texture(String(u["name"]), String(u["team"]))
+		var dtex := _unit_texture(String(u["name"]), String(u["team"]), String(u.get("job", "")))
 		if dtex:
 			# 有單位圖：灰化側倒顯示
 			draw_set_transform(dc + Vector2(0, 12), -PI / 2.0, Vector2.ONE)
@@ -2514,7 +2540,7 @@ func _draw() -> void:
 			col = col.lerp(Color.GRAY, 0.65)
 		if Rules.hidden_active(map_rows, u):
 			col.a = 0.45 # 隱匿生效中半透明（仍看得見位置，但不可選為目標）
-		var tex := _unit_texture(String(u["name"]), String(u["team"]))
+		var tex := _unit_texture(String(u["name"]), String(u["team"]), String(u.get("job", "")))
 		if tex:
 			# 腳下橢圓影子；選取中改金色橢圓框
 			draw_set_transform(c + Vector2(0, 27), 0.0, Vector2(1.0, 0.32))
@@ -2616,7 +2642,7 @@ func _draw() -> void:
 const PRES_BG_PATH := "res://assets/backgrounds/presentation-arena-v1.webp"
 const FX_PATHS := {
 	"slash": "res://assets/fx/fx-slash-v1.webp",
-	"arrow": "res://assets/fx/fx-arrow-v1.webp",
+	"arrow": "res://assets/fx/fx-arrow-v2.webp",  # 單支箭水平飛行（v1 三支斜箭像爪擊，已棄用）
 	"fire": "res://assets/fx/fx-fire-v1.webp",
 	"ice": "res://assets/fx/fx-ice-v1.webp",
 	"lightning": "res://assets/fx/fx-lightning-v1.webp",
@@ -2709,8 +2735,8 @@ func _draw_pres_figure(bottom_center: Vector2, unit: Dictionary, flip: bool, til
 		draw_rect(Rect2(Vector2(-size.x / 2 - 5, -size.y - 5), size + Vector2(10, 10)), Color(0.85, 0.68, 0.25), false, 3.0)
 		draw_texture_rect(portrait, Rect2(Vector2(-size.x / 2, -size.y), size), false, modulate)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	elif _unit_texture(String(unit["name"]), String(unit.get("team", ""))) != null:
-		var tex := _unit_texture(String(unit["name"]), String(unit.get("team", "")))
+	elif _unit_texture(String(unit["name"]), String(unit.get("team", "")), String(unit.get("job", ""))) != null:
+		var tex := _unit_texture(String(unit["name"]), String(unit.get("team", "")), String(unit.get("job", "")))
 		var h := 420.0
 		var w := h * float(tex.get_width()) / float(tex.get_height())
 		draw_set_transform(bottom_center, tilt, Vector2(-1, 1) if flip else Vector2.ONE)
@@ -2777,7 +2803,8 @@ func _draw_presentation() -> void:
 		var scale_k := 1.0
 		if fx_key in ["slash", "arrow"] and not self_fx:
 			var travel := clampf((t - 0.72) / 0.23, 0.0, 1.0)
-			fx_center.x = lerpf(ax + 190.0, tx, travel)
+			# 箭矢圖寬而薄：中心停在目標左側，讓箭頭命中身體、不穿出畫面右側
+			fx_center.x = lerpf(ax + 190.0, tx - 170.0 if fx_key == "arrow" else tx, travel)
 			scale_k = lerpf(0.62, 1.05, travel)
 			if t > 1.55:
 				alpha = clampf(1.0 - (t - 1.55) / 0.55, 0.0, 1.0)
@@ -2789,7 +2816,7 @@ func _draw_presentation() -> void:
 			if t > 1.7:
 				alpha = clampf(1.0 - (t - 1.7) / 0.55, 0.0, 1.0)
 		if alpha > 0.0:
-			var fx_size := 380.0 * scale_k
+			var fx_size := (500.0 if fx_key == "arrow" else 380.0) * scale_k  # 箭矢內容薄，放大才看得清是一支箭
 			draw_texture_rect(fx, Rect2(fx_center - Vector2(fx_size, fx_size) / 2, Vector2(fx_size, fx_size)), false, Color(1, 1, 1, alpha))
 	if t > 0.9:
 		var label: String = pres.get("label", "")
@@ -2863,6 +2890,7 @@ func _ui_style(path: String, margin_x: int, margin_y: int) -> StyleBoxTexture:
 		sb.content_margin_right = margin_x
 		sb.content_margin_top = margin_y / 2.0
 		sb.content_margin_bottom = margin_y / 2.0
+		sb.modulate_color = Color(0.90, 0.90, 0.94, 0.96)  # 金邊再收一點，不搶內容
 		ui_style_cache[key] = sb
 	return ui_style_cache[key]
 
@@ -2879,17 +2907,26 @@ func _skin_button(b: Button) -> void:
 ## 小按鈕素色細邊（邊框分級：金邊只用在大面積面板／分頁／大按鈕；
 ## 整裝角色切換、戰鬥選單等小按鈕不用金邊，選中靠填充亮色）
 func _plain_button(b: Button, selected: bool = false) -> void:
-	var border := Color(0.70, 0.78, 0.92) if selected else Color(0.42, 0.48, 0.62)
+	var border := Color(0.62, 0.70, 0.86, 0.75) if selected else Color(0.36, 0.42, 0.55, 0.45)
 	b.add_theme_stylebox_override("normal", _style_box(Color(0.22, 0.36, 0.58, 0.95) if selected else Color(0.13, 0.17, 0.28, 0.95), border, 1))
-	b.add_theme_stylebox_override("hover", _style_box(Color(0.27, 0.42, 0.66, 0.95) if selected else Color(0.19, 0.25, 0.40, 0.95), Color(0.58, 0.65, 0.80), 1))
-	b.add_theme_stylebox_override("pressed", _style_box(Color(0.24, 0.34, 0.52, 0.95), Color(0.58, 0.65, 0.80), 1))
-	b.add_theme_stylebox_override("disabled", _style_box(Color(0.10, 0.11, 0.14, 0.95), Color(0.30, 0.32, 0.38), 1))
-	b.add_theme_stylebox_override("focus", _style_box(Color(0, 0, 0, 0), Color(0.75, 0.80, 0.90), 1))
+	b.add_theme_stylebox_override("hover", _style_box(Color(0.27, 0.42, 0.66, 0.95) if selected else Color(0.19, 0.25, 0.40, 0.95), Color(0.52, 0.59, 0.74, 0.70), 1))
+	b.add_theme_stylebox_override("pressed", _style_box(Color(0.24, 0.34, 0.52, 0.95), Color(0.52, 0.59, 0.74, 0.70), 1))
+	b.add_theme_stylebox_override("disabled", _style_box(Color(0.10, 0.11, 0.14, 0.95), Color(0.28, 0.30, 0.36, 0.40), 1))
+	b.add_theme_stylebox_override("focus", _style_box(Color(0, 0, 0, 0), Color(0.68, 0.73, 0.84, 0.80), 1))
 	b.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
 	b.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.65))
 	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.88, 0.50))
 	b.add_theme_color_override("font_disabled_color", Color(0.55, 0.55, 0.58))
 	b.add_theme_color_override("font_focus_color", Color(1.0, 0.92, 0.65))
+
+## 不佔行動技能按鈕青藍色（戰鬥選單）；用過／不可用走 disabled 灰色
+func _free_action_button(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _style_box(FREE_ACTION_BG, FREE_ACTION_BORDER, 1))
+	b.add_theme_stylebox_override("hover", _style_box(FREE_ACTION_BG.lightened(0.18), FREE_ACTION_BORDER.lightened(0.15), 1))
+	b.add_theme_stylebox_override("pressed", _style_box(FREE_ACTION_BG.darkened(0.12), FREE_ACTION_BORDER, 1))
+	b.add_theme_color_override("icon_normal_color", FREE_ACTION_ICON_TINT)
+	b.add_theme_color_override("icon_hover_color", FREE_ACTION_ICON_TINT)
+	b.add_theme_color_override("icon_pressed_color", FREE_ACTION_ICON_TINT)
 
 ## 格子字級依字數分級、不換行：2–3 字正常、4 字縮一級、5 字以上再縮一級
 func _cell_font_size(text: String, base: int) -> int:
@@ -2980,6 +3017,32 @@ func _portrait_texture(speaker: String) -> Texture2D:
 		var path := String(PORTRAIT_PATHS[speaker])
 		portrait_cache[speaker] = load(path) if ResourceLoader.exists(path) else null
 	return portrait_cache[speaker]
+
+## 招募頭像：立繪上半部一致裁切（512x682 取中央頭部區），加淡框；回傳節點供測試檢查
+func _portrait_head(member_name: String, pos: Vector2, size: Vector2, selected: bool = false) -> TextureRect:
+	var tex := _portrait_texture(member_name)
+	if tex == null:
+		return null
+	var frame := Panel.new()
+	frame.position = pos - Vector2(3, 3)
+	frame.size = size + Vector2(6, 6)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.10, 0.16, 0.9), Color(1, 0.88, 0.42, 0.95) if selected else Color(0.50, 0.55, 0.68, 0.45), 2 if selected else 1))
+	add_child(frame)
+	screen_nodes.append(frame)
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = Rect2(66, 0, 380, 335)
+	var pic := TextureRect.new()
+	pic.texture = atlas
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.position = pos
+	pic.size = size
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pic)
+	screen_nodes.append(pic)
+	return pic
 
 func _mark_story_seen(scene_id: String) -> void:
 	story_seen[scene_id] = true
@@ -3161,6 +3224,7 @@ func _start_new_game(cycle: int = 0) -> void:
 	party_name = DialogueData.DEFAULT_PARTY_NAME
 	story_seen = {}
 	dialogue_queue = []
+	pending_post_dialogue = []
 	actions_left = 4
 	recruit_done = false
 	round_idx = 0
@@ -3178,43 +3242,55 @@ func _show_recruit() -> void:
 	_clear_screen()
 	_set_battle_ui_visible(false)
 	_screen_label("開頭招募", Vector2(180, 60), 34)
-	_screen_label("選 2 位加入（已選 %d／2）" % chosen.size(), Vector2(180, 115), 19)
+	var recruit_hint := "已選滿，可確認；再點已選者可取消" if chosen.size() >= 2 else "還差 %d 位；再點已選者可取消，換一批會清除已選" % (2 - chosen.size())
+	_screen_label("選 2 位加入（已選 %d／2）　%s" % [chosen.size(), recruit_hint], Vector2(180, 115), 19)
 	var colors := [Color(0.30, 0.45, 0.85), Color(0.80, 0.45, 0.30), Color(0.35, 0.70, 0.45)]
 	for i in range(candidates.size()):
 		var c: Dictionary = candidates[i]
 		var x := 110 + i * 370
+		var is_chosen: bool = c["name"] in chosen
 		var card := Button.new()
-		card.position = Vector2(x, 180)
-		card.size = Vector2(330, 300)
-		card.add_theme_font_size_override("font_size", 20)
-		var mark := "【已選】\n" if c["name"] in chosen else ""
-		card.text = "%s%s\n%s・%s\n\n%s" % [mark, c["name"], c["branch"], c["job"], c["bg"]]
-		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.position = Vector2(x, 170)
+		card.size = Vector2(330, 340)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = colors[i].darkened(0.25) if c["name"] in chosen else colors[i].darkened(0.55)
+		sb.bg_color = colors[i].darkened(0.30) if is_chosen else colors[i].darkened(0.62)
 		sb.set_corner_radius_all(12)
-		sb.set_border_width_all(4 if c["name"] in chosen else 1)
-		sb.border_color = Color(1, 0.9, 0.4)
+		sb.set_border_width_all(3 if is_chosen else 1)
+		sb.border_color = Color(1, 0.88, 0.42, 0.95) if is_chosen else Color(0.55, 0.60, 0.72, 0.40)
 		card.add_theme_stylebox_override("normal", sb)
 		card.add_theme_stylebox_override("hover", sb)
 		card.add_theme_stylebox_override("pressed", sb)
 		card.pressed.connect(_toggle_candidate.bind(c["name"]))
 		add_child(card)
 		screen_nodes.append(card)
-	_screen_button("換一批", Vector2(180, 540), func() -> void:
-		candidates = Flow.draw_candidates(rng)
-		_show_recruit())
-	_screen_button("確認", Vector2(740, 540), _confirm_recruit, chosen.size() != 2)
+		_portrait_head(c["name"], Vector2(x + 75, 186), Vector2(180, 158), is_chosen)
+		var name_l := _screen_label("%s%s" % ["✓ " if is_chosen else "", c["name"]], Vector2(x + 15, 352), 24, 300)
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var job_l := _screen_label("%s・%s" % [c["branch"], c["job"]], Vector2(x + 15, 386), 18, 300)
+		job_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		job_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bg_l := _screen_label(c["bg"], Vector2(x + 25, 420), 16, 280)
+		bg_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		bg_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bg_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen_button("換一批", Vector2(180, 548), _refresh_recruit)
+	_screen_button("確認", Vector2(740, 548), _confirm_recruit, not Flow.recruit_ready(chosen, candidates))
 	queue_redraw()
 
+## 換一批：整批換新三位，已選一併作廢清零，重新三選二（兩位限定同一批）。
+func _refresh_recruit() -> void:
+	candidates = Flow.draw_candidates(rng)
+	chosen = []
+	_show_recruit()
+
 func _toggle_candidate(nm: String) -> void:
-	if nm in chosen:
-		chosen.erase(nm)
-	elif chosen.size() < 2:
-		chosen.append(nm)
+	chosen = Flow.toggle_recruit_choice(chosen, candidates, nm)
 	_show_recruit()
 
 func _confirm_recruit() -> void:
+	if not Flow.recruit_ready(chosen, candidates):
+		return
 	for c in Flow.RECRUIT_POOL:
 		if c["name"] in chosen:
 			party.append(Data.make_member(c))
@@ -3242,6 +3318,7 @@ func _skip_tutorial() -> void:
 		town_msg += "升級：" + "、".join(leveled)
 	drop_kind = "tutorial"
 	drop_round = 0
+	pending_post_dialogue = []
 	_mark_story_seen("14_after")
 	_mark_story_seen("14_schedule")
 	_show_drops()
@@ -3254,13 +3331,17 @@ func _party_lines() -> String:
 		names.append("%s%s（%s・%s）Lv%d（距下一級%d） %s" % ["●" if m["name"] in deployed else "　", m["name"], m["branch"], m["job"], m["level"], Data.exp_to_next(m), hp_txt])
 	return "\n".join(names)
 
+## 教學戰出戰前：此畫面不能換人換裝，只給對手與場地，版面置中簡潔
 func _show_battle_intro() -> void:
 	screen = "battle_intro"
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	_screen_label("教學戰：擂台・%s" % party_name, Vector2(180, 80), 38)
-	_screen_label("對手：新手教官隊，隊長雷蒙（劍士）。\n戰敗可重打。\n\n隊伍 %d 人：\n%s" % [party.size(), _party_lines()], Vector2(180, 160), 22, 900)
-	_screen_button("開始戰鬥", Vector2(460, 560), func() -> void: _start_battle("tutorial"))
+	_ui_panel(Vector2(340, 170), Vector2(600, 380))
+	var title := _screen_label("教學戰", Vector2(340, 220), 44, 600)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var info := _screen_label("場地：擂台\n對手：新手教官隊（隊長雷蒙）\n戰敗可重打", Vector2(340, 310), 24, 600)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_screen_button("開始戰鬥", Vector2(460, 450), func() -> void: _start_battle("tutorial"))
 	queue_redraw()
 
 func _start_battle(kind: String) -> void:
@@ -3381,6 +3462,8 @@ func _show_end_buttons(won: bool) -> void:
 		n.queue_free()
 	end_nodes = []
 	var b := Button.new()
+	if not won:
+		pending_post_dialogue = []
 	if battle_kind == "tutorial" and not won:
 		b.text = "重打教學戰"
 		b.pressed.connect(func() -> void: _start_battle("tutorial"))
@@ -3394,13 +3477,16 @@ func _show_end_buttons(won: bool) -> void:
 			party_name = name_keep
 			_show_deploy())
 	elif won and finished_kind == "tutorial":
-		b.text = "繼續"
-		b.pressed.connect(func() -> void: _play_dialogue(["14_after"], _show_drops))
+		# 順序：結算→先選掉落→戰後對話（14_after 接 14_schedule）→賽程公告
+		pending_post_dialogue = ["14_after"]
+		b.text = "查看掉落"
+		b.pressed.connect(_show_drops)
 	elif won and finished_kind == "main":
-		b.text = "繼續"
-		b.pressed.connect(func() -> void:
-			_play_dialogue(DialogueData.post_battle_scenes(finished_round, finished_captain), _show_drops))
+		pending_post_dialogue = DialogueData.post_battle_scenes(finished_round, finished_captain)
+		b.text = "查看掉落"
+		b.pressed.connect(_show_drops)
 	elif won:
+		pending_post_dialogue = []  # 外出無戰後對話
 		b.text = "查看掉落"
 		b.pressed.connect(_show_drops)
 	else:
@@ -3412,7 +3498,7 @@ func _show_end_buttons(won: bool) -> void:
 	add_child(b)
 	end_nodes.append(b)
 
-func _show_schedule() -> void:
+func _show_schedule(back: Callable = Callable()) -> void:
 	screen = "schedule"
 	if schedule.is_empty():
 		schedule = Flow.make_schedule(rng)
@@ -3423,14 +3509,15 @@ func _show_schedule() -> void:
 		var label := "決賽" if m["final"] else "第 %d 輪" % m["round"]
 		var mark := "✓完成" if int(m["round"]) - 1 < round_idx else ("←下一場" if int(m["round"]) - 1 == round_idx else "")
 		lines.append("%s　場地：%s　對手：%s（%s，隊長 %s）%s" % [label, m["venue"], m["team"], m["style"], m["captain"], mark])
-	lines.append("")
-	if round_idx < schedule.size():
-		lines.append(Flow.next_match_advice(schedule[round_idx]))
-	else:
+	if round_idx >= schedule.size():
+		lines.append("")
 		lines.append("賽程全部完成，奪冠！")
-	_screen_label("賽程公告", Vector2(180, 60), 38)
+	_screen_label("賽程", Vector2(180, 60), 38)
 	_screen_label("\n".join(lines), Vector2(180, 140), 22, 980)
-	_screen_button("前往城鎮" if not town_entered else "回城鎮", Vector2(400, 560), _show_town, false, 480)
+	if back.is_valid():
+		_screen_button("回設定", Vector2(400, 560), back, false, 480)
+	else:
+		_screen_button("前往城鎮" if not town_entered else "回城鎮", Vector2(400, 560), _show_town, false, 480)
 	queue_redraw()
 
 func _recover_party() -> void:
@@ -3459,38 +3546,81 @@ func _show_town() -> void:
 		_recover_party()
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	var next_txt := "賽程全部完成，奪冠！"
-	if round_idx < schedule.size():
-		var next_m: Dictionary = schedule[round_idx]
-		next_txt = "下一場：%s・%s（%s，隊長 %s）" % [next_m["venue"], next_m["team"], next_m["style"], next_m["captain"]]
-	_ui_panel(Vector2(150, 22), Vector2(980, 124))
-	_ui_panel(Vector2(150, 152), Vector2(480, 528))
-	_ui_panel(Vector2(670, 152), Vector2(520, 528))
-	_screen_label("城鎮%s" % ("（第 %d 周回）" % (ng_cycle + 1) if ng_cycle > 0 else ""), Vector2(180, 40), 38)
-	_screen_label("剩餘行動：%d 次　%s\n%s" % [actions_left, next_txt, town_msg], Vector2(180, 95), 20, 980)
-	var hint_y := 600
+	# 上方只留「城鎮」＋右上剩餘行動；下場資料與建議在小酒館，賽程／存讀檔／跳過教學在設定
+	_ui_panel(Vector2(150, 16), Vector2(980, 72))
+	_ui_panel(Vector2(150, 98), Vector2(480, 582))
+	_ui_panel(Vector2(670, 98), Vector2(520, 582))
+	_screen_label("城鎮", Vector2(180, 28), 38)
+	var act := _screen_label("剩餘行動：%d 次" % actions_left, Vector2(830, 38), 20, 270)
+	act.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_screen_label("隊伍 %d 人（●出戰）：\n%s" % [party.size(), _party_lines()], Vector2(695, 122), 18, 485)
+	var hint_y := 470
 	for t in Flow.SPECIAL_TALENTS:
 		if Flow.talent_available(t, round_idx, side_done_map, _party_names()):
-			_screen_label(t["hint"], Vector2(700, hint_y), 15, 500)
+			_screen_label(t["hint"], Vector2(700, hint_y), 15, 480)
 			hint_y += 26
-	if round_idx < schedule.size():
-		_screen_label(Flow.next_match_advice(schedule[round_idx]), Vector2(695, 168), 16, 480)
-	_screen_label("隊伍 %d 人（●出戰）：\n%s" % [party.size(), _party_lines()], Vector2(695, 245), 18, 485)
-	_screen_button("轉職", Vector2(180, 164), _show_class_change, false, 420)
-	_screen_button("隊伍整裝", Vector2(180, 220), _show_loadout, false, 420)
-	_screen_button("招募", Vector2(180, 276), _show_town_recruit, recruit_done, 420)
-	_screen_button("神殿", Vector2(180, 332), _show_temple, false, 420)
-	_screen_button("訓練（行動 -1）", Vector2(180, 388), _show_training, actions_left <= 0, 420)
-	_screen_button("外出戰鬥（行動 -1）", Vector2(180, 444), _show_outside_select, actions_left <= 0, 420)
+	if town_msg != "":
+		_screen_label(town_msg, Vector2(695, 560), 16, 485)
+	var menu: Array = [
+		["轉職", _show_class_change, false],
+		["隊伍整裝", _show_loadout, false],
+		["招募", _show_town_recruit, recruit_done],
+		["神殿", _show_temple, false],
+		["訓練（行動 -1）", _show_training, actions_left <= 0],
+		["外出戰鬥（行動 -1）", _show_outside_select, actions_left <= 0],
+	]
 	if _available_talents().size() > 0:
-		_screen_button("地點拜訪（行動 -1）", Vector2(180, 500), _show_side_places, actions_left <= 0, 420)
+		menu.append(["地點拜訪（行動 -1）", _show_side_places, actions_left <= 0])
+	menu.append(["小酒館", _show_tavern, false])
 	if round_idx >= schedule.size() and not schedule.is_empty():
-		_screen_button("新周回（保留成就道具）", Vector2(180, 556), func() -> void: _start_new_game(ng_cycle + 1), false, 420)
+		menu.append(["新周回（保留成就道具）", func() -> void: _start_new_game(ng_cycle + 1), false])
 	else:
-		_screen_button("出發", Vector2(180, 556), _show_deploy, false, 420)
-	_screen_button("賽程與建議", Vector2(700, 500), _show_schedule, false, 300)
-	_screen_button("存檔／讀檔", Vector2(700, 562), func() -> void: _show_save_load(true), false, 300)
-	_screen_button(_skip_tutorial_label(), Vector2(180, 620), func() -> void: _toggle_skip_tutorial(_show_town), false, 420)
+		menu.append(["出發", _show_deploy, false])
+	menu.append(["設定", _show_settings, false])
+	for i in range(menu.size()):
+		_screen_button(menu[i][0], Vector2(180, 110 + i * 56), menu[i][1], menu[i][2], 420)
+	queue_redraw()
+
+## 設定：跳過教學戰開關、存檔／讀檔、賽程收納於此（城鎮主畫面只留入口）
+func _show_settings() -> void:
+	screen = "settings"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_ui_panel(Vector2(340, 110), Vector2(600, 470))
+	var title := _screen_label("設定", Vector2(340, 140), 38, 600)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_screen_button(_skip_tutorial_label(), Vector2(400, 220), func() -> void: _toggle_skip_tutorial(_show_settings), false, 480)
+	_screen_label("第2周回起招募後跳過教學戰；經驗與掉落照常發放。", Vector2(400, 278), 15, 480)
+	_screen_button("存檔／讀檔", Vector2(400, 320), func() -> void: _show_save_load(true, _show_settings), false, 480)
+	_screen_button("賽程", Vector2(400, 388), func() -> void: _show_schedule(_show_settings), false, 480)
+	_screen_button("回城鎮", Vector2(400, 456), _show_town, false, 480)
+	queue_redraw()
+
+## 小酒館：客人談論下場對手與場地（沿用既有建議資料，不扣行動）。
+## 奧蘭多招募走地點拜訪；酒館內另給明確入口，不與談話混在一起。
+func _show_tavern() -> void:
+	screen = "tavern"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_ui_panel(Vector2(190, 90), Vector2(900, 500))
+	_screen_label("小酒館", Vector2(230, 120), 36)
+	var lines: Array = []
+	if round_idx < schedule.size() and not schedule.is_empty():
+		var next_m: Dictionary = schedule[round_idx]
+		lines.append("客人甲：「下一場在%s，對手是%s，%s的打法，隊長%s。」" % [next_m["venue"], next_m["team"], next_m["style"], next_m["captain"]])
+		lines.append("客人乙：「%s」" % String(Flow.VENUE_ADVICE[next_m["venue"]]).trim_prefix("前輩建議："))
+		lines.append("客人丙：「%s」" % String(Flow.STYLE_ADVICE[next_m["style"]]).trim_prefix("建議準備："))
+	else:
+		lines.append("客人甲：「冠軍隊來了！今晚這杯我請。」")
+		lines.append("客人乙：「千年慶典還沒結束，慢慢喝。」")
+	_screen_label("\n\n".join(lines), Vector2(240, 200), 21, 800)
+	var orlando_avail := false
+	for t in _available_talents():
+		if String(t["id"]) == "orlando":
+			orlando_avail = true
+	if orlando_avail:
+		_screen_button("找老闆奧蘭多（地點拜訪・行動 -1）", Vector2(240, 470), func() -> void: _show_side("orlando"), actions_left <= 0, 520)
+	_screen_button("回城鎮", Vector2(790, 470), _show_town, false, 260)
 	queue_redraw()
 
 func _small_button(text: String, pos: Vector2, cb: Callable, disabled: bool = false, w: float = 220.0) -> Button:
@@ -3522,12 +3652,14 @@ func _style_box(bg: Color, border: Color, bw: int = 2) -> StyleBoxFlat:
 	return sb
 
 ## 可點/可拖的圖示格（Panel＋Label）；meta: src={type,id,slot_kind,slot_idx,label}、tip=浮窗文字
-func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Color, font_px: int, src: Dictionary, tip: String, badge: String = "", check: bool = false, register: bool = true, icon: Texture2D = null) -> Panel:
+func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Color, font_px: int, src: Dictionary, tip: String, badge: String = "", check: bool = false, register: bool = true, icon: Texture2D = null, dim: bool = false, icon_tint: Color = Color.WHITE) -> Panel:
 	var p := Panel.new()
 	p.position = pos
 	p.size = size
-	var big_card := size.x >= 200 and size.y >= 100  # 掉落大卡保留粗邊，小格一律細邊
-	p.add_theme_stylebox_override("panel", _style_box(bg, border, (3 if check else 2) if big_card else 1))
+	var big_card := size.x >= 200 and size.y >= 100  # 掉落大卡邊略粗，小格一律細邊
+	var border_col := border
+	border_col.a *= 0.85 if big_card else (0.95 if check else 0.50)  # 框多時邊框淡化，已裝備勾選仍清楚
+	p.add_theme_stylebox_override("panel", _style_box(bg, border_col, (2 if check else 1) if big_card else 1))
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.set_meta("src", src)
 	p.set_meta("tip", tip)
@@ -3541,6 +3673,7 @@ func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Col
 		pic.position = Vector2(3, 3)
 		pic.size = Vector2(icon_h, icon_h)
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.modulate = Color(0.42, 0.42, 0.45) if dim else icon_tint
 		p.add_child(pic)
 		text_x = icon_h + 7.0
 	var l := Label.new()
@@ -3553,7 +3686,7 @@ func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Col
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if icon != null else HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", _cell_font_size(text, font_px) if small_cell else font_px)
-	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_color", Color(0.52, 0.52, 0.55) if dim else Color.WHITE)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	if badge != "":
@@ -3563,7 +3696,7 @@ func _icon_box(text: String, pos: Vector2, size: Vector2, bg: Color, border: Col
 		b.size = Vector2(30, 18)
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		b.add_theme_font_size_override("font_size", 14)
-		b.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+		b.add_theme_color_override("font_color", Color(0.55, 0.52, 0.42) if dim else Color(1, 0.9, 0.4))
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(b)
 	if check:
@@ -3589,7 +3722,7 @@ func _show_tooltip(p: Panel) -> void:
 		return
 	_hide_tooltip()
 	tooltip_panel = Panel.new()
-	tooltip_panel.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.08, 0.12, 0.95), Color(0.9, 0.8, 0.4)))
+	tooltip_panel.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.08, 0.12, 0.95), Color(0.55, 0.48, 0.30, 0.80), 1))
 	tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tooltip_panel.z_index = 90
 	tooltip_label = Label.new()
@@ -3802,14 +3935,15 @@ func _show_loadout() -> void:
 		var slot_border := Color(0.48, 0.54, 0.68)
 		if idx < arr.size():
 			var is_p: bool = kind == "skill" and Data.is_passive(arr[idx])
+			var is_free: bool = kind == "skill" and not is_p and Rules.is_self_buff(String(Data.skill_by_id(arr[idx]).get("implemented", "")))
 			var nm: String = (Data.passive_by_id(arr[idx])["name"] if is_p else Data.skill_by_id(arr[idx])["name"]) if kind == "skill" else Data.item_by_id(arr[idx])["name"]
 			var tip: String = (_passive_tip(Data.passive_by_id(arr[idx])) if is_p else _skill_tip(Data.skill_by_id(arr[idx]))) if kind == "skill" else _item_tip(Data.item_by_id(arr[idx]))
 			_icon_box(nm,  # 被動靠紫底＋圖示區分，不加【被】前綴避免名稱被擠掉
-				 pos, Vector2(slot_w, 54), Color(0.32, 0.20, 0.48) if is_p else bg.lightened(0.25), Color(0.58, 0.45, 0.78) if is_p else slot_border, 15,
+				 pos, Vector2(slot_w, 54), Color(0.32, 0.20, 0.48) if is_p else (FREE_ACTION_BG_EQUIPPED if is_free else bg.lightened(0.25)), Color(0.58, 0.45, 0.78) if is_p else (FREE_ACTION_BORDER if is_free else slot_border), 15,
 				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": nm}, tip + "\n點此卸下。", "", false, true,
-				(_passive_icon_texture(arr[idx]) if is_p else _skill_icon_texture(String(Data.skill_by_id(arr[idx]).get("implemented", "")))) if kind == "skill" else _item_icon_texture(arr[idx]))
+				(_passive_icon_texture(arr[idx]) if is_p else _skill_icon_texture(String(Data.skill_by_id(arr[idx]).get("implemented", "")))) if kind == "skill" else _item_icon_texture(arr[idx]), false, FREE_ACTION_ICON_TINT if is_free else Color.WHITE)
 		else:
-			_icon_box("技能格" if kind == "skill" else "道具格", pos, Vector2(slot_w, 54), bg.darkened(0.35), Color(0.6, 0.6, 0.6), 13,
+			_icon_box("技能格" if kind == "skill" else "道具格", pos, Vector2(slot_w, 54), bg.darkened(0.35), Color(0.45, 0.47, 0.52), 13,
 				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": ""}, "點下方技能／被動直接裝卸。" if kind == "skill" else "")
 	# 分頁
 	_screen_button(("●" if loadout_tab == "skills" else "") + "技能表", Vector2(40, 166), func() -> void:
@@ -3822,6 +3956,14 @@ func _show_loadout() -> void:
 		_screen_label(loadout_msg, Vector2(490, 178), 17, 750)
 	if loadout_tab == "skills":
 		_render_skill_table(m)
+		var swatch := Panel.new()  # 圖例：青藍＝不佔行動
+		swatch.position = Vector2(40, 678)
+		swatch.size = Vector2(20, 20)
+		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		swatch.add_theme_stylebox_override("panel", _style_box(FREE_ACTION_BG, FREE_ACTION_BORDER, 1))
+		add_child(swatch)
+		screen_nodes.append(swatch)
+		_screen_label("青藍＝不佔行動", Vector2(66, 677), 15, 200)
 	else:
 		_render_item_table(m)
 	queue_redraw()
@@ -3834,11 +3976,11 @@ func _equipped_by(kind: String, id: String) -> String:
 	return "、".join(names) if not names.is_empty() else "未裝備"
 
 func _skill_tip(s: Dictionary) -> String:
-	var limit := "通用（1–2階，任何職業可裝）" if int(s["tier"]) <= 2 else "專精（限%s）" % s["job"]
+	var limit := "1階（全職業可裝）" if int(s["tier"]) == 1 else ("2階（限%s職業）" % String(Data.JOBS[s["job"]]["branch"]) if int(s["tier"]) == 2 else "專精（限%s）" % s["job"])
 	return "%s（%s %d階）\nMP %d（設計尺度）\n%s\n限制：%s；%d級解鎖\n已裝備：%s" % [s["name"], s["job"], s["tier"], s["mp_full"], Data.skill_description(s), limit, Data.tier_unlock_level(int(s["tier"])), _equipped_by("skill", s["id"])]
 
 func _passive_tip(pv: Dictionary) -> String:
-	return "%s（被動・%s型）\n%s\n限制：全職業通用，佔技能格；%d級解鎖\n已裝備：%s" % [pv["name"], pv["cat"], pv["desc"], int(pv["unlock"]), _equipped_by("skill", pv["id"])]
+	return "%s（被動・%s型）\n%s\n限制：限%s職業，佔技能格；%d級解鎖\n已裝備：%s" % [pv["name"], pv["cat"], pv["desc"], String(pv.get("branch", "")), int(pv["unlock"]), _equipped_by("skill", pv["id"])]
 
 func _item_tip(it: Dictionary) -> String:
 	if it["kind"] == "achievement":
@@ -3859,23 +4001,24 @@ func _render_skill_table(m: Dictionary) -> void:
 			var equipped: bool = s["id"] in m["skills"]
 			var reason := "" if equipped else Data.can_equip_skill(m, s)
 			var picked: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "skill" and loadout_picked["id"] == s["id"]
-			var bg := Color(0.20, 0.42, 0.30) if equipped else (Color(0.45, 0.38, 0.16) if picked else (Color(0.22, 0.22, 0.26) if reason != "" else Color(0.18, 0.30, 0.52)))
-			var border := Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else Color(0.45, 0.48, 0.55))
+			var is_free: bool = Rules.is_self_buff(String(s.get("implemented", "")))
+			var bg := (FREE_ACTION_BG_EQUIPPED if is_free else Color(0.20, 0.42, 0.30)) if equipped else (Color(0.45, 0.38, 0.16) if picked else ((FREE_ACTION_BG.darkened(0.45) if is_free else Color(0.13, 0.13, 0.16)) if reason != "" else (FREE_ACTION_BG if is_free else Color(0.18, 0.30, 0.52))))
+			var border := FREE_ACTION_BORDER if is_free else (Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else Color(0.40, 0.43, 0.50)))
 			_icon_box(s["name"], Vector2(140 + t * 152, 238 + r * 38), Vector2(144, 34), bg, border, 14,
 				{"type": "skill", "id": s["id"], "label": s["name"]}, _skill_tip(s) + (("\n不可裝：" + reason) if reason != "" else ""), "", equipped, true,
-				_skill_icon_texture(String(s.get("implemented", ""))))
-	# 被動列（獨立池18種，全職業通用；點選直接切換裝卸，不強制裝）
-	_screen_label("被動 %d/%d 剩%d" % [Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m)], Vector2(28, 596), 15, 110)
+				_skill_icon_texture(String(s.get("implemented", ""))), reason != "" and not equipped, FREE_ACTION_ICON_TINT if is_free else Color.WHITE)
+	# 被動列（獨立池18種，限同系職業；點選直接切換裝卸，不強制裝）
+	_screen_label("被動（限%s）\n%d/%d 剩%d" % [String(Data.JOBS[m["job"]]["branch"]), Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m)], Vector2(28, 590), 14, 110)
 	for i in range(Data.PASSIVES.size()):
 		var pv: Dictionary = Data.PASSIVES[i]
 		var equipped2: bool = pv["id"] in m["skills"]
 		var reason2 := "" if equipped2 else Data.can_equip_passive(m, pv)
 		var picked2: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "passive" and loadout_picked["id"] == pv["id"]
-		var bg2 := Color(0.20, 0.42, 0.30) if equipped2 else (Color(0.45, 0.38, 0.16) if picked2 else (Color(0.22, 0.22, 0.26) if reason2 != "" else Color(0.32, 0.20, 0.48)))
-		var border2 := Color(0.45, 0.65, 0.50) if equipped2 else (Color(0.75, 0.80, 0.90) if picked2 else Color(0.58, 0.45, 0.78))
+		var bg2 := Color(0.20, 0.42, 0.30) if equipped2 else (Color(0.45, 0.38, 0.16) if picked2 else (Color(0.13, 0.13, 0.16) if reason2 != "" else Color(0.32, 0.20, 0.48)))
+		var border2 := Color(0.45, 0.65, 0.50) if equipped2 else (Color(0.75, 0.80, 0.90) if picked2 else Color(0.50, 0.42, 0.66))
 		_icon_box(pv["name"], Vector2(140 + (i % 9) * 118, 584 + (i / 9) * 40), Vector2(112, 36), bg2, border2, 13,
 			{"type": "passive", "id": pv["id"], "label": pv["name"]}, _passive_tip(pv) + (("\n不可裝：" + reason2) if reason2 != "" else ""), "", equipped2, true,
-			_passive_icon_texture(pv["id"]))
+			_passive_icon_texture(pv["id"]), reason2 != "" and not equipped2)
 
 func _render_item_table(m: Dictionary) -> void:
 	# 武器/防具再以職業支線分區；特殊品/工具各一區
@@ -3906,12 +4049,18 @@ func _render_item_table(m: Dictionary) -> void:
 				_icon_box("？？？", pos, Vector2(96, 38), Color(0.05, 0.05, 0.07), Color(0.3, 0.3, 0.35), 15,
 					{"type": "item", "id": it["id"], "label": "？？？"}, "尚未取得。", "0")
 			else:
-				var bg := Color(0.20, 0.42, 0.30) if equipped else (Color(0.45, 0.38, 0.16) if picked else (Color(0.22, 0.22, 0.26) if reason != "" else (Color(0.45, 0.36, 0.10) if it["kind"] == "achievement" else Color(0.50, 0.32, 0.14))))
-				var border := Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else (Color(0.62, 0.52, 0.30) if it["kind"] == "achievement" else Color(0.45, 0.48, 0.55)))
+				# 持有數全被裝備完（無剩餘可裝）：灰格＋圖示文字變暗，hover 仍看說明與裝在誰身上
+				var equipped_count := 0
+				for mm in party:
+					if it["id"] in mm["items"]:
+						equipped_count += 1
+				var exhausted: bool = not equipped and not it["basic"] and it["kind"] != "achievement" and owned > 0 and equipped_count >= owned
+				var bg := Color(0.20, 0.42, 0.30) if equipped else (Color(0.45, 0.38, 0.16) if picked else (Color(0.14, 0.14, 0.16) if exhausted or reason != "" else (Color(0.45, 0.36, 0.10) if it["kind"] == "achievement" else Color(0.50, 0.32, 0.14))))
+				var border := Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else (Color(0.55, 0.46, 0.27) if it["kind"] == "achievement" else Color(0.40, 0.43, 0.50)))
 				_icon_box(it["name"], pos, Vector2(96, 38), bg, border, 13,
 					{"type": "item", "id": it["id"], "label": it["name"]}, _item_tip(it) + (("\n不可裝：" + reason) if reason != "" else ""),
 					"∞" if it["basic"] else (str(1 if it["id"] in achievements_owned else 0) if it["kind"] == "achievement" else str(owned)), equipped, true,
-					_item_icon_texture(it["id"]))
+					_item_icon_texture(it["id"]), exhausted)
 		y += ceil(float(ids.size()) / 11.0) * 42 + 4
 
 # ===== 轉職（城鎮獨立，不扣行動；對話框占位，劇情之後再做） =====
@@ -3932,7 +4081,7 @@ func _show_class_change() -> void:
 	var panel := Panel.new()
 	panel.position = Vector2(140, 150)
 	panel.size = Vector2(1000, 110)
-	panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.10, 0.16, 0.95), Color(0.9, 0.8, 0.4)))
+	panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.10, 0.16, 0.95), Color(0.55, 0.48, 0.30, 0.80), 1))
 	add_child(panel)
 	screen_nodes.append(panel)
 	var dlg := "公會櫃台：「%s 現在是%s。想轉成哪個職業？」" % [m["name"], m["job"]]
@@ -3986,8 +4135,9 @@ func _show_town_recruit() -> void:
 					_show_town_recruit(), false, 260)
 	else:
 		var c := town_candidate
-		_screen_label("%s（%s・%s）\n%s" % [c["name"], c["branch"], c["job"], c["bg"]], Vector2(180, 160), 24, 900)
-		_screen_button("接受", Vector2(180, 360), func() -> void:
+		_portrait_head(c["name"], Vector2(180, 160), Vector2(240, 212), true)
+		_screen_label("%s（%s・%s）\n\n%s" % [c["name"], c["branch"], c["job"], c["bg"]], Vector2(470, 190), 26, 620)
+		_screen_button("接受", Vector2(180, 430), func() -> void:
 			var joined_name := String(town_candidate["name"])
 			party.append(Data.make_member(town_candidate))
 			town_msg = "%s 加入隊伍（隊伍 %d 人）。" % [joined_name, party.size()]
@@ -3998,7 +4148,7 @@ func _show_town_recruit() -> void:
 				_play_dialogue([join_scene], _show_town)
 			else:
 				_show_town())
-		_screen_button("拒絕", Vector2(620, 360), func() -> void:
+		_screen_button("拒絕", Vector2(620, 430), func() -> void:
 			town_msg = "拒絕了 %s。" % town_candidate["name"]
 			town_candidate = {}
 			recruit_done = true
@@ -4143,7 +4293,7 @@ func _render_drops() -> void:
 	collected.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if drop_choices.is_empty():
 		_screen_label("本次無掉落。", Vector2(180, 180), 22)
-		_screen_button("查看賽程" if drop_next == "schedule" else "回城鎮", Vector2(460, 360), _after_drops)
+		_screen_button("繼續" if not pending_post_dialogue.is_empty() else ("查看賽程" if drop_next == "schedule" else "回城鎮"), Vector2(460, 360), _after_drops)
 	else:
 		_screen_label("選擇 %d 件帶走（目前 %d／%d）" % [need, drop_selected.size(), need], Vector2(90, 52), 28, 700)
 		for i in range(drop_choices.size()):
@@ -4207,8 +4357,14 @@ func _confirm_drops() -> void:
 	_after_drops()
 
 func _after_drops() -> void:
+	# 領完掉落才播戰後對話；播前先清空 pending，避免重入或敗北重打時重播／重領
+	var ids := pending_post_dialogue.duplicate()
+	pending_post_dialogue = []
 	if drop_next == "schedule":
-		_play_dialogue(["14_schedule"], _show_schedule)
+		ids.append("14_schedule")
+		_play_dialogue(ids, _show_schedule)
+	elif not ids.is_empty():
+		_play_dialogue(ids, _show_town)
 	else:
 		_show_town()
 
@@ -4398,6 +4554,12 @@ func _apply_state(d: Dictionary) -> void:
 	town_candidate = {}
 	temple_src = -1
 	temple_tgt = -1
+	# 舊存檔相容：不合新規定的技能／被動自動卸下並提示，不卡存檔
+	var removed_all: Array = []
+	for m in party:
+		for nm in Data.cleanup_loadout(m):
+			removed_all.append("%s的%s" % [m["name"], nm])
+	load_notice = "已自動卸下不合規技能：%s" % "、".join(removed_all) if not removed_all.is_empty() else ""
 
 func _save_path(slot: int) -> String:
 	return "user://save_%d.json" % slot
@@ -4421,7 +4583,7 @@ func _slot_summary(slot: int) -> String:
 	var cycle_txt := "第%d周回・" % (int(d.get("ng_cycle", 0)) + 1) if int(d.get("ng_cycle", 0)) > 0 else ""
 	return "%s%s・隊伍 %d 人・行動 %d・%s" % [cycle_txt, round_txt, d.get("party", []).size(), int(d.get("actions_left", 4)), String(d.get("saved_at", "")).replace("T", " ")]
 
-func _show_save_load(can_save: bool) -> void:
+func _show_save_load(can_save: bool, back: Callable = Callable()) -> void:
 	screen = "save_load"
 	_clear_screen()
 	_set_battle_ui_visible(false)
@@ -4433,12 +4595,15 @@ func _show_save_load(can_save: bool) -> void:
 			_screen_button("存檔", Vector2(760, 118 + slot * 90), func() -> void:
 				_save_slot(slot)
 				town_msg = "已存檔至手動槽 %d。" % (slot + 1)
-				_show_save_load(true), false, 180)
+				_show_save_load(true, back), false, 180)
 		_screen_button("讀取", Vector2(960, 118 + slot * 90), func() -> void:
 			var d := _load_slot_data(slot)
 			if not d.is_empty():
 				_apply_state(d)
-				town_msg = "讀檔完成。"
+				town_msg = "讀檔完成。" + ("\n" + load_notice if load_notice != "" else "")
 				_show_town(), _load_slot_data(slot).is_empty(), 180)
-	_screen_button("回城鎮" if can_save else "回標題", Vector2(120, 540), _show_town if can_save else _show_title, false, 320)
+	if back.is_valid():
+		_screen_button("回設定", Vector2(120, 540), back, false, 320)
+	else:
+		_screen_button("回城鎮" if can_save else "回標題", Vector2(120, 540), _show_town if can_save else _show_title, false, 320)
 	queue_redraw()
