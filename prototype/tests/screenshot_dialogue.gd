@@ -52,7 +52,11 @@ func _process(_delta: float) -> bool:
 			scene._toggle_candidate(scene.candidates[0]["name"])
 			scene._toggle_candidate(scene.candidates[1]["name"])
 			scene._confirm_recruit()
-			check(scene.screen == "dialogue" and scene.dialogue_current_id == "13_name_before", "選滿2人後播補登名冊")
+			check(scene.screen == "supply" and scene.supply_choices.size() == 8, "選滿2人後進公會補給8選4")
+			for i in range(4):
+				scene._toggle_supply(scene.supply_choices[i])
+			scene._confirm_supply()
+			check(scene.screen == "dialogue" and scene.dialogue_current_id == "13_name_before", "補給確認後播補登名冊")
 		3:
 			_save("dialogue-general-v1.png")
 			_skip_dialogue()
@@ -66,15 +70,15 @@ func _process(_delta: float) -> bool:
 			check(scene.screen == "battle_intro", "登記取名後進教學戰介紹")
 			scene._start_battle("tutorial")
 			scene._on_direct_victory()
-			check(_press("繼續"), "教學戰勝利繼續按鈕")
-			check(scene.screen == "dialogue" and scene.dialogue_current_id == "14_after", "教學戰勝利先播教學戰後")
+			check(_press("查看掉落"), "教學戰勝利查看掉落按鈕")
+			check(scene.screen == "drops", "教學戰勝利先領掉落")
 		5:
-			_skip_dialogue()
-			check(scene.screen == "drops", "教學戰後對話後進掉落")
-			for i in range(3):
+			for i in range(4):
 				scene._toggle_drop(scene.drop_choices[i])
 			scene._confirm_drops()
-			check(scene.screen == "dialogue" and scene.dialogue_current_id == "14_schedule", "掉落後播賽程公告對話")
+			check(scene.screen == "dialogue" and scene.dialogue_current_id == "14_after", "掉落後播教學戰後對話")
+			scene._skip_dialogue_scene()
+			check(scene.screen == "dialogue" and scene.dialogue_current_id == "14_schedule", "教學戰後接賽程公告對話")
 			_skip_dialogue()
 			check(scene.screen == "schedule", "賽程公告對話後進賽程畫面")
 			scene._show_town()
@@ -127,14 +131,14 @@ func _process(_delta: float) -> bool:
 		8:
 			# 主戰勝利賽後對話 -> 掉落 -> 城鎮；奧蘭多支線；決賽賽前/結尾
 			scene._on_direct_victory()
-			check(_press("繼續"), "主戰勝利繼續按鈕")
-			check(scene.screen == "dialogue" and String(scene.dialogue_current_id).begins_with("31_"), "主戰勝利先播隊長賽後句")
-			_skip_dialogue()
-			check(scene.screen == "drops", "章節賽後對話後領掉落")
-			for i in range(3):
+			check(_press("查看掉落"), "主戰勝利查看掉落按鈕")
+			check(scene.screen == "drops", "主戰勝利先領掉落")
+			for i in range(4):
 				scene._toggle_drop(scene.drop_choices[i])
 			scene._confirm_drops()
-			check(scene.screen == "town" and scene.round_idx == 1, "主戰掉落後回城鎮推進輪次")
+			check(scene.screen == "dialogue" and String(scene.dialogue_current_id).begins_with("31_"), "掉落後播隊長賽後句")
+			_skip_dialogue()
+			check(scene.screen == "town" and scene.round_idx == 1, "賽後對話後回城鎮推進輪次")
 			var party_before: int = scene.party.size()
 			scene.side_done = false
 			scene.actions_left = 4
@@ -155,12 +159,13 @@ func _process(_delta: float) -> bool:
 			_skip_dialogue()
 			check(scene.screen == "battle" and scene.units.any(func(u): return u["name"] == "瑟琳娜"), "決賽對手隊長瑟琳娜在場")
 			scene._on_direct_victory()
-			check(_press("繼續"), "決賽勝利繼續按鈕")
-			check(scene.screen == "dialogue" and scene.dialogue_current_id == "25_a", "決賽勝利播階段25結尾")
-			_skip_dialogue()
-			for i in range(3):
+			check(_press("查看掉落"), "決賽勝利查看掉落按鈕")
+			check(scene.screen == "drops", "決賽勝利先領掉落")
+			for i in range(4):
 				scene._toggle_drop(scene.drop_choices[i])
 			scene._confirm_drops()
+			check(scene.screen == "dialogue" and scene.dialogue_current_id == "25_a", "掉落後播階段25結尾")
+			_skip_dialogue()
 			check(scene.screen == "town" and scene.round_idx >= scene.schedule.size(), "決賽結尾後回城鎮奪冠狀態不卡住")
 		9:
 			# 新周回跳過教學戰：仍登記取名，跳過階段14，掉落後直接賽程
@@ -169,6 +174,9 @@ func _process(_delta: float) -> bool:
 			scene._toggle_candidate(scene.candidates[0]["name"])
 			scene._toggle_candidate(scene.candidates[1]["name"])
 			scene._confirm_recruit()
+			for i in range(4):
+				scene._toggle_supply(scene.supply_choices[i])
+			scene._confirm_supply()
 			_skip_dialogue()
 			check(scene.screen == "party_name", "新周回跳過教學仍要取名")
 			scene.party_name_input.text = ""
@@ -176,7 +184,7 @@ func _process(_delta: float) -> bool:
 			_skip_dialogue()
 			check(scene.screen == "drops" and scene.party_name == "無名冒險團", "新周回空白沿用無名並領掉落")
 			check(bool(scene.story_seen.get("14_after", false)) and bool(scene.story_seen.get("14_schedule", false)), "新周回跳過教學戰後對話")
-			for i in range(3):
+			for i in range(4):
 				scene._toggle_drop(scene.drop_choices[i])
 			scene._confirm_drops()
 			check(scene.screen == "schedule", "新周回掉落後直接進賽程")

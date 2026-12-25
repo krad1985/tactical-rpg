@@ -32,6 +32,10 @@ func _recruit_two() -> void:
 	scene._toggle_candidate(scene.candidates[0]["name"])
 	scene._toggle_candidate(scene.candidates[1]["name"])
 	scene._confirm_recruit()
+	# 公會補給8選4：選滿4件確認後才進取名對話
+	for i in range(4):
+		scene._toggle_supply(scene.supply_choices[i])
+	scene._confirm_supply()
 	_finish_dialogue()
 
 func _process(_delta: float) -> bool:
@@ -41,7 +45,7 @@ func _process(_delta: float) -> bool:
 		scene.skip_tutorial_ng = true
 		scene._show_title()
 	if frames == 20:
-		_save("skip-tutorial-title-v1.png")
+		_save("skip-tutorial-title-v2.png")
 		# 第一周回：設定開也照常進教學戰介紹
 		scene._start_new_game(0)
 		_recruit_two()
@@ -57,11 +61,11 @@ func _process(_delta: float) -> bool:
 			if int(m["exp"]) != 1625 or int(m["level"]) != 2:
 				all_exp = false
 		check(all_exp, "跳過教學戰6人經驗+1625升2級")
-		check(scene.drop_choices.size() == 6 and scene.drop_picks == 3, "跳過教學戰掉落6選3")
+		check(scene.drop_choices.size() == 8 and scene.drop_picks == 4, "跳過教學戰掉落8選4")
 		check(scene.drop_next == "schedule", "領完掉落前往賽程公告")
 	if frames == 35:
-		_save("skip-tutorial-drops-v1.png")
-		for i in range(3):
+		_save("skip-tutorial-drops-v2.png")
+		for i in range(4):
 			scene._toggle_drop(scene.drop_choices[i])
 		scene._confirm_drops()
 		check(scene.screen == "schedule", "領完掉落進賽程公告")

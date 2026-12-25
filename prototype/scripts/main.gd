@@ -339,15 +339,15 @@ const PASSIVE_ICON_PATHS := {
 	"passive_mp": "res://assets/icons/passive-mp-v1.webp",
 	"passive_def": "res://assets/icons/passive-def-v1.webp",
 	"passive_water": "res://assets/icons/passive-water-v1.webp",
-	"passive_rock": "res://assets/icons/passive-rock-v1.webp",
+	"passive_rock": "res://assets/icons/passive-bless-spread-v1.webp",
 	"passive_counter": "res://assets/icons/passive-counter-v1.webp",
 	"passive_lowhp": "res://assets/icons/passive-lowhp-v1.webp",
 	"passive_move": "res://assets/icons/passive-move-v1.webp",
 	"passive_allround": "res://assets/icons/passive-allround-v1.webp",
-	"passive_burn_resist": "res://assets/icons/passive-burn-resist-v1.webp",
+	"passive_burn_resist": "res://assets/icons/passive-heal-echo-v1.webp",
 	"passive_terrain_free": "res://assets/icons/passive-terrain-free-v1.webp",
 	"passive_first_strike": "res://assets/icons/passive-first-strike-v1.webp",
-	"passive_regen": "res://assets/icons/passive-regen-v1.webp",
+	"passive_regen": "res://assets/icons/passive-curse-drain-v1.webp",
 }
 var passive_icon_cache: Dictionary = {}
 
@@ -359,7 +359,7 @@ func _passive_icon_texture(passive_id: String) -> Texture2D:
 		passive_icon_cache[passive_id] = load(path) if ResourceLoader.exists(path) else null
 	return passive_icon_cache[passive_id]
 
-## 道具圖示（美術第13批一般道具60件＋第14批成就道具8件；鍵為道具 id）
+## 道具圖示（美術第13批一般道具60件＋第14批成就道具8件＋方案A第二批36件＋補滿方案加6去3；鍵為道具 id）
 const ITEM_ICON_PATHS := {
 	"iron_sword": "res://assets/icons/item-iron-sword-v1.webp",
 	"steel_sword": "res://assets/icons/item-steel-sword-v1.webp",
@@ -429,6 +429,45 @@ const ITEM_ICON_PATHS := {
 	"hunter_compass": "res://assets/icons/item-hunter-compass-v1.webp",
 	"dual_swordsman_proof": "res://assets/icons/item-dual-swordsman-proof-v1.webp",
 	"strongest_firepower": "res://assets/icons/item-strongest-firepower-v1.webp",
+	"short_sword": "res://assets/icons/item-short-sword-v1.webp",
+	"long_spear": "res://assets/icons/item-long-spear-v1.webp",
+	"war_hammer": "res://assets/icons/item-war-hammer-v1.webp",
+	"tower_shield": "res://assets/icons/item-tower-shield-v1.webp",
+	"short_bow": "res://assets/icons/item-short-bow-v1.webp",
+	"guardian_staff": "res://assets/icons/item-guardian-staff-v1.webp",
+	"heavy_crossbow": "res://assets/icons/item-heavy-crossbow-v1.webp",
+	"hawk_bow": "res://assets/icons/item-hawk-bow-v1.webp",
+	"wooden_heal_staff": "res://assets/icons/item-wooden-heal-staff-v1.webp",
+	"guardian_emblem": "res://assets/icons/item-guardian-emblem-v1.webp",
+	"battle_tome": "res://assets/icons/item-battle-tome-v1.webp",
+	"far_heal_staff": "res://assets/icons/item-far-heal-staff-v1.webp",
+	"coarse_cloth": "res://assets/icons/item-coarse-cloth-v1.webp",
+	"padded_armor": "res://assets/icons/item-padded-armor-v1.webp",
+	"patrol_leather": "res://assets/icons/item-patrol-leather-v1.webp",
+	"swift_leather": "res://assets/icons/item-swift-leather-v1.webp",
+	"mage_robe": "res://assets/icons/item-mage-robe-v1.webp",
+	"bronze_armor": "res://assets/icons/item-bronze-armor-v1.webp",
+	"cavalry_armor": "res://assets/icons/item-cavalry-armor-v1.webp",
+	"heavy_plate": "res://assets/icons/item-heavy-plate-v1.webp",
+	"power_bracer": "res://assets/icons/item-power-bracer-v1.webp",
+	"stamina_belt": "res://assets/icons/item-stamina-belt-v1.webp",
+	"mana_earring": "res://assets/icons/item-mana-earring-v1.webp",
+	"defense_brooch": "res://assets/icons/item-defense-brooch-v1.webp",
+	"focus_headband": "res://assets/icons/item-focus-headband-v1.webp",
+	"heal_gloves": "res://assets/icons/item-heal-gloves-v1.webp",
+	"apprentice_badge": "res://assets/icons/item-apprentice-badge-v1.webp",
+	"old_talisman": "res://assets/icons/item-old-talisman-v1.webp",
+	"element_ring": "res://assets/icons/item-element-ring-v1.webp",
+	"archer_finger_guard": "res://assets/icons/item-archer-finger-guard-v1.webp",
+	"tough_necklace": "res://assets/icons/item-tough-necklace-v1.webp",
+	"lucky_coin": "res://assets/icons/item-lucky-coin-v1.webp",
+	"first_aid_kit": "res://assets/icons/item-first-aid-kit-v1.webp",
+	"knight_sword": "res://assets/icons/item-knight-sword-v1.webp",
+	"element_book": "res://assets/icons/item-element-book-v1.webp",
+	"prayer_book": "res://assets/icons/item-prayer-book-v1.webp",
+	"hunter_cloak": "res://assets/icons/item-hunter-cloak-v1.webp",
+	"priest_robe": "res://assets/icons/item-priest-robe-v1.webp",
+	"guardian_pendant": "res://assets/icons/item-guardian-pendant-v1.webp",
 }
 var item_icon_cache: Dictionary = {}
 
@@ -453,6 +492,7 @@ var selected: Dictionary = {}
 var reachable: Dictionary = {}
 var targets: Array = []
 var moved := false
+var extra_move_kind := "" # 攻擊後額外移動種類：sidestep 側步2格／hourglass 時之沙漏完整移動（共用 sidestep 狀態）
 var origin_pos := Vector2i.ZERO
 var current_skill := ""
 var current_tool := "" # 工具行動選格中（state 沿用 "skill"，與 current_skill 互斥）
@@ -495,7 +535,9 @@ var temple_tgt := -1
 var town_candidate: Dictionary = {}
 var drop_choices: Array = []
 var drop_selected: Array = []  # 掉落多選已勾選的道具 id
-var drop_picks := 0  # 本次可選件數（全部戰鬥統一3）
+var drop_picks := 0  # 本次可選件數（全部戰鬥統一4，8選4／萬寶囊9選4）
+var supply_choices: Array = []  # 公會補給候選（8件弱特殊品／工具）
+var supply_selected: Array = []  # 公會補給已勾選（選滿4件才可確認）
 var drop_next := "town"  # 領完掉落前往：town／schedule（教學戰後）
 var drop_kind := ""  # 掉落來源戰鬥種類（結算時擷取，避免主戰 round_idx 已推進）
 var drop_round := 0  # 掉落來源輪次（決定稀有度權重）
@@ -619,7 +661,7 @@ func _deployed_members() -> Array:
 
 ## MP 上限草案（待平衡）：依職業給值；每回合自然回復 Rules.MP_REGEN（+4）。
 func _unit(nm: String, job: String, team: String, x: int, y: int, hp: int, atk: int, dfn: int, mv: int, rmin: int, rmax: int, healer: bool, color: Color, max_mp: int, skills: Array) -> Dictionary:
-	return {"name": nm, "job": job, "team": team, "pos": Vector2i(x, y), "hp": hp, "max_hp": hp, "mp": max_mp, "max_mp": max_mp, "atk": atk, "def": dfn, "move": mv, "min_range": rmin, "max_range": rmax, "healer": healer, "acted": false, "color": color, "skills": skills, "passives": [], "items": [], "stance": false, "struck": false, "slow": 0, "slow_turns": 0, "slow_fresh": false, "atk_down_amount": 0, "atk_down_turns": 0, "atk_down_fresh": false, "poison_amount": 0, "poison_turns": 0, "poison_fresh": false, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0, "def_down_turns": 0, "def_down_amount": 0, "musou_used": false, "marked_turns": 0, "marked_amount": 0, "marked_by_team": "", "rooted_turns": 0, "rooted_fresh": false, "hidden": false, "hidden_anywhere": false, "hidden_retrigger": false, "shield_turns": 0, "atk_up_amount": 0, "atk_up_turns": 0, "move_up_amount": 0, "move_up_turns": 0, "def_up_amount": 0, "def_up_turns": 0, "reaction_blessed": false, "holy_healed": false, "silence_turns": 0, "silence_fresh": false, "confused_turns": 0, "self_buff_used": false, "roar_active": false, "sprint_active": false, "aim_pending": false, "sidestep_pending": false, "revived_this_turn": false}
+	return {"name": nm, "job": job, "team": team, "pos": Vector2i(x, y), "hp": hp, "max_hp": hp, "mp": max_mp, "max_mp": max_mp, "atk": atk, "def": dfn, "move": mv, "min_range": rmin, "max_range": rmax, "healer": healer, "acted": false, "color": color, "skills": skills, "passives": [], "items": [], "stance": false, "struck": false, "slow": 0, "slow_turns": 0, "slow_fresh": false, "atk_down_amount": 0, "atk_down_turns": 0, "atk_down_fresh": false, "poison_amount": 0, "poison_turns": 0, "poison_fresh": false, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0, "def_down_turns": 0, "def_down_amount": 0, "musou_used": false, "marked_turns": 0, "marked_amount": 0, "marked_by_team": "", "rooted_turns": 0, "rooted_fresh": false, "hidden": false, "hidden_anywhere": false, "hidden_retrigger": false, "shield_turns": 0, "atk_up_amount": 0, "atk_up_turns": 0, "move_up_amount": 0, "move_up_turns": 0, "def_up_amount": 0, "def_up_turns": 0, "reaction_blessed": false, "holy_healed": false, "silence_turns": 0, "silence_fresh": false, "confused_turns": 0, "self_buff_used": false, "roar_active": false, "sprint_active": false, "aim_pending": false, "sidestep_pending": false, "revived_this_turn": false, "phoenix_used": false, "hourglass_used": false}
 
 func _ally_unit(member: Dictionary, x: int, y: int) -> Dictionary:
 	var st := Data.member_stats(member)
@@ -764,7 +806,7 @@ func _rebuild_menu() -> void:
 		menu_label.text = ""
 		return
 	if state == "sidestep":
-		menu_label.text = "%s　側步：再移動2格" % selected["name"]
+		menu_label.text = "%s　%s" % [selected["name"], "時之沙漏：攻擊後再移動（每場一次）" if extra_move_kind == "hourglass" else "側步：再移動2格"]
 		_menu_button("原地結束", 350, _on_wait, 36)
 		return
 	menu_label.text = "%s　MP %d/%d" % [selected["name"], selected["mp"], selected["max_mp"]]
@@ -872,6 +914,10 @@ func _refresh_info(u: Dictionary) -> void:
 		status += "　瞄準待發（下一次攻擊射程+1）"
 	if Rules.sidestep_pending(u):
 		status += "　側步待發（攻擊後再移動2格）"
+	if Rules.hourglass_available(u):
+		status += "　時之沙漏可用（攻擊後再移動，每場一次）"
+	if "phoenix_feather" in u.get("items", []) and not bool(u.get("phoenix_used", false)):
+		status += "　鳳凰羽毛未用（倒地以20%站起）"
 	if Rules.is_terrain_free(u):
 		status += "　地形自由（獵場）"
 	if Rules.is_hidden(u):
@@ -1384,6 +1430,8 @@ func _tool_hint(tool_id: String) -> String:
 			return "點相鄰空格放圖騰（停留看3×3回復範圍）"
 		"dense_fog_device":
 			return "點射程0-3中心放濃霧十字（停留看預覽）"
+		"first_aid_kit":
+			return "點相鄰未滿血友軍或自己回復"
 		_:
 			return "點相鄰空格放置路障（只擋移動）"
 
@@ -1736,8 +1784,15 @@ func _finish_presentation() -> void:
 			_add_floater(e["unit"]["pos"], e["text"], col)
 		_update_status(result["message"])
 	elif pres["heal"]:
+		# 治療餘韻：普通治療溢出50%轉給目標相鄰HP比例最低隊友（血怒減半先結算）
+		var heal_overflow := maxi(0, Rules.heal_received(target, Rules.heal_amount(pres["attacker"])) - int(pres["amount"]))
 		target["hp"] += pres["amount"]
 		_add_floater(target["pos"], "+%d" % pres["amount"], Color(0.2, 0.8, 0.3))
+		for e in Rules.heal_echo_effects(pres["attacker"], target, units, heal_overflow):
+			_add_floater(e["unit"]["pos"], e["text"], Color(0.2, 0.8, 0.3))
+		var resonance_gain := Rules.resonance_mp_gain(target, int(pres["amount"])) # 共鳴石：被治療額外回復MP
+		if resonance_gain > 0:
+			_add_floater(target["pos"], "+%d MP 共鳴" % resonance_gain, Color(0.4, 0.7, 1.0))
 		# 淨化符：普通治療時額外解除一個負面狀態（治療技能在 rules 內處理）
 		if Rules.purify_talisman_bonus(pres["attacker"]) > 0:
 			var cleansed := Rules.cleanse_negative(target, 1)
@@ -1745,7 +1800,7 @@ func _finish_presentation() -> void:
 				_add_floater(target["pos"], "淨化符 解除%s" % cleansed[0], Color(0.95, 0.75, 0.2))
 	else:
 		# 普通攻擊結算：目標未倒地才依來源反擊／荊棘反傷（基本規則不反擊，反擊可暴擊）
-		for e in Rules.resolve_attack(map_rows, pres["attacker"], target, int(pres["amount"]), rng, bool(pres.get("crit", false)), walls, decay_zones, scorched):
+		for e in Rules.resolve_attack(map_rows, pres["attacker"], target, int(pres["amount"]), rng, bool(pres.get("crit", false)), walls, decay_zones, scorched, burning):
 			_add_floater(e["unit"]["pos"], e["text"], Color(0.95, 0.75, 0.2) if e["kind"] == "counter" else (Color(1.0, 0.5, 0.1) if e["kind"] == "crit" else Color(0.9, 0.2, 0.2)))
 	var attacker: Dictionary = pres["attacker"]
 	if not pres["heal"] and String(pres.get("tool", "")) == "" and pres["skill"] not in ["taunt", "stance", "cover", "immovable", "city_wall", "blood_rage", "earth_wall", "mark", "trap", "forest_hide", "purify", "sanctuary", "inspire", "swift_blessing", "aegis_blessing", "chain_blessing", "mana_song", "re_action", "weaken", "slow_curse", "poison_fog", "silence", "confusion", "decay_field", "hunting_ground", "hero_epic", "fate_reversal", "roar", "sidestep", "aim", "sprint"]:
@@ -1790,6 +1845,7 @@ func _finish_presentation() -> void:
 		_start_reaction(react_target, "%s：再行動！可再完整行動一次（移動＋一次行動）" % react_target["name"])
 	elif Rules.sidestep_pending(attacker) and pres_tool == "" and not pres_heal and (pres_skill == "" or Rules.is_damage_skill(pres_skill)) and int(attacker["hp"]) > 0 and Rules.check_victory(units) == "":
 		# 側步：攻擊結束後額外移動2格（玩家選落點，可原地結束；落點陷阱／聖光照常）
+		# 與時之沙漏同次攻擊不疊加：側步優先，沙漏保留到之後的攻擊
 		attacker["sidestep_pending"] = false
 		selected = attacker
 		current_skill = ""
@@ -1797,9 +1853,25 @@ func _finish_presentation() -> void:
 		skill_tiles_arr = []
 		targets = []
 		reachable = Rules.sidestep_tiles(map_rows, attacker, units, walls, muddy, frozen)
+		extra_move_kind = "sidestep"
 		state = "sidestep"
 		_refresh_info(attacker)
 		_update_status("%s：側步 — 點藍格再移動2格，或點自身／待機原地結束" % attacker["name"])
+		_rebuild_menu()
+		queue_redraw()
+	elif Rules.hourglass_available(attacker) and pres_tool == "" and not pres_heal and (pres_skill == "" or Rules.is_damage_skill(pres_skill)) and Rules.check_victory(units) == "" and Rules.hourglass_tiles(map_rows, attacker, units, walls, muddy, frozen).size() > 1:
+		# 時之沙漏：每場一次攻擊後可再移動（完整移動力；無可移動落點不消耗）
+		Rules.consume_hourglass(attacker)
+		selected = attacker
+		current_skill = ""
+		current_tool = ""
+		skill_tiles_arr = []
+		targets = []
+		reachable = Rules.hourglass_tiles(map_rows, attacker, units, walls, muddy, frozen)
+		extra_move_kind = "hourglass"
+		state = "sidestep"
+		_refresh_info(attacker)
+		_update_status("%s：時之沙漏 — 點藍格再移動，或點自身／待機原地結束（每場一次已使用）" % attacker["name"])
 		_rebuild_menu()
 		queue_redraw()
 	else:
@@ -1903,6 +1975,8 @@ func _enemy_phase() -> void:
 	Rules.clear_root_fresh(units, "enemy") # 敵方回合開始：定身生效
 	Rules.clear_debuff_fresh(units, "enemy") # 敵方回合開始：減益生效
 	Rules.reset_self_buff_turn(units, "enemy") # 敵方回合開始：自 buff 額度重置、怒吼到期
+	for e in Rules.item_turn_start(units, "enemy"): # 敵方回合開始：道具每回合回復（泉水／魔力石／生命之杖）
+		_add_floater(e["unit"]["pos"], e["text"], Color(0.2, 0.8, 0.3) if e["kind"] == "heal" else Color(0.4, 0.7, 1.0))
 	for e in Rules.totem_heal_team(units, walls, "enemy"): # 敵方回合開始：治療圖騰回復
 		_add_floater(e["unit"]["pos"], e["text"], Color(0.2, 0.8, 0.3))
 	for u in units: # 敵方回合開始：站在聖光領域內的敵方回復＋解除負面
@@ -1963,10 +2037,8 @@ func _enemy_phase() -> void:
 		u["acted"] = false
 		if u["hp"] > 0:
 			Rules.regen_mp(u)
-			if u["team"] == "ally" and "passive_regen" in u.get("passives", []) and int(u["hp"]) * 2 < int(u["max_hp"]):
-				var healed := mini(maxi(1, int(u["max_hp"]) / 20), int(u["max_hp"]) - int(u["hp"]))
-				u["hp"] = int(u["hp"]) + healed
-				_add_floater(u["pos"], "+%d 逆境回復" % healed, Color(0.2, 0.8, 0.3))
+	for e in Rules.item_turn_start(units, "ally"): # 我方回合開始：道具每回合回復（泉水／魔力石／生命之杖）
+		_add_floater(e["unit"]["pos"], e["text"], Color(0.2, 0.8, 0.3) if e["kind"] == "heal" else Color(0.4, 0.7, 1.0))
 	for e in Rules.totem_heal_team(units, walls, "ally"): # 我方回合開始：治療圖騰回復
 		_add_floater(e["unit"]["pos"], e["text"], Color(0.2, 0.8, 0.3))
 	for u in units: # 我方回合開始：站在聖光領域內的我方回復＋解除負面
@@ -2030,7 +2102,7 @@ func _confused_activation(u: Dictionary) -> void:
 		var crit := Rules.roll_crit(rng, u)
 		if crit:
 			dmg = Rules.crit_damage(dmg)
-		for e in Rules.resolve_attack(map_rows, u, target, dmg, rng, crit, walls, decay_zones, scorched):
+		for e in Rules.resolve_attack(map_rows, u, target, dmg, rng, crit, walls, decay_zones, scorched, burning):
 			_add_floater(e["unit"]["pos"], e["text"], Color(0.95, 0.75, 0.2) if e["kind"] == "counter" else (Color(1.0, 0.5, 0.1) if e["kind"] == "crit" else Color(0.9, 0.2, 0.2)))
 		u["struck"] = true
 		if int(target["hp"]) <= 0 and int(u["hp"]) > 0 and "passive_kill_mp" in u.get("passives", []):
@@ -2095,6 +2167,10 @@ func _enemy_activation(u: Dictionary) -> Dictionary:
 			_enemy_sidestep_retreat(u)
 			await get_tree().create_timer(0.35).timeout
 			_check_end()
+		elif Rules.hourglass_available(u) and Rules.is_damage_skill(String(skill_decision["skill"])) and not bool(sres.get("react", false)) and state != "over":
+			_enemy_hourglass_retreat(u) # 時之沙漏：攻擊後再移動退開（每場一次）
+			await get_tree().create_timer(0.35).timeout
+			_check_end()
 		else:
 			u["sidestep_pending"] = false
 		return {"react": bool(sres.get("react", false)), "react_target": sres.get("react_target", {})}
@@ -2137,7 +2213,7 @@ func _enemy_activation(u: Dictionary) -> Dictionary:
 			crit = Rules.roll_crit(rng, u)
 			if crit:
 				dmg = Rules.crit_damage(dmg)
-		for e in Rules.resolve_attack(map_rows, u, target, dmg, rng, crit, walls, decay_zones, scorched):
+		for e in Rules.resolve_attack(map_rows, u, target, dmg, rng, crit, walls, decay_zones, scorched, burning):
 			_add_floater(e["unit"]["pos"], e["text"], Color(0.95, 0.75, 0.2) if e["kind"] == "counter" else (Color(1.0, 0.5, 0.1) if e["kind"] == "crit" else Color(0.9, 0.2, 0.2)))
 		_update_status("%s 攻擊 %s，%s造成 %d 傷害" % [u["name"], target["name"], "暴擊！" if crit else "", dmg])
 		queue_redraw()
@@ -2145,10 +2221,25 @@ func _enemy_activation(u: Dictionary) -> Dictionary:
 		if Rules.sidestep_pending(u) and int(u["hp"]) > 0 and state != "over":
 			_enemy_sidestep_retreat(u)
 			await get_tree().create_timer(0.35).timeout
+		elif Rules.hourglass_available(u) and state != "over":
+			_enemy_hourglass_retreat(u) # 時之沙漏：攻擊後再移動退開（每場一次）
+			await get_tree().create_timer(0.35).timeout
 	else:
 		u["sidestep_pending"] = false # 沒攻擊到：側步本回合消失
 	_check_end()
 	return {}
+
+## 敵AI時之沙漏：攻擊後用完整移動力朝安全方向退開（每場一次；無更遠落點不消耗）
+func _enemy_hourglass_retreat(u: Dictionary) -> void:
+	var dest := Rules.hourglass_retreat_tile(map_rows, u, units, walls, muddy, frozen)
+	if dest == u["pos"]:
+		return
+	Rules.consume_hourglass(u)
+	u["pos"] = dest
+	_check_trap_landing(u)
+	_check_holy_entry(u)
+	_update_status("%s 時之沙漏再移動退開" % u["name"])
+	queue_redraw()
 
 ## 敵AI側步：攻擊後朝安全方向（離最近敵人最遠）退2格，落點陷阱／聖光照常
 func _enemy_sidestep_retreat(u: Dictionary) -> void:
@@ -2222,13 +2313,14 @@ const BG_PATHS := {
 	"town": "res://assets/backgrounds/town-v1.webp",
 	"tavern": "res://assets/backgrounds/tavern-v1.webp",
 	"cave": "res://assets/backgrounds/cave-v1.webp",
+	"inn": "res://assets/backgrounds/inn-v1.webp",
 }
 ## 背景壓暗倍率：原圖越亮壓越多，文字與面板才站得住（洞窟原圖已暗，少壓）
-const BG_DIM := {"guild": 0.62, "town": 0.52, "tavern": 0.68, "cave": 0.85}
+const BG_DIM := {"guild": 0.62, "town": 0.52, "tavern": 0.68, "cave": 0.85, "inn": 0.60}
 var bg_tex_cache: Dictionary = {}
 
 ## 目前畫面要用哪張背景：城鎮選單＝城鎮、轉職／取名＝公會櫃台、
-## 對話依場景標題地點、地點拜訪邀請依人才（奧蘭多酒館／薇爾丹蒂洞窟，艾莉絲旅店無專屬圖維持深藍底）
+## 對話依場景標題地點、地點拜訪邀請依人才（奧蘭多酒館／薇爾丹蒂洞窟，艾莉絲旅店）
 func _screen_bg_key() -> String:
 	match screen:
 		"town":
@@ -2238,6 +2330,8 @@ func _screen_bg_key() -> String:
 		"class_change", "party_name":
 			return "guild"
 		"side":
+			if side_talent_id == "alice":
+				return "inn"
 			if side_talent_id == "orlando":
 				return "tavern"
 			if side_talent_id == "verdandi":
@@ -2246,11 +2340,13 @@ func _screen_bg_key() -> String:
 			var title := String(DialogueData.get_scene(dialogue_current_id).get("title", ""))
 			if "酒館" in title:
 				return "tavern"
+			if "旅店" in title:
+				return "inn"
 			if "洞窟" in title:
 				return "cave"
 			if "櫃台" in title or "名冊" in title:
 				return "guild"
-			# 城鎮桌邊／房間／旅店等室內場景不用城鎮街道圖，避免地點對不上，維持深藍底
+			# 城鎮桌邊／房間等室內場景不用城鎮街道圖，避免地點對不上，維持深藍底
 	return ""
 
 func _bg_texture(key: String) -> Texture2D:
@@ -2452,6 +2548,19 @@ func _draw() -> void:
 			draw_rect(crect2, Color(1.0, 0.85, 0.35), false, 3.0)
 		for u in Rules.chain_blessing_units(map_rows, selected, units, hover_tile):
 			draw_rect(Rect2(ORIGIN + Vector2(u["pos"]) * TILE, Vector2(TILE, TILE)), Color(1.0, 0.85, 0.35), false, 5.0)
+	# 祝福擴散預覽：hover 單體增益目標時，相鄰受惠隊友金框
+	if state == "skill" and current_skill in ["inspire", "swift_blessing", "aegis_blessing"] and not selected.is_empty():
+		var spread_hover := unit_at(hover_tile)
+		if not spread_hover.is_empty() and spread_hover in targets:
+			for u in Rules.bless_spread_units(selected, spread_hover, units):
+				draw_rect(Rect2(ORIGIN + Vector2(u["pos"]) * TILE + Vector2(3, 3), Vector2(TILE - 6, TILE - 6)), Color(1.0, 0.85, 0.35), false, 4.0)
+	# 治療餘韻預覽：hover 單體治療目標（技能或普通治療）時，溢出受惠者綠框
+	if not selected.is_empty() and ((state == "skill" and current_skill in ["minor_heal", "heal"]) or (state in ["move", "action"] and bool(selected.get("healer", false)))):
+		var echo_hover := unit_at(hover_tile)
+		if not echo_hover.is_empty() and echo_hover in targets:
+			var echo_recipient := Rules.heal_echo_target(selected, echo_hover, units)
+			if not echo_recipient.is_empty():
+				draw_rect(Rect2(ORIGIN + Vector2(echo_recipient["pos"]) * TILE + Vector2(3, 3), Vector2(TILE - 6, TILE - 6)), Color(0.30, 0.95, 0.55), false, 4.0)
 	if state == "skill" and current_skill == "lightning_chain":
 		var lc_hover := unit_at(hover_tile)
 		if not lc_hover.is_empty() and lc_hover in targets:
@@ -2675,6 +2784,7 @@ const TOOL_FX := {
 	"trap_tool": "earth", "heavy_trap_tool": "earth", "barricade_tool": "earth",
 	"smoke_tool": "curse", "dense_fog_device": "curse", "rope": "slash",
 	"grapple_hook": "slash", "fire_oil": "fire", "freeze_device": "ice", "heal_totem": "heal",
+	"first_aid_kit": "heal",
 }
 var fx_tex_cache: Dictionary = {}
 var pres_bg_cache: Texture2D = null
@@ -3267,7 +3377,7 @@ func _show_recruit() -> void:
 		var name_l := _screen_label("%s%s" % ["✓ " if is_chosen else "", c["name"]], Vector2(x + 15, 352), 24, 300)
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var job_l := _screen_label("%s・%s" % [c["branch"], c["job"]], Vector2(x + 15, 386), 18, 300)
+		var job_l := _screen_label("%s・%s・自帶%s" % [c["branch"], c["job"], Data.item_by_id(Data.recruit_accessory(c["branch"]))["name"]], Vector2(x + 15, 386), 18, 300)
 		job_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		job_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var bg_l := _screen_label(c["bg"], Vector2(x + 25, 420), 16, 280)
@@ -3293,10 +3403,46 @@ func _confirm_recruit() -> void:
 		return
 	for c in Flow.RECRUIT_POOL:
 		if c["name"] in chosen:
-			party.append(Data.make_member(c))
+			party.append(Data.make_member(c, true))
 	deployed = []
 	for m in party:
 		deployed.append(m["name"])
+	_show_guild_supply()
+
+## 公會補給（方案A第三批）：開局招募完成後，8件弱特殊品／工具選4件，選滿才可確認。
+## 確認後進 inventory 並自動裝給空格最多的隊員（教學戰前無整裝入口），之後整裝可調整；接著補登取名。
+func _show_guild_supply() -> void:
+	screen = "supply"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	supply_choices = Data.GUILD_SUPPLY_ITEMS.duplicate()
+	supply_selected = []
+	_render_supply()
+
+func _render_supply() -> void:
+	_render_item_choices("公會補給", "招募完成，公會提供弱特殊品與工具：選 %d 件，確認後自動裝給隊員，其餘空格以基礎飾品補滿（之後可在整裝調整）。" % Data.GUILD_SUPPLY_PICKS,
+		supply_choices, supply_selected, Data.GUILD_SUPPLY_PICKS, "supply", "確認領取", _confirm_supply, false)
+
+func _toggle_supply(id: String) -> void:
+	if id in supply_selected:
+		supply_selected.erase(id)
+	elif supply_selected.size() < Data.GUILD_SUPPLY_PICKS:
+		supply_selected.append(id)
+	_render_supply()
+
+func _confirm_supply() -> void:
+	if supply_selected.size() != Data.GUILD_SUPPLY_PICKS:
+		return
+	var assigned := Data.grant_guild_supply(party, inventory, supply_selected)
+	Data.fill_basic_accessories(party, inventory, party)  # 其餘空格基礎飾品補滿，開局即滿格
+	var parts: Array = []
+	for iid in supply_selected:
+		if iid not in seen_items:
+			seen_items.append(iid)
+		parts.append("%s→%s" % [Data.item_by_id(iid)["name"], assigned.get(iid, "未裝備")])
+	town_msg = "公會補給：%s。" % "、".join(parts)
+	supply_choices = []
+	supply_selected = []
 	_play_dialogue(["13_name_before", "__party_name__", "13_name_after"], _after_registration)
 
 func _after_registration() -> void:
@@ -3306,7 +3452,7 @@ func _after_registration() -> void:
 		_show_battle_intro()
 
 ## 新周回跳過教學戰：不吃虧結算——上場6人經驗照教學戰勝利發放，
-## 掉落照常6選3（領完由 _after_drops 進賽程公告，與打完教學戰相同）。
+## 掉落照常8選4（領完由 _after_drops 進賽程公告，與打完教學戰相同）。
 func _skip_tutorial() -> void:
 	var exp_gain := Data.battle_exp("tutorial", 0)
 	var leveled: Array = []
@@ -3756,7 +3902,7 @@ func _on_icon_input(event: InputEvent, p: Panel) -> void:
 		drag_active = false
 
 func _input(event: InputEvent) -> void:
-	if screen not in ["loadout", "drops"] or drag_src.is_empty():
+	if screen not in ["loadout", "drops", "supply"] or drag_src.is_empty():
 		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		if not drag_active and get_global_mouse_position().distance_to(drag_src["press_pos"]) > 8:
@@ -3779,9 +3925,12 @@ func _input(event: InputEvent) -> void:
 		if drag_ghost:
 			drag_ghost.queue_free()
 			drag_ghost = null
-		if screen == "drops":
+		if screen in ["drops", "supply"]:
 			if Rect2(src["rect"]).has_point(get_global_mouse_position()):
-				_toggle_drop(src["id"])
+				if screen == "supply":
+					_toggle_supply(src["id"])
+				else:
+					_toggle_drop(src["id"])
 		elif was_drag:
 			_handle_drop(src, get_global_mouse_position())
 		elif Rect2(src["rect"]).has_point(get_global_mouse_position()):
@@ -3953,7 +4102,7 @@ func _show_loadout() -> void:
 		loadout_tab = "items"
 		_show_loadout(), false, 200)
 	if loadout_msg != "":
-		_screen_label(loadout_msg, Vector2(490, 178), 17, 750)
+		_screen_label(loadout_msg, Vector2(490, 178), 15, 348)
 	if loadout_tab == "skills":
 		_render_skill_table(m)
 		var swatch := Panel.new()  # 圖例：青藍＝不佔行動
@@ -3966,6 +4115,11 @@ func _show_loadout() -> void:
 		_screen_label("青藍＝不佔行動", Vector2(66, 677), 15, 200)
 	else:
 		_render_item_table(m)
+		_screen_button("一鍵裝備", Vector2(980, 166), func() -> void:
+			var r := Data.auto_equip_numeric(m, inventory, party)
+			loadout_msg = "%s 一鍵裝備完成，要特殊效果再替換。" % m["name"] if r["changed"] else "%s 已是數值最高組合。" % m["name"]
+			loadout_picked = {}
+			_show_loadout(), false, 260)
 	queue_redraw()
 
 func _equipped_by(kind: String, id: String) -> String:
@@ -3980,12 +4134,13 @@ func _skill_tip(s: Dictionary) -> String:
 	return "%s（%s %d階）\nMP %d（設計尺度）\n%s\n限制：%s；%d級解鎖\n已裝備：%s" % [s["name"], s["job"], s["tier"], s["mp_full"], Data.skill_description(s), limit, Data.tier_unlock_level(int(s["tier"])), _equipped_by("skill", s["id"])]
 
 func _passive_tip(pv: Dictionary) -> String:
-	return "%s（被動・%s型）\n%s\n限制：限%s職業，佔技能格；%d級解鎖\n已裝備：%s" % [pv["name"], pv["cat"], pv["desc"], String(pv.get("branch", "")), int(pv["unlock"]), _equipped_by("skill", pv["id"])]
+	var limit := "全職業可裝" if String(pv.get("branch", "")) == "通用" else "限%s職業" % String(pv.get("branch", ""))
+	return "%s（被動・%s型）\n%s\n限制：%s，佔技能格；%d級解鎖\n已裝備：%s" % [pv["name"], pv["cat"], pv["desc"], limit, int(pv["unlock"]), _equipped_by("skill", pv["id"])]
 
 func _item_tip(it: Dictionary) -> String:
 	if it["kind"] == "achievement":
 		return "%s（成就道具・%s）\n%s\n%s\n達成條件：%s\n限制：全職業，每人最多1件，佔道具格，跨周回保留；%s\n裝在：%s" % [it["name"], it["achievement"], it.get("flavor", ""), Data.item_description(it), it["condition"], "已取得" if it["id"] in achievements_owned else "尚未取得", _equipped_by("item", it["id"])]
-	var owned := "基礎裝備（不限量）" if it["basic"] else "持有 %d 件" % int(inventory.get(it["id"], 0))
+	var owned := "基礎飾品（不限量）" if it.get("basic_accessory", false) else ("基礎裝備（不限量）" if it["basic"] else "持有 %d 件" % int(inventory.get(it["id"], 0)))
 	var fx := Data.item_fx_text(it)
 	return "%s\n%s\n%s%s\n限制：%s；%s\n裝在：%s" % [it["name"], it.get("flavor", ""), Data.item_description(it), ("\n實際影響：" + fx) if fx != "" and fx not in Data.item_description(it) else "", "不限職業" if it["limit"] == "全" else "限%s職業" % it["limit"], owned, _equipped_by("item", it["id"])]
 
@@ -4007,24 +4162,30 @@ func _render_skill_table(m: Dictionary) -> void:
 			_icon_box(s["name"], Vector2(140 + t * 152, 238 + r * 38), Vector2(144, 34), bg, border, 14,
 				{"type": "skill", "id": s["id"], "label": s["name"]}, _skill_tip(s) + (("\n不可裝：" + reason) if reason != "" else ""), "", equipped, true,
 				_skill_icon_texture(String(s.get("implemented", ""))), reason != "" and not equipped, FREE_ACTION_ICON_TINT if is_free else Color.WHITE)
-	# 被動列（獨立池18種，限同系職業；點選直接切換裝卸，不強制裝）
-	_screen_label("被動（限%s）\n%d/%d 剩%d" % [String(Data.JOBS[m["job"]]["branch"]), Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m)], Vector2(28, 590), 14, 110)
-	for i in range(Data.PASSIVES.size()):
-		var pv: Dictionary = Data.PASSIVES[i]
-		var equipped2: bool = pv["id"] in m["skills"]
-		var reason2 := "" if equipped2 else Data.can_equip_passive(m, pv)
-		var picked2: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "passive" and loadout_picked["id"] == pv["id"]
-		var bg2 := Color(0.20, 0.42, 0.30) if equipped2 else (Color(0.45, 0.38, 0.16) if picked2 else (Color(0.13, 0.13, 0.16) if reason2 != "" else Color(0.32, 0.20, 0.48)))
-		var border2 := Color(0.45, 0.65, 0.50) if equipped2 else (Color(0.75, 0.80, 0.90) if picked2 else Color(0.50, 0.42, 0.66))
-		_icon_box(pv["name"], Vector2(140 + (i % 9) * 118, 584 + (i / 9) * 40), Vector2(112, 36), bg2, border2, 13,
-			{"type": "passive", "id": pv["id"], "label": pv["name"]}, _passive_tip(pv) + (("\n不可裝：" + reason2) if reason2 != "" else ""), "", equipped2, true,
-			_passive_icon_texture(pv["id"]), reason2 != "" and not equipped2)
+	# 被動四區塊（通用6＋三系專用各4；2列×9欄，左通用3欄、右近戰/遠攻/輔助各2欄，區塊內解鎖低在左上）
+	_screen_label("被動\n%d/%d 剩%d" % [Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m)], Vector2(28, 598), 14, 110)
+	var col0 := 0
+	for grp in Data.passive_table_groups():
+		_screen_label(String(grp["branch"]), Vector2(140 + col0 * 118, 578), 12, 110)
+		for i in range(grp["ids"].size()):
+			var pv := Data.passive_by_id(String(grp["ids"][i]))
+			var equipped2: bool = pv["id"] in m["skills"]
+			var reason2 := "" if equipped2 else Data.can_equip_passive(m, pv)
+			var picked2: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "passive" and loadout_picked["id"] == pv["id"]
+			var bg2 := Color(0.20, 0.42, 0.30) if equipped2 else (Color(0.45, 0.38, 0.16) if picked2 else (Color(0.13, 0.13, 0.16) if reason2 != "" else Color(0.32, 0.20, 0.48)))
+			var border2 := Color(0.45, 0.65, 0.50) if equipped2 else (Color(0.75, 0.80, 0.90) if picked2 else Color(0.50, 0.42, 0.66))
+			_icon_box(pv["name"], Vector2(140 + (col0 + i % int(grp["cols"])) * 118, 594 + (i / int(grp["cols"])) * 38), Vector2(112, 34), bg2, border2, 13,
+				{"type": "passive", "id": pv["id"], "label": pv["name"]}, _passive_tip(pv) + (("\n不可裝：" + reason2) if reason2 != "" else ""), "", equipped2, true,
+				_passive_icon_texture(pv["id"]), reason2 != "" and not equipped2)
+		col0 += int(grp["cols"])
 
 func _render_item_table(m: Dictionary) -> void:
-	# 武器/防具再以職業支線分區；特殊品/工具各一區
+	# 補滿方案：武器三系各11一列；防具合併一區22件兩列；特殊品33三列；工具11一列；成就道具8件不補滿。
+	# 排序【使用者要求】：各分區池階低在上列左邊、高在下列右邊（Data.item_table_ids）；
+	# 防具合併區同階內照限制分群（全→近戰→遠攻→輔助），不能穿的灰格＋hover限制說明。共10列，格高40填滿縱向
 	var sections := [
 		["武器・近戰", "weapon", "近戰"], ["武器・遠攻", "weapon", "遠攻"], ["武器・輔助", "weapon", "輔助"],
-		["防具・全職業", "armor", "全"], ["防具・近戰重甲", "armor", "近戰"],
+		["防具", "armor", ""],
 		["特殊品", "special", ""], ["工具", "tool", ""], ["成就道具", "achievement", ""],
 	]
 	var y := 238.0
@@ -4033,10 +4194,8 @@ func _render_item_table(m: Dictionary) -> void:
 		if sec[1] == "achievement":
 			ids = Data.ACHIEVEMENT_ITEMS.duplicate()
 		else:
-			for e in Data.ITEMS:
-				if e[2] == sec[1] and (sec[2] == "" or e[3] == sec[2]):
-					ids.append(e[0])
-		_screen_label(sec[0], Vector2(28, y + 6), 14, 108)
+			ids = Data.item_table_ids(sec[1], sec[2])
+		_screen_label(sec[0], Vector2(28, y + 9), 14, 108)
 		for i in range(ids.size()):
 			var it := Data.item_by_id(ids[i])
 			var owned := int(inventory.get(it["id"], 0))
@@ -4044,9 +4203,9 @@ func _render_item_table(m: Dictionary) -> void:
 			var equipped: bool = it["id"] in m["items"]
 			var reason := "" if equipped else _equip_reason(m, {"type": "item", "id": it["id"]})
 			var picked: bool = not loadout_picked.is_empty() and loadout_picked["type"] == "item" and loadout_picked["id"] == it["id"]
-			var pos := Vector2(140 + (i % 11) * 102, y + (i / 11) * 42)
+			var pos := Vector2(140 + (i % 11) * 102, y + (i / 11) * 46)
 			if not seen:
-				_icon_box("？？？", pos, Vector2(96, 38), Color(0.05, 0.05, 0.07), Color(0.3, 0.3, 0.35), 15,
+				_icon_box("？？？", pos, Vector2(96, 40), Color(0.05, 0.05, 0.07), Color(0.3, 0.3, 0.35), 15,
 					{"type": "item", "id": it["id"], "label": "？？？"}, "尚未取得。", "0")
 			else:
 				# 持有數全被裝備完（無剩餘可裝）：灰格＋圖示文字變暗，hover 仍看說明與裝在誰身上
@@ -4057,11 +4216,11 @@ func _render_item_table(m: Dictionary) -> void:
 				var exhausted: bool = not equipped and not it["basic"] and it["kind"] != "achievement" and owned > 0 and equipped_count >= owned
 				var bg := Color(0.20, 0.42, 0.30) if equipped else (Color(0.45, 0.38, 0.16) if picked else (Color(0.14, 0.14, 0.16) if exhausted or reason != "" else (Color(0.45, 0.36, 0.10) if it["kind"] == "achievement" else Color(0.50, 0.32, 0.14))))
 				var border := Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else (Color(0.55, 0.46, 0.27) if it["kind"] == "achievement" else Color(0.40, 0.43, 0.50)))
-				_icon_box(it["name"], pos, Vector2(96, 38), bg, border, 13,
+				_icon_box(it["name"], pos, Vector2(96, 40), bg, border, 13,
 					{"type": "item", "id": it["id"], "label": it["name"]}, _item_tip(it) + (("\n不可裝：" + reason) if reason != "" else ""),
 					"∞" if it["basic"] else (str(1 if it["id"] in achievements_owned else 0) if it["kind"] == "achievement" else str(owned)), equipped, true,
 					_item_icon_texture(it["id"]), exhausted)
-		y += ceil(float(ids.size()) / 11.0) * 42 + 4
+		y += ceil(float(ids.size()) / 11.0) * 46 + 2
 
 # ===== 轉職（城鎮獨立，不扣行動；對話框占位，劇情之後再做） =====
 
@@ -4136,11 +4295,12 @@ func _show_town_recruit() -> void:
 	else:
 		var c := town_candidate
 		_portrait_head(c["name"], Vector2(180, 160), Vector2(240, 212), true)
-		_screen_label("%s（%s・%s）\n\n%s" % [c["name"], c["branch"], c["job"], c["bg"]], Vector2(470, 190), 26, 620)
+		_screen_label("%s（%s・%s）\n自帶：基礎武器＋防具＋%s\n\n%s" % [c["name"], c["branch"], c["job"], Data.item_by_id(Data.recruit_accessory(c["branch"]))["name"], c["bg"]], Vector2(470, 190), 26, 620)
 		_screen_button("接受", Vector2(180, 430), func() -> void:
 			var joined_name := String(town_candidate["name"])
-			party.append(Data.make_member(town_candidate))
-			town_msg = "%s 加入隊伍（隊伍 %d 人）。" % [joined_name, party.size()]
+			party.append(Data.make_member(town_candidate, true))
+			Data.fill_basic_accessories([party[party.size() - 1]], inventory, party)
+			town_msg = "%s 加入隊伍（隊伍 %d 人，自帶%s）。" % [joined_name, party.size(), Data.item_by_id(Data.recruit_accessory(town_candidate["branch"]))["name"]]
 			town_candidate = {}
 			recruit_done = true
 			var join_scene := DialogueData.recruit_scene(joined_name)
@@ -4286,51 +4446,63 @@ func _show_drops() -> void:
 	_render_drops()
 
 func _render_drops() -> void:
+	_render_item_choices("戰鬥掉落", "點卡片勾選，選滿後按確認帶走。已持有者可再拿第2件分給隊員。",
+		drop_choices, drop_selected, drop_picks, "drop", "確認帶走", _confirm_drops, true)
+
+## 掉落（8選4／萬寶囊9選4）與公會補給（8選4）共用卡片版面：3欄×3列排得下9張，
+## 框線低調（未選細淡邊、已選金邊＋勾），右上角標限制與已持有狀態（新道具／已持有N件）。
+func _render_item_choices(title: String, subtitle: String, choices: Array, selected: Array, picks: int, src_type: String, confirm_text: String, confirm_cb: Callable, show_collected: bool) -> void:
 	_clear_screen()
-	var need := mini(drop_picks, drop_choices.size())
-	# 已收集種數放右上（版本號下方）；標題只留「選擇 N 件帶走」，不重複寫掉落幾選幾
-	var collected := _screen_label("已收集 %d／%d 種" % [Data.collected_kinds(inventory), Data.ITEMS.size()], Vector2(890, 52), 20, 300)
-	collected.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if drop_choices.is_empty():
+	var need := mini(picks, choices.size())
+	_screen_label("%s：選擇 %d 件（目前 %d／%d）" % [title, need, selected.size(), need], Vector2(70, 34), 28, 760)
+	_screen_label(subtitle, Vector2(70, 76), 17, 900)
+	if show_collected:
+		var collected := _screen_label("已收集 %d／%d 種" % [Data.collected_kinds(inventory), Data.collection_target()], Vector2(890, 40), 20, 320)
+		collected.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if choices.is_empty():
 		_screen_label("本次無掉落。", Vector2(180, 180), 22)
 		_screen_button("繼續" if not pending_post_dialogue.is_empty() else ("查看賽程" if drop_next == "schedule" else "回城鎮"), Vector2(460, 360), _after_drops)
 	else:
-		_screen_label("選擇 %d 件帶走（目前 %d／%d）" % [need, drop_selected.size(), need], Vector2(90, 52), 28, 700)
-		for i in range(drop_choices.size()):
-			var it := Data.item_by_id(drop_choices[i])
+		for i in range(choices.size()):
+			var it := Data.item_by_id(choices[i])
 			var owned := int(inventory.get(it["id"], 0))
-			var picked: bool = it["id"] in drop_selected
+			var picked: bool = it["id"] in selected
 			var limit_txt := "不限職業" if it["limit"] == "全" else "限%s職業" % it["limit"]
 			var fx := Data.item_fx_text(it)
 			var desc := Data.item_description(it)
-			# 名稱下先風味句，再效果說明；類別不顯示，限制與持有數統一放右上
-			var body := "%s%s\n%s\n%s%s" % [it["name"], "（新）" if owned == 0 else "", it.get("flavor", ""),
+			# 卡面只放說明第一句（專精加強等完整文字在 hover），避免長說明被卡片裁掉
+			if "。" in desc:
+				desc = desc.split("。")[0] + "。"
+			# 名稱下先風味句，再效果說明；限制與持有狀態統一放右上
+			var body := "%s\n%s\n%s%s" % [it["name"], it.get("flavor", ""),
 				desc, ("\n實際影響：" + fx) if fx != "" and fx not in desc else ""]
-			var pos := Vector2(90 + (i % 3) * 380, 150 + (i / 3) * 196)
+			var pos := Vector2(70 + (i % 3) * 390, 124 + (i / 3) * 142)
 			var dicon := _item_icon_texture(it["id"])
-			var card := _icon_box(body, pos, Vector2(356, 176),
+			var card := _icon_box(body, pos, Vector2(370, 130),
 				Color(0.48, 0.38, 0.14) if picked else Color(0.16, 0.18, 0.26),
-				Color(1, 0.85, 0.2) if picked else Color(0.55, 0.55, 0.6), 16,
-				{"type": "drop", "id": it["id"], "label": it["name"]}, _item_tip(it), "", picked, true, dicon)
-			# 卡片內文靠左上，取代置中（有圖示時文字右移避開圖示）
+				Color(1, 0.85, 0.2) if picked else Color(0.45, 0.48, 0.55, 0.55), 15,
+				{"type": src_type, "id": it["id"], "label": it["name"]}, _item_tip(it), "", picked, true, dicon)
 			var lbl: Label = card.get_child(1 if dicon != null else 0)
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-			lbl.position = Vector2(92 if dicon != null else 14, 12)
-			lbl.size = Vector2(356 - (92 + 14) if dicon != null else 356 - 28, 176 - 24)
+			lbl.position = Vector2(84 if dicon != null else 14, 10)
+			lbl.size = Vector2(370 - (84 + 10) if dicon != null else 370 - 28, 130 - 20)
 			lbl.add_theme_constant_override("line_spacing", -3)
 			lbl.clip_text = true
-			# 右上：支線限制＋目前持有數（選中打勾在最右，文字留邊避開）
+			# 右上：限制＋持有狀態（新道具綠字、已持有黃字；選中打勾在最右，文字留邊避開）
 			var corner := Label.new()
-			corner.text = "%s・持有 %d" % [limit_txt, owned]
-			corner.position = Vector2(356 - 196, 10)
-			corner.size = Vector2(164, 22)
+			if src_type == "supply":
+				corner.text = "%s・%s" % ["特殊品" if it["kind"] == "special" else "工具", limit_txt]
+			else:
+				corner.text = "%s・%s" % [limit_txt, "新道具" if owned == 0 else "已持有 %d 件" % owned]
+			corner.position = Vector2(370 - 224, 8)
+			corner.size = Vector2(190, 22)
 			corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			corner.add_theme_font_size_override("font_size", 15)
-			corner.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+			corner.add_theme_color_override("font_color", Color(0.55, 0.95, 0.60) if owned == 0 else Color(1, 0.9, 0.4))
 			corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(corner)
-		_screen_button("確認", Vector2(460, 560), _confirm_drops, drop_selected.size() != need, 360)
+		_screen_button("%s（%d／%d）" % [confirm_text, selected.size(), need], Vector2(460, 556), confirm_cb, selected.size() != need, 360)
 	queue_redraw()
 
 func _toggle_drop(id: String) -> void:
@@ -4348,10 +4520,10 @@ func _confirm_drops() -> void:
 			seen_items.append(id)
 		names.append(Data.item_by_id(id)["name"])
 	town_msg = "取得道具：%s。" % "、".join(names)
-	if Data.collected_kinds(inventory) >= Data.ITEMS.size():
+	if Data.collection_achieved(inventory):
 		var granted_nm := _grant_achievement("wanbao")
 		if granted_nm != "":
-			town_msg += "集滿60種！成就達成，取得成就道具：%s！" % granted_nm
+			town_msg += "收集%d種達成！成就達成，取得成就道具：%s！" % [Data.collection_target(), granted_nm]
 	drop_choices = []
 	drop_selected = []
 	_after_drops()
@@ -4430,15 +4602,16 @@ func _show_side_invite(talent_id: String = "orlando") -> void:
 	_set_battle_ui_visible(false)
 	_screen_label(t["place"], Vector2(140, 60), 30)
 	_screen_label(t["intro"], Vector2(140, 120), 20, 980)
-	_screen_label("%s（%s・%s，特殊職業12格）\n%s" % [t["name"], t["branch"], t["job"], t["bg"]], Vector2(140, 180), 24, 980)
+	_screen_label("%s（%s・%s，特殊職業12格）\n自帶：基礎武器＋防具＋%s\n%s" % [t["name"], t["branch"], t["job"], Data.item_by_id(Data.recruit_accessory(t["branch"]))["name"], t["bg"]], Vector2(140, 180), 24, 980)
 	_screen_button("邀請加入", Vector2(140, 460), func() -> void:
 		_spend_town_action("side")
 		side_done_map[talent_id] = true
 		if talent_id == "orlando":
 			side_done = true
-		party.append(Data.make_member(t))
+		party.append(Data.make_member(t, true))
+		Data.fill_basic_accessories([party[party.size() - 1]], inventory, party)
 		_recover_party()
-		town_msg = "%s加入隊伍（隊伍 %d 人），全隊恢復。" % [t["name"], party.size()]
+		town_msg = "%s加入隊伍（隊伍 %d 人，自帶%s），全隊恢復。" % [t["name"], party.size(), Data.item_by_id(Data.recruit_accessory(t["branch"]))["name"]]
 		_play_dialogue([t["scene_b"]], _show_town), actions_left <= 0, 480)
 	_screen_button("回城鎮", Vector2(680, 460), _show_town, false, 320)
 	queue_redraw()
@@ -4498,8 +4671,12 @@ func _apply_state(d: Dictionary) -> void:
 		m["cur_hp"] = int(m["cur_hp"])
 	inventory = {}
 	for k in d.get("inventory", {}).keys():
-		inventory[k] = int(d["inventory"][k])
-	seen_items = d.get("seen_items", [])
+		if not Data.item_by_id(String(k)).is_empty(): # 已移除道具（如補滿方案去3工具）讀檔清掉防呆
+			inventory[k] = int(d["inventory"][k])
+	seen_items = []
+	for iid in d.get("seen_items", []):
+		if not Data.item_by_id(String(iid)).is_empty():
+			seen_items.append(iid)
 	if seen_items.is_empty():  # 舊存檔：由基礎＋持有＋已裝備推回曾持有
 		seen_items = Data.BASIC_ITEMS.duplicate()
 		for iid in inventory.keys():
@@ -4560,6 +4737,11 @@ func _apply_state(d: Dictionary) -> void:
 		for nm in Data.cleanup_loadout(m):
 			removed_all.append("%s的%s" % [m["name"], nm])
 	load_notice = "已自動卸下不合規技能：%s" % "、".join(removed_all) if not removed_all.is_empty() else ""
+	# 舊存檔相容：收集目標88→60，已收集60種以上者讀檔補發萬寶囊（已持有不重複、判定不倒退）
+	if Data.collection_achieved(inventory):
+		var granted_nm := _grant_achievement("wanbao")
+		if granted_nm != "":
+			load_notice += ("\n" if load_notice != "" else "") + "收集%d種達成，取得成就道具：%s！" % [Data.collection_target(), granted_nm]
 
 func _save_path(slot: int) -> String:
 	return "user://save_%d.json" % slot

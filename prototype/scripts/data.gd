@@ -1,6 +1,6 @@
 class_name Data
 extends RefCounted
-## 資料層：職業／技能目錄（63）／道具目錄（60）／整裝與城鎮規則。純邏輯可測試。
+## 資料層：職業／技能目錄（63）／道具目錄（99）／整裝與城鎮規則。純邏輯可測試。
 ## 數值方向依 DESIGN/SKILLS/ITEMS（HP 極致1500、MP 法師極致1000、MP每回合回復10%），
 ## 原型戰鬥數值等比縮小（技能 MP 約原值/10、道具加成約/10），規則不縮水。
 
@@ -95,28 +95,29 @@ static func skill_by_id(id: String) -> Dictionary:
 			return s
 	return {}
 
-# 被動技能池【已定】：獨立於9系以外，共18種（數值/地形/觸發各6），限同系職業可裝（近戰/遠攻/輔助各6，2026-12-24）
-# 解鎖1級6種、7級6種、13級6種；裝技能格，上限=技能格一半無條件進位
+# 被動技能池【已定】：獨立於9系以外，共18種（數值/地形/觸發各6），四類：通用6（全職業可裝）＋近戰/遠攻/輔助專用各4（2026-12-25）
+# 解鎖只降不升（堅韌意志/祝福擴散1級、全能修練/詛咒汲取7級）；裝技能格，上限=技能格一半無條件進位
+# 輔助專用2026-12-25替換：岩壁掩護→祝福擴散、逆境回復→詛咒汲取、燃燒耐性→治療餘韻（沿用原ID，舊存檔不卸下）
 # fx 為原型尺度（設計尺度約x10，移動不放大）；攻擊被動+4≈設計+40，與武器同尺度
 const PASSIVES := [
-	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "branch": "遠攻", "unlock": 1, "fx": {"atk": 4}, "desc": "攻擊+40。"},
-	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "branch": "近戰", "unlock": 1, "fx": {"hp": 8}, "desc": "HP上限+80。"},
+	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "branch": "通用", "unlock": 1, "fx": {"atk": 4}, "desc": "攻擊+40。"},
+	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "branch": "通用", "unlock": 1, "fx": {"hp": 8}, "desc": "HP上限+80。"},
 	{"id": "passive_forest_walk", "name": "林間行者", "cat": "地形", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "森林格移動成本視為1。"},
 	{"id": "passive_grass_wind", "name": "草原之風", "cat": "地形", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "站草地格攻擊+20。"},
 	{"id": "passive_kill_mp", "name": "擊殺回魔", "cat": "觸發", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "擊殺敵人回復MP上限10%。"},
 	{"id": "passive_heal_up", "name": "治療增幅", "cat": "觸發", "branch": "輔助", "unlock": 1, "fx": {}, "desc": "治療量+30。"},
-	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "branch": "輔助", "unlock": 7, "fx": {"mp": 8}, "desc": "MP上限+80。"},
-	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "branch": "近戰", "unlock": 7, "fx": {"def": 3}, "desc": "防禦+30。"},
+	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"mp": 8}, "desc": "MP上限+80。"},
+	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "branch": "近戰", "unlock": 1, "fx": {"def": 3}, "desc": "防禦+30。"},
 	{"id": "passive_water", "name": "水畔親和", "cat": "地形", "branch": "遠攻", "unlock": 7, "fx": {}, "desc": "相鄰有水域攻擊+30。"},
-	{"id": "passive_rock", "name": "岩壁掩護", "cat": "地形", "branch": "輔助", "unlock": 7, "fx": {}, "desc": "相鄰有岩石防禦+30。"},
+	{"id": "passive_rock", "name": "祝福擴散", "cat": "觸發", "branch": "輔助", "unlock": 1, "fx": {}, "desc": "單體增益時，目標相鄰隊友也獲得半幅增益，1回合。"},
 	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "branch": "近戰", "unlock": 7, "fx": {}, "desc": "受擊且攻擊者在射程內時，反擊30%傷害。"},
 	{"id": "passive_lowhp", "name": "低血奮戰", "cat": "觸發", "branch": "近戰", "unlock": 7, "fx": {}, "desc": "HP低於30%攻擊+40。"},
-	{"id": "passive_move", "name": "疾行", "cat": "數值", "branch": "近戰", "unlock": 13, "fx": {"move": 1}, "desc": "移動+1。"},
-	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "branch": "輔助", "unlock": 13, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
-	{"id": "passive_burn_resist", "name": "燃燒耐性", "cat": "地形", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "站燃燒格不受燃燒傷害。"},
-	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "branch": "遠攻", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響。"},
+	{"id": "passive_move", "name": "疾行", "cat": "數值", "branch": "通用", "unlock": 13, "fx": {"move": 1}, "desc": "移動+1。"},
+	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
+	{"id": "passive_burn_resist", "name": "治療餘韻", "cat": "觸發", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "單體治療溢出量50%轉給目標相鄰HP比例最低的隊友。"},
+	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "branch": "通用", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響。"},
 	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "branch": "近戰", "unlock": 13, "fx": {}, "desc": "每場第一次攻擊傷害+40、暴擊率+20%。"},
-	{"id": "passive_regen", "name": "逆境回復", "cat": "觸發", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "回合開始HP低於50%回復HP上限5%。"},
+	{"id": "passive_regen", "name": "詛咒汲取", "cat": "觸發", "branch": "輔助", "unlock": 7, "fx": {}, "desc": "施放減益每影響1名敵人回復MP上限5%，單次最多10%。"},
 ]
 
 static func is_passive(id: String) -> bool:
@@ -127,6 +128,23 @@ static func passive_by_id(id: String) -> Dictionary:
 		if p["id"] == id:
 			return p
 	return {}
+
+## 整裝表被動四區塊：通用3欄、近戰/遠攻/輔助各2欄（共9欄×2列）；區塊內解鎖低在左上（同解鎖照名稱）
+static func passive_table_groups() -> Array:
+	var out: Array = []
+	for branch in ["通用", "近戰", "遠攻", "輔助"]:
+		var ids: Array = []
+		for pv in PASSIVES:
+			if String(pv["branch"]) == branch:
+				ids.append(pv["id"])
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			var pa := passive_by_id(a)
+			var pb := passive_by_id(b)
+			if int(pa["unlock"]) != int(pb["unlock"]):
+				return int(pa["unlock"]) < int(pb["unlock"])
+			return String(pa["name"]) < String(pb["name"]))
+		out.append({"branch": branch, "cols": 3 if branch == "通用" else 2, "ids": ids})
+	return out
 
 ## 被動上限=技能格一半無條件進位（弓手2/重裝2/劍士3/狂戰治療3/法師遊俠祝福詛咒4）
 static func passive_cap(job: String) -> int:
@@ -142,8 +160,9 @@ static func passive_count(member: Dictionary) -> int:
 static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String:
 	if passive["id"] in member["skills"]:
 		return "已裝備"
-	if String(passive.get("branch", "")) != String(JOBS[member["job"]]["branch"]):
-		return "被動限%s職業" % String(passive.get("branch", ""))
+	var pv_branch := String(passive.get("branch", ""))
+	if pv_branch != "通用" and pv_branch != String(JOBS[member["job"]]["branch"]):
+		return "限%s職業" % pv_branch
 	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
 		return "技能格已滿"
 	if passive_count(member) >= passive_cap(member["job"]):
@@ -227,7 +246,7 @@ static func battle_exp(kind: String, round_idx: int = 0) -> int:
 	return EXP_TUTORIAL if kind == "tutorial" else (main_exp(round_idx) if kind == "main" else outside_exp(round_idx))
 
 ## 新周回跳過教學戰【已定】：設定預設開；僅第2周回起（ng_cycle>=1）生效，第一周回不受影響。
-## 跳過不吃虧：經驗與掉落照教學戰勝利結算發放（掉落仍由玩家6選3，領完進賽程公告）。
+## 跳過不吃虧：經驗與掉落照教學戰勝利結算發放（掉落仍由玩家8選4，領完進賽程公告）。
 static func should_skip_tutorial(ng_cycle: int, setting_enabled: bool) -> bool:
 	return setting_enabled and ng_cycle >= 1
 
@@ -296,7 +315,9 @@ static func allowed_jobs(member: Dictionary) -> Array:
 			out.append(job)
 	return out
 
-# 道具目錄 60 種：[id, 名稱, kind(weapon/armor/special/tool), 限制支線(全=不限), 掉落池階, 效果(原型尺度)]
+# 道具目錄 99 種（原60＋方案A第二批36＋補滿方案加6去3）：[id, 名稱, kind(weapon/armor/special/tool), 限制支線(全=不限), 掉落池階, 效果(原型尺度)]
+# 掉落池階 0=不進掉落池（低階基礎裝備與低階基礎飾品起始／招募自帶）；1=低階權重最高…5=高階權重最低
+# 設計原則【使用者拍板】：一開始有很多可以裝、只是比較弱；特殊品以數值型小飾品為主、不強調特殊作用
 const ITEMS := [
 	["iron_sword", "鐵劍", "weapon", "近戰", 0, {"atk": 3}],
 	["steel_sword", "鋼劍", "weapon", "近戰", 2, {"atk": 6}],
@@ -304,18 +325,33 @@ const ITEMS := [
 	["battle_axe", "戰斧", "weapon", "近戰", 2, {"atk": 8, "move": -1}],
 	["wood_shield", "木盾", "weapon", "近戰", 0, {"def": 3}],
 	["iron_shield", "鐵盾", "weapon", "近戰", 3, {"def": 6}],
+	["short_sword", "短劍", "weapon", "近戰", 1, {"atk": 2, "crit": 5}],
+	["long_spear", "長槍", "weapon", "近戰", 2, {"atk": 5, "rmax": 1}],
+	["war_hammer", "重錘", "weapon", "近戰", 3, {"atk": 10, "move": -1}],
+	["tower_shield", "塔盾", "weapon", "近戰", 4, {"def": 8, "move": -1}],
+	["knight_sword", "騎士劍", "weapon", "近戰", 3, {"atk": 8, "def": 2}], # 補滿方案：攻防型，介於鋼劍與秘銀劍之間
 	["hunting_bow", "獵弓", "weapon", "遠攻", 0, {"atk": 3}],
 	["long_bow", "長弓", "weapon", "遠攻", 3, {"atk": 6}],
 	["elf_bow", "精靈弓", "weapon", "遠攻", 4, {"atk": 9, "rmax": 1}],
 	["apprentice_staff", "學徒法杖", "weapon", "遠攻", 0, {"atk": 3}],
 	["element_staff", "元素法杖", "weapon", "遠攻", 3, {"atk": 8}],
 	["star_staff", "星辰法杖", "weapon", "遠攻", 5, {"atk": 12, "mp": 15}],
+	["short_bow", "短弓", "weapon", "遠攻", 1, {"atk": 2, "crit": 5}],
+	["guardian_staff", "守護法杖", "weapon", "遠攻", 2, {"atk": 4, "def": 2}],
+	["heavy_crossbow", "重弩", "weapon", "遠攻", 3, {"atk": 10, "move": -1}],
+	["hawk_bow", "鷹羽弓", "weapon", "遠攻", 4, {"atk": 7, "crit": 10}],
+	["element_book", "元素法書", "weapon", "遠攻", 3, {"atk": 6, "mp": 10}], # 補滿方案：MP型法師取向
 	["apprentice_heal_staff", "學徒治療杖", "weapon", "輔助", 0, {"atk": 3}],
 	["holy_heal_staff", "聖光治療杖", "weapon", "輔助", 3, {"atk": 8}],
 	["life_staff", "生命之杖", "weapon", "輔助", 5, {"atk": 12, "mp": 10}],
 	["bless_talisman", "祝福符", "weapon", "輔助", 2, {"atk": 2}],
 	["curse_talisman", "詛咒符", "weapon", "輔助", 2, {"atk": 2}],
 	["purify_talisman", "淨化符", "weapon", "輔助", 4, {"atk": 2}],
+	["wooden_heal_staff", "木治療杖", "weapon", "輔助", 1, {"atk": 2, "hp": 4}],
+	["guardian_emblem", "守護聖徽", "weapon", "輔助", 2, {"atk": 2, "def": 3}],
+	["battle_tome", "戰鬥聖典", "weapon", "輔助", 3, {"atk": 7, "crit": 5}],
+	["far_heal_staff", "遠距治療杖", "weapon", "輔助", 4, {"atk": 6, "rmax": 1}],
+	["prayer_book", "祈禱書", "weapon", "輔助", 2, {"atk": 4, "mp": 8}], # 補滿方案：MP型，治療量隨攻擊
 	["cloth", "布衣", "armor", "全", 0, {"hp": 6}],
 	["silk_robe", "絲綢長袍", "armor", "全", 2, {"hp": 9, "mp": 8}],
 	["leather", "皮甲", "armor", "全", 0, {"hp": 9}],
@@ -324,10 +360,20 @@ const ITEMS := [
 	["amulet", "護身符", "armor", "全", 2, {"hp": 8, "mp": 8}],
 	["royal_badge", "王家徽章", "armor", "全", 5, {"hp": 18, "def": 2, "mp": 8}],
 	["shadow_cloth", "影行衣", "armor", "全", 4, {"hp": 9}],
+	["coarse_cloth", "粗布衣", "armor", "全", 1, {"hp": 4, "mp": 3}],
+	["padded_armor", "棉甲", "armor", "全", 1, {"hp": 7, "def": 1}],
+	["patrol_leather", "巡邏皮衣", "armor", "全", 2, {"hp": 10, "def": 1, "mp": 4}],
+	["swift_leather", "疾行輕甲", "armor", "全", 3, {"hp": 8, "move": 1}],
+	["mage_robe", "法師長袍", "armor", "全", 3, {"hp": 6, "mp": 8, "def": 2}],
 	["chainmail", "鎖子甲", "armor", "近戰", 2, {"hp": 15, "def": 2}],
 	["scale_mail", "鱗甲", "armor", "近戰", 3, {"hp": 20, "def": 3}],
 	["plate", "板甲", "armor", "近戰", 4, {"hp": 26, "def": 3, "move": -1}],
 	["knight_armor", "騎士鎧", "armor", "近戰", 5, {"hp": 35, "def": 5, "move": -1}],
+	["bronze_armor", "青銅甲", "armor", "近戰", 1, {"hp": 12, "def": 2}],
+	["cavalry_armor", "騎兵甲", "armor", "近戰", 4, {"hp": 24, "def": 2}],
+	["heavy_plate", "重型板甲", "armor", "近戰", 5, {"hp": 28, "def": 7, "move": -1}],
+	["hunter_cloak", "獵手斗篷", "armor", "遠攻", 3, {"hp": 11, "crit": 5}], # 補滿方案：遠攻專屬防具
+	["priest_robe", "祭司長袍", "armor", "輔助", 3, {"hp": 10, "mp": 12, "def": 1}], # 補滿方案：輔助專屬防具
 	["magic_spring", "神奇泉水", "special", "全", 2, {"hp": 7}],
 	["mana_stone", "魔力石", "special", "全", 2, {"mp": 7}],
 	["poison_arrow", "毒箭", "special", "遠攻", 2, {"atk": 1}],
@@ -358,8 +404,39 @@ const ITEMS := [
 	["dense_fog_device", "濃霧裝置", "tool", "全", 4, {}],
 	["grapple_hook", "鉤索", "tool", "全", 4, {}],
 	["lucky_dice", "決鬥手套", "special", "全", 5, {}],
+	# 方案A第二批特殊品：數值型小飾品（純 fx、無新機制）；前8件低階基礎飾品（BASIC_ACCESSORIES，池階0不進掉落池，招募自帶供給）
+	["power_bracer", "力量護腕", "special", "全", 0, {"atk": 1}],
+	["stamina_belt", "耐力腰帶", "special", "全", 0, {"hp": 3}],
+	["mana_earring", "魔力耳環", "special", "全", 0, {"mp": 3}],
+	["defense_brooch", "防禦胸針", "special", "全", 0, {"def": 1}],
+	["focus_headband", "專注頭巾", "special", "全", 0, {"crit": 5}],
+	["heal_gloves", "治療手套", "special", "全", 0, {"atk": 1}],
+	["apprentice_badge", "學徒徽章", "special", "全", 0, {"hp": 2, "mp": 2}],
+	["old_talisman", "舊護符", "special", "全", 0, {"hp": 2, "def": 1}],
+	["element_ring", "元素戒指", "special", "全", 2, {"atk": 2, "mp": 3}],
+	["archer_finger_guard", "弓手護指", "special", "遠攻", 2, {"atk": 2, "crit": 5}],
+	["tough_necklace", "堅韌項鍊", "special", "全", 2, {"hp": 5, "def": 1}],
+	["lucky_coin", "幸運銅幣", "special", "全", 2, {"crit": 8, "hp": 2}],
+	["guardian_pendant", "守護吊墜", "special", "全", 2, {"def": 2, "mp": 3}], # 補滿方案：數值型，補特殊品最後1格
+	# 方案A第二批工具急救包（效果已實作接上，見 Rules.TOOLS）；投石索／木柵板／閃光粉於補滿方案移除（未推送、無存檔問題）
+	["first_aid_kit", "急救包", "tool", "全", 2, {}],
 ]
 const BASIC_ITEMS := ["iron_sword", "wood_shield", "hunting_bow", "apprentice_staff", "apprentice_heal_staff", "cloth", "leather"]
+## 低階基礎飾品（方案A第二批標記，第三批實作供給：招募者依系別自帶1件弱飾品）：
+## 不計每種上限2件（裝備不查持有量、比照基礎裝備不限量）、不計集滿（collected_kinds 排除）、不進掉落池（池階0）
+const BASIC_ACCESSORIES := ["power_bracer", "stamina_belt", "mana_earring", "defense_brooch", "focus_headband", "heal_gloves", "apprentice_badge", "old_talisman"]
+## 招募者自帶基礎飾品（依系別）：開頭招募／城鎮招募／特殊人才加入時自動裝備，不進 inventory（不限量）
+const RECRUIT_ACCESSORY := {"近戰": "power_bracer", "遠攻": "focus_headband", "輔助": "heal_gloves"}
+
+static func recruit_accessory(branch: String) -> String:
+	return String(RECRUIT_ACCESSORY.get(branch, "old_talisman"))
+
+## 公會補給（方案A第三批）：開局招募完成後從8件弱特殊品／工具選4件。
+## 固定清單皆池階1–2、全職業可用、與原團隊起始特殊品不重複，選到的必為新種類；
+## 確認後進 inventory 並自動裝給有空格的隊員，其餘空格以基礎飾品自動補滿
+## （使用者要求第1章主戰開打前就要可滿；基礎飾品不限量，保證不靠掉落運氣）。
+const GUILD_SUPPLY_ITEMS := ["clear_spring", "dim_mana_stone", "trap_tool", "first_aid_kit", "smoke_tool", "tough_necklace", "lucky_coin", "element_ring"] # 補滿方案：投石索／木柵板換急救包／煙霧工具
+const GUILD_SUPPLY_PICKS := 4
 
 ## 道具與技能效果重複原則【已定】：非專精者裝備得類似效果使用權；
 ## 專精職業裝備時改為加強效果（不另開行動），大幅加強原技能（幅度草案待平衡，見 ITEMS.md）
@@ -375,9 +452,10 @@ const ITEM_NOTES := {
 	"grapple_hook": "工具（不耗MP）：射程2-5將一名敵人拉近3格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→5格、傷害+100%",
 	"smoke_tool": "工具（不耗MP）：射程1-3十字敵人攻擊-2，2回合。遊俠職業裝備時改為加強效果：林間隱匿不限森林格",
 	"dense_fog_device": "工具（不耗MP）：射程0-3十字濃霧2回合，霧內單位不可被遠程普通攻擊選為目標（遠望鏡看穿）。遊俠職業裝備時改為加強效果：林間隱匿不限森林格、被打破可再觸發一次",
+	"first_aid_kit": "工具（不耗MP）：回復相鄰友軍或自己HP 4",
 }
 
-# 道具風味說明（60 種各一句，奇幻輕鬆；顯示於掉落卡名稱下與整裝 hover）
+# 道具風味說明（99 種各一句，奇幻輕鬆；顯示於掉落卡名稱下與整裝 hover）
 const ITEM_FLAVOR := {
 	"iron_sword": "鐵匠鋪最常見的一把，砍柴切菜都不在話下。",
 	"steel_sword": "鋼口磨得發亮，揮起來比鐵劍輕快許多。",
@@ -439,6 +517,45 @@ const ITEM_FLAVOR := {
 	"dense_fog_device": "霧濃得伸手不見五指，敵人也一樣。",
 	"grapple_hook": "鉤子甩出去，勾住什麼拉什麼。",
 	"lucky_dice": "戴上它，手就不自覺地想還手。",
+	"short_sword": "短歸短，貼身時反而更好用。",
+	"long_spear": "槍身夠長，敵人還沒靠近就先挨一下。",
+	"war_hammer": "一錘下去，盾牌都要凹一個洞。",
+	"tower_shield": "高得像一扇門，躲在後面很安心。",
+	"short_bow": "小巧好拉，獵兔子剛剛好。",
+	"guardian_staff": "杖上的小盾牌晃呀晃，看著就安心。",
+	"heavy_crossbow": "上弦要費點力，射出去也特別有力。",
+	"hawk_bow": "弓身綁著鷹羽，箭像長了眼睛。",
+	"wooden_heal_staff": "隨手削的木杖，頂端還冒著嫩芽。",
+	"guardian_emblem": "翅膀徽章擦得亮亮的，祈禱都順一點。",
+	"battle_tome": "厚得能砸人，裡面的咒文也不好惹。",
+	"far_heal_staff": "杖身特別長，隔著老遠也搆得到。",
+	"coarse_cloth": "粗布織的，穿久了反而越穿越軟。",
+	"padded_armor": "棉花絮得厚厚的，挨打沒那麼痛。",
+	"patrol_leather": "巡邏隊的制式皮衣，口袋一樣多。",
+	"swift_leather": "輕得像沒穿，跑起來風都在追你。",
+	"mage_robe": "袍角繡著金邊，施法時特別有氣勢。",
+	"bronze_armor": "青銅打的，顏色舊了點，保護力還在。",
+	"cavalry_armor": "騎兵的甲，跑起來也不礙事。",
+	"heavy_plate": "厚得誇張，穿上走路都咚咚響。",
+	"power_bracer": "綁緊一點，手臂好像真的有力了。",
+	"stamina_belt": "腰帶勒緊，趕路都不覺得累。",
+	"mana_earring": "耳邊的水晶輕輕晃，魔力也跟著晃回來。",
+	"defense_brooch": "小小的盾形胸針，別在胸口很安心。",
+	"focus_headband": "頭巾綁好，雜念好像少了一點。",
+	"heal_gloves": "手套軟軟的，包紮傷口特別順手。",
+	"apprentice_badge": "學徒的徽章，戴著提醒自己還在學。",
+	"old_talisman": "紙都黃了，護佑的心意還在。",
+	"element_ring": "四色小寶石，元素們都打過招呼了。",
+	"archer_finger_guard": "拉弓不怕弦割手，瞄準也穩一點。",
+	"tough_necklace": "綠石墜子沉沉的，心也跟著定下來。",
+	"lucky_coin": "四葉草銅幣，擲之前先吹一口氣。",
+	"first_aid_kit": "繃帶和藥草都備齊了，小傷不怕。",
+	"knight_sword": "劍身擦得雪亮，握著就想站直一點。",
+	"element_book": "封面鑲著四色寶石，翻頁時劈啪作響。",
+	"prayer_book": "書頁邊緣都翻軟了，祈禱詞背得滾瓜爛熟。",
+	"hunter_cloak": "兜帽拉起來，整個人就融進林子裡。",
+	"priest_robe": "袍角垂得整整齊齊，站著就有莊嚴感。",
+	"guardian_pendant": "盾形藍寶石墜子，貼在胸口涼涼的很安心。",
 }
 
 # 道具一句話說明（無專精加強註記者；數值型另由 item_fx_text 顯示實際影響）
@@ -446,25 +563,27 @@ const ITEM_DESC := {
 	"magic_spring": "每回合回復HP上限5%",
 	"mana_stone": "每回合額外回復MP上限5%",
 	"pierce_arrow": "攻擊無視目標部分防禦",
-	"fire_arrow": "攻擊附帶火焰，可點燃草地格",
+	"fire_arrow": "普通攻擊點燃目標腳下格（草地燃燒3回合可疊加、森林只燒命中格1回合）",
 	"wind_boots": "移動+1",
 	"thorn_armor": "受近戰攻擊時反傷50",
-	"vampire_fang": "攻擊造成傷害的一部分回復自身HP",
+	"vampire_fang": "普通攻擊回復造成傷害的20% HP",
 	"phoenix_feather": "倒地時以HP上限20%站起（每場一次）",
 	"clear_spring": "每回合回復HP上限2.5%",
 	"dim_mana_stone": "每回合額外回復MP上限2.5%",
 	"far_sight_lens": "看穿隱匿與煙霧",
 	"scope": "攻擊+30、最大射程+1（普通攻擊；射程不與精靈弓疊加）",
-	"earth_heart": "自己造成的地形／障礙／陷阱持續+1回合",
+	"earth_heart": "自己施放／佈置的地形、障礙物與陷阱持續+1回合",
 	"wind_wings": "移動+1，移動不受森林等地形成本加倍影響",
-	"hourglass": "移動+1；每場一次攻擊後可再移動（待實作）",
-	"hunter_badge": "攻擊+20，站在森林格時額外攻擊+20（待實作）",
+	"hourglass": "移動+1；每場一次攻擊後可再移動（完整移動力）",
+	"hunter_badge": "攻擊+20，站在森林格時額外攻擊+20",
 	"lucky_dice": "被攻擊且攻擊者在射程內時，反擊50%傷害",
-	"resonance_stone": "被治療時額外回復MP（待實作）",
+	"resonance_stone": "被治療時額外回復MP上限10%",
 	"bless_talisman": "增益技能持續+1回合",
 	"curse_talisman": "減益技能持續+1回合",
 	"purify_talisman": "治療／淨化時額外解除一個負面狀態",
-	"shadow_cloth": "在森林格時較不易被選為目標",
+	"shadow_cloth": "站在森林格時較不易被敵方選為攻擊目標",
+	"travel_cloak": "森林地形移動不加倍",
+	"life_staff": "每回合回復自身HP 30",
 }
 
 ## 道具數值實際影響（設計尺度：原型加成×10；移動／射程／暴擊率不放大）
@@ -494,7 +613,7 @@ const ACHIEVEMENT_DEFS := [
 	["eagle_eye_lens", "鷹眼透鏡", "箭雨與星火", "決賽以6名遠攻職業出戰並通關", "普通攻擊與單體技能最大射程+1，最小射程取消（可貼身攻擊）", "透鏡裡的世界，連敵人的睫毛都數得清。"],
 	["space_badge", "空間徽章", "聖歌隊", "決賽以6名輔助職業出戰並通關", "道具格+3（徽章本身佔1格，淨+2格）", "徽章背後好像藏著一個看不見的口袋。"],
 	["undefeated_banner", "不敗旗幟", "無人倒地", "全程主戰鬥無我方倒地並通關", "受到的傷害減輕30%", "旗面沒有破洞，風再大也吹不倒。"],
-	["wanbao", "萬寶囊", "萬寶收藏家", "一輪內集滿60種一般道具（各至少1件）", "裝備中掉落候選+1（6選3變7選3）", "袋口不大，裡面卻好像什麼都裝得下。"],
+	["wanbao", "萬寶囊", "萬寶收藏家", "一輪內收集60種一般道具（99種池中各至少1件60種，低階基礎飾品不計）", "裝備中掉落候選+1（8選4變9選4）", "袋口不大，裡面卻好像什麼都裝得下。"],
 	["hunter_compass", "獵手羅盤", "野外實戰派", "全程章間行動全部用於外出戰鬥並通關", "章間行動+1（裝備後當次停留立刻生效，同次停留只生效一次）", "指針永遠指向城外，催著人出發。"],
 	["dual_swordsman_proof", "雙劍士的證明", "雙劍士的證明", "決賽以6名劍士出戰並通關", "可裝2件武器、不裝防具（雙劍／雙弓／雙杖，武器仍限職業類別）", "證明上刻著兩把交叉的劍，鋒芒畢露。"],
 	["strongest_firepower", "最強火力", "全魔法", "決賽以6名元素法師出戰並通關", "攻擊力加倍（治療量不加倍）", "握著它，連空氣都開始發燙。"],
@@ -513,11 +632,37 @@ static func achievement_def(id: String) -> Dictionary:
 static func item_by_id(id: String) -> Dictionary:
 	for e in ITEMS:
 		if e[0] == id:
-			return {"id": e[0], "name": e[1], "kind": e[2], "limit": e[3], "pool": e[4], "fx": e[5], "basic": id in BASIC_ITEMS, "note": ITEM_NOTES.get(id, ""), "flavor": ITEM_FLAVOR.get(id, "")}
+			return {"id": e[0], "name": e[1], "kind": e[2], "limit": e[3], "pool": e[4], "fx": e[5], "basic": id in BASIC_ITEMS or id in BASIC_ACCESSORIES, "basic_accessory": id in BASIC_ACCESSORIES, "note": ITEM_NOTES.get(id, ""), "flavor": ITEM_FLAVOR.get(id, "")}
 	var ach := achievement_def(id)
 	if not ach.is_empty():
 		return {"id": id, "name": ach["name"], "kind": "achievement", "limit": "全", "pool": 0, "fx": {}, "basic": false, "note": ach["desc"], "flavor": ach["flavor"], "achievement": ach["achievement"], "condition": ach["condition"]}
 	return {}
+
+## 道具表顯示排序：同分區池階（pool）低在前（上列左邊）、高在後（下列右邊）；
+## 同階先照限制分群（全→近戰→遠攻→輔助，防具合併區靠此保留分群感、系別另由 hover 限制說明標示），
+## 再依數值分數低到高、最後名稱穩定排序。成就道具不走此排序（順序不動）。
+static func item_table_ids(kind: String, limit: String = "") -> Array:
+	var group_order := {"全": 0, "近戰": 1, "遠攻": 2, "輔助": 3}
+	var weights := {"atk": 10.0, "def": 8.0, "hp": 1.0, "mp": 0.5, "move": 15.0, "rmax": 15.0, "crit": 1.0}
+	var rows: Array = []
+	for e in ITEMS:
+		if e[2] == kind and (limit == "" or e[3] == limit):
+			var score := 0.0
+			for k in e[5].keys():
+				score += float(weights.get(k, 0.0)) * float(e[5][k])
+			rows.append({"id": e[0], "name": e[1], "limit": e[3], "pool": int(e[4]), "score": score})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["pool"] != b["pool"]:
+			return a["pool"] < b["pool"]
+		if group_order.get(a["limit"], 9) != group_order.get(b["limit"], 9):
+			return group_order.get(a["limit"], 9) < group_order.get(b["limit"], 9)
+		if not is_equal_approx(float(a["score"]), float(b["score"])):
+			return float(a["score"]) < float(b["score"])
+		return String(a["name"]) < String(b["name"]))
+	var out: Array = []
+	for r in rows:
+		out.append(r["id"])
+	return out
 
 ## 道具格數：職業基礎＋空間徽章+3
 static func item_slots(member: Dictionary) -> int:
@@ -648,7 +793,7 @@ static func normalize_items(member: Dictionary) -> void:
 		kept.append(iid)
 	member["items"] = kept.slice(0, item_slots(member))
 
-## 清理不合法裝備（轉職後／舊存檔讀取）：2階跨系、3階+非本職業、被動跨系、支線不符道具卸下；
+## 清理不合法裝備（轉職後／舊存檔讀取）：2階跨系、3階+非本職業、被動專用跨系（通用放行）、支線不符道具卸下；
 ## 格數超限從尾端卸下。回傳被卸下的技能／被動名稱（提示用），不卡存檔。
 static func cleanup_loadout(member: Dictionary) -> Array:
 	var removed: Array = []
@@ -658,7 +803,7 @@ static func cleanup_loadout(member: Dictionary) -> Array:
 	for sid in member["skills"]:
 		if is_passive(sid):
 			var pv := passive_by_id(sid)
-			if pv.is_empty() or String(pv.get("branch", "")) != job_branch or kept_passives >= passive_cap(member["job"]):
+			if pv.is_empty() or (String(pv.get("branch", "")) != "通用" and String(pv.get("branch", "")) != job_branch) or kept_passives >= passive_cap(member["job"]):
 				if not pv.is_empty():
 					removed.append(pv["name"])
 				continue
@@ -704,9 +849,9 @@ static func gain_exp(member: Dictionary, amount: int) -> bool:
 	member["level"] = level_from_exp(int(member["exp"]))
 	return int(member["level"]) > before
 
-## 掉落規格：教學戰／主戰鬥／外出勝利全部6選3；萬寶囊裝備中候選+1（7選3）
+## 掉落規格（方案A第三批）：教學戰／主戰鬥／外出勝利全部8選4；萬寶囊裝備中候選+1（9選4）
 static func drop_spec(kind: String, wanbao_equipped: bool = false) -> Dictionary:
-	return {"choices": 7 if wanbao_equipped else 6, "picks": 3}
+	return {"choices": 9 if wanbao_equipped else 8, "picks": 4}
 
 static func can_equip_achievement(member: Dictionary, achievement_id: String) -> bool:
 	var cur := achievement_item_of(member)
@@ -728,8 +873,8 @@ static func drop_weight(tier: int, round_idx: int) -> float:
 	return pow(q, float(clampi(tier, 1, 5) - 1))
 
 ## 掉落抽選：非基礎、持有未滿2件、不重複；未擁有優先（候選先填未持有者、不足才補持有1件者），
-## 同組內依稀有度權重排序（指數競賽：key=-ln(rand)/weight，越小越優先），讓集滿60種各1件在一輪內可能
-static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, round_idx: int = 0, count: int = 6) -> Array:
+## 同組內依稀有度權重排序（指數競賽：key=-ln(rand)/weight，越小越優先），優先未持有讓集滿推進最快
+static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, round_idx: int = 0, count: int = 8) -> Array:
 	var groups: Array = [[], []]  # [未持有, 持有1件]
 	for e in ITEMS:
 		if int(e[4]) == 0:
@@ -747,13 +892,163 @@ static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, round_
 			ranked.append(entry[1])
 	return ranked.slice(0, mini(count, ranked.size()))
 
-## 已收集種類數：非基礎以持有量計；基礎裝備由起始／招募自帶，視為已收集（不進掉落池）
+## 收集成就目標種類數（方案A第三批使用者拍板，補滿方案維持）：99種池中收集60種達成萬寶收藏家。
+## 可計種類上限91種（99扣低階基礎飾品8種不計）。
+const COLLECTION_TARGET := 60
+
+static func collection_target() -> int:
+	return COLLECTION_TARGET
+
+## 已收集種類數：非基礎以持有量計；基礎裝備由起始／招募自帶，視為已收集（不進掉落池）；
+## 低階基礎飾品不計集滿（招募自帶，持有也不算）
 static func collected_kinds(inventory: Dictionary) -> int:
 	var n := 0
 	for e in ITEMS:
+		if e[0] in BASIC_ACCESSORIES:
+			continue
 		if e[0] in BASIC_ITEMS or int(inventory.get(e[0], 0)) >= 1:
 			n += 1
 	return n
+
+## 收集成就是否達成（領掉落當下與舊存檔讀取時判定；已取得者不重複發放，判定不倒退）
+static func collection_achieved(inventory: Dictionary) -> bool:
+	return collected_kinds(inventory) >= collection_target()
+
+## 公會補給確認：選到的進 inventory，並自動裝給空格最多的隊員（同種一人一件、支線限制照 can_equip_item）。
+## 回傳 {道具id: 隊員名} 裝備對照；裝不下者留在 inventory，之後整裝再裝。
+static func grant_guild_supply(party: Array, inventory: Dictionary, selected: Array) -> Dictionary:
+	var assigned := {}
+	for iid in selected:
+		inventory[iid] = int(inventory.get(iid, 0)) + 1
+	for iid in selected:
+		var it := item_by_id(iid)
+		var best: Dictionary = {}
+		var best_free := -1
+		for m in party:
+			if can_equip_item(m, it, inventory, party) != "":
+				continue
+			var free: int = item_slots(m) - m["items"].size()
+			if free > best_free:
+				best_free = free
+				best = m
+		if not best.is_empty():
+			best["items"].append(iid)
+			assigned[iid] = best["name"]
+	return assigned
+
+## 基礎飾品補滿優先序（依系別）：弱數值填格用，掉到好東西再換下
+const BASIC_ACCESSORY_PREF := {
+	"近戰": ["power_bracer", "stamina_belt", "defense_brooch", "old_talisman", "apprentice_badge", "focus_headband", "mana_earring", "heal_gloves"],
+	"遠攻": ["focus_headband", "power_bracer", "mana_earring", "apprentice_badge", "stamina_belt", "defense_brooch", "old_talisman", "heal_gloves"],
+	"輔助": ["heal_gloves", "mana_earring", "apprentice_badge", "old_talisman", "stamina_belt", "defense_brooch", "focus_headband", "power_bracer"],
+}
+
+## 以基礎飾品補滿指定成員的道具空格（同種一人一件、不限量、不計收集）。
+## 回傳實際補上件數。開局補給確認後全隊補滿、新成員加入時補本人、整裝可一鍵補滿。
+static func fill_basic_accessories(members: Array, inventory: Dictionary, party: Array) -> int:
+	var filled := 0
+	for m in members:
+		var pref: Array = BASIC_ACCESSORY_PREF.get(String(m["branch"]), BASIC_ACCESSORIES)
+		for iid in pref:
+			if m["items"].size() >= item_slots(m):
+				break
+			if can_equip_item(m, item_by_id(iid), inventory, party) == "":
+				m["items"].append(iid)
+				filled += 1
+	return filled
+
+## 一鍵裝備（整裝畫面，只作用於目前選取角色）：自動裝「數值總和最高」的組合。
+## 使用者需求：數值先堆滿，要特殊效果自己手動替換。因此：
+## - 機制型道具（ITEM_NOTES／ITEM_DESC 有特殊效果說明者）與工具（佔行動）不自動選入；
+##   只有在該類別沒有純數值候選可填時，才以數值最高的機制型補位。
+## - 已裝備的成就道具保留不動（打破一武一防／格數規則的選擇不被一鍵推翻），
+##   其餘格子在其規則下最佳化；不自動新裝成就道具。
+## - 可用庫存＝持有量扣除「他人」已裝備（不搶他人裝備）；基礎裝備／基礎飾品不限量。
+## 評分表（每單位數值的分數，依角色系別；調整權重改這裡即可）：
+##   近戰重攻擊／防禦／HP，遠攻重攻擊／暴擊／射程，輔助重攻擊(治療量)／MP。
+##   移動負值（如重甲 move-1）會扣分，數值總和仍最高才會被選。
+const AUTO_EQUIP_WEIGHTS := {
+	"近戰": {"atk": 10.0, "def": 8.0, "hp": 1.0, "mp": 0.3, "move": 15.0, "rmax": 10.0, "crit": 0.8},
+	"遠攻": {"atk": 12.0, "def": 4.0, "hp": 0.8, "mp": 1.0, "move": 12.0, "rmax": 20.0, "crit": 1.2},
+	"輔助": {"atk": 8.0, "def": 5.0, "hp": 0.8, "mp": 1.5, "move": 12.0, "rmax": 15.0, "crit": 0.3},
+}
+
+## 是否機制型道具（有特殊效果說明、非純數值）
+static func is_mechanism_item(id: String) -> bool:
+	return ITEM_NOTES.has(id) or ITEM_DESC.has(id)
+
+## 單件道具對該系別的數值分數
+static func auto_equip_score(branch: String, item: Dictionary) -> float:
+	var w: Dictionary = AUTO_EQUIP_WEIGHTS.get(branch, AUTO_EQUIP_WEIGHTS["近戰"])
+	var score := 0.0
+	for k in item["fx"].keys():
+		score += float(w.get(k, 0.0)) * float(item["fx"][k])
+	return score
+
+## 一鍵裝備：回傳 {items: 新裝備 id 陣列, score: 總分, changed: 是否與原裝備不同}
+## 精確最佳化：枚舉武器件數(0..上限)×防具件數(0..上限)，其餘格以分數最高的特殊品填，
+## 取總分最高者（不預設一定要裝武器／防具，數值輸給特殊品就讓格）。
+static func auto_equip_numeric(member: Dictionary, inventory: Dictionary, party: Array) -> Dictionary:
+	var branch: String = JOBS[member["job"]]["branch"]
+	var kept_achievement := achievement_item_of(member)
+	var slots := item_slots(member) - (1 if kept_achievement != "" else 0)
+	var weapon_cap := 2 if kept_achievement == "dual_swordsman_proof" else 1
+	var armor_cap := 0 if kept_achievement == "dual_swordsman_proof" else (2 if kept_achievement == "iron_wall_emblem" else 1)
+	# 可用候選：系別符合、非工具、持有量扣除他人已裝備（本人現裝視為可用）
+	var by_kind := {"weapon": [], "armor": [], "special": []}
+	for e in ITEMS:
+		var it := item_by_id(e[0])
+		if it["kind"] not in by_kind:
+			continue  # 工具不自動裝
+		if it["limit"] != "全" and it["limit"] != branch:
+			continue
+		if not it["basic"]:
+			var used_by_others := 0
+			for m in party:
+				if m != member and it["id"] in m["items"]:
+					used_by_others += 1
+			if int(inventory.get(it["id"], 0)) - used_by_others < 1:
+				continue
+		by_kind[it["kind"]].append(it)
+	# 每類排序：純數值優先（機制型只在純數值不足以填該類格數時補位），同組分數高到低
+	for kind in by_kind.keys():
+		var pure: Array = by_kind[kind].filter(func(it: Dictionary) -> bool: return not is_mechanism_item(it["id"]))
+		var mech: Array = by_kind[kind].filter(func(it: Dictionary) -> bool: return is_mechanism_item(it["id"]))
+		var by_score := func(a: Dictionary, b: Dictionary) -> bool: return auto_equip_score(branch, a) > auto_equip_score(branch, b)
+		pure.sort_custom(by_score)
+		mech.sort_custom(by_score)
+		by_kind[kind] = pure + mech
+	var best_items: Array = []
+	var best_score := -1.0e18
+	for nw in range(mini(weapon_cap, slots) + 1):
+		for na in range(mini(armor_cap, slots - nw) + 1):
+			var ns := mini(slots - nw - na, by_kind["special"].size())
+			# 機制型特殊品不主動選入：純數值特殊品夠填就不碰機制型
+			var pure_specials := 0
+			for it in by_kind["special"]:
+				if not is_mechanism_item(it["id"]):
+					pure_specials += 1
+			ns = mini(ns, pure_specials) if pure_specials > 0 else ns
+			var combo: Array = []
+			var total := 0.0
+			for i in range(nw):
+				if i < by_kind["weapon"].size():
+					combo.append(by_kind["weapon"][i]["id"])
+					total += auto_equip_score(branch, by_kind["weapon"][i])
+			for i in range(na):
+				if i < by_kind["armor"].size():
+					combo.append(by_kind["armor"][i]["id"])
+					total += auto_equip_score(branch, by_kind["armor"][i])
+			for i in range(ns):
+				combo.append(by_kind["special"][i]["id"])
+				total += auto_equip_score(branch, by_kind["special"][i])
+			if total > best_score:
+				best_score = total
+				best_items = combo
+	var new_items: Array = ([kept_achievement] if kept_achievement != "" else []) + best_items
+	var changed: bool = new_items != member["items"]
+	member["items"] = new_items
+	return {"items": new_items, "score": best_score, "changed": changed}
 
 ## 城鎮招募：選支線隨機一位（排除已在隊伍者）；無候選回傳空
 static func draw_recruit(rng: RandomNumberGenerator, branch: String, party_names: Array) -> Dictionary:
@@ -765,8 +1060,10 @@ static func draw_recruit(rng: RandomNumberGenerator, branch: String, party_names
 		return {}
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
-## 建立隊員（持久資料）：等級/經驗/技能/道具/目前HP
-static func make_member(base: Dictionary) -> Dictionary:
+## 建立隊員（持久資料）：等級/經驗/技能/道具/目前HP。
+## is_recruit=true（開頭／城鎮招募、特殊人才）另自帶1件依系別基礎飾品並自動裝備；
+## 原團隊起始特殊品在 main 另行給，不重複自帶。
+static func make_member(base: Dictionary, is_recruit: bool = false) -> Dictionary:
 	var m := {"name": base["name"], "branch": base["branch"], "job": base["job"], "bg": base["bg"], "level": 1, "exp": 0, "skills": [], "items": [], "cur_hp": -1}
 	# 起始技能：本職業1、2階（通用）；原團隊代表技能在 main 另行覆寫
 	# 特殊人才：沿用對應技能樹（聖女治療＋祝福各1階起手），加入經驗依解鎖輪次給（join_exp）
@@ -779,7 +1076,7 @@ static func make_member(base: Dictionary) -> Dictionary:
 			m["skills"].append(skill_id(trees[0], 3))
 	else:
 		m["skills"] = [skill_id(base["job"], 1), skill_id(base["job"], 2)]
-	# 起始道具：依支線基礎武器＋防具（低階不計持有上限）
+	# 起始道具：依支線基礎武器＋防具（低階不計持有上限）；招募者再自帶依系別基礎飾品
 	match base["branch"]:
 		"近戰":
 			m["items"] = ["iron_sword" if base["job"] != "重裝" else "wood_shield", "leather"]
@@ -787,6 +1084,8 @@ static func make_member(base: Dictionary) -> Dictionary:
 			m["items"] = ["hunting_bow" if base["job"] == "弓手" else "apprentice_staff", "cloth"]
 		"輔助":
 			m["items"] = ["apprentice_heal_staff", "cloth"]
+	if is_recruit:
+		m["items"].append(recruit_accessory(base["branch"]))
 	return m
 
 ## 隊員戰鬥數值（職業基礎＋等級＋道具加成）

@@ -10,6 +10,10 @@ func check(cond: bool, label: String) -> void:
 		failures += 1
 		printerr("FAIL: ", label)
 
+## 道具測試用單位（原型尺度預設值）
+func mk_unit(nm: String, team: String, pos: Vector2i, items: Array) -> Dictionary:
+	return {"name": nm, "team": team, "pos": pos, "hp": 30, "max_hp": 40, "mp": 30, "max_mp": 60, "atk": 12, "def": 4, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "job": "劍士", "skills": [], "passives": [], "items": items, "slow": 0, "taunted_by": null}
+
 func _init() -> void:
 	var map := [
 		".....",
@@ -203,7 +207,7 @@ func _init() -> void:
 
 	# ---- 城鎮/整裝規則 ----
 	check(Data.skill_catalog().size() == 63, "技能目錄63個")
-	check(Data.ITEMS.size() == 60, "道具目錄60種")
+	check(Data.ITEMS.size() == 99, "道具目錄99種（原60＋方案A第二批36＋補滿加6去3）")
 	var kind_counts := {"weapon": 0, "armor": 0, "special": 0, "tool": 0}
 	var item_ids := {}
 	var ids_unique := true
@@ -212,13 +216,13 @@ func _init() -> void:
 		if item_ids.has(e[0]):
 			ids_unique = false
 		item_ids[e[0]] = true
-	check(ids_unique and kind_counts == {"weapon": 18, "armor": 12, "special": 20, "tool": 10}, "道具分類18武器/12防具/20特殊品/10工具且id不重複")
-	# 覆蓋：六弓手特殊品/工具需30格，以60種全池重算可用種類
+	check(ids_unique and kind_counts == {"weapon": 33, "armor": 22, "special": 33, "tool": 11}, "道具分類33武器/22防具/33特殊品/11工具且id不重複（補滿方案每列11格全滿）")
+	# 覆蓋：六弓手特殊品/工具需30格，以99種全池重算可用種類
 	var archer_fill_kinds := 0
 	for e in Data.ITEMS:
 		if e[2] in ["special", "tool"] and e[3] in ["全", "遠攻"]:
 			archer_fill_kinds += 1
-	check(archer_fill_kinds == 30 and archer_fill_kinds * 2 >= 30, "覆蓋檢查六弓手特殊/工具30種可填30格")
+	check(archer_fill_kinds == 44 and archer_fill_kinds * 2 >= 30, "覆蓋檢查六弓手特殊/工具44種可填30格")
 	var slots_ok := true
 	for job in Data.JOBS.keys():
 		var want := 12 if Data.is_special_job(job) else 10
@@ -235,24 +239,63 @@ func _init() -> void:
 	check(Data.can_equip_skill(member, Data.skill_by_id("劍士_3")) != "", "本職業3階需4級解鎖")
 	member["level"] = 4
 	check(Data.can_equip_skill(member, Data.skill_by_id("劍士_3")) == "", "4級可裝本職業3階")
-	# 技能裝備限制【2026-12-24】：1階全職業、2階同系、3階以上本職業；被動限同系
+	# 技能裝備限制【2026-12-24】：1階全職業、2階同系、3階以上本職業；被動四類【2026-12-25】通用6＋三系專用各4
 	member["skills"] = []
 	check(Data.can_equip_skill(member, Data.skill_by_id("治療師_2")) != "", "2階跨系不可裝（劍士裝淨化）")
 	check(Data.can_equip_skill(member, Data.skill_by_id("重裝_2")) == "", "2階同系可裝（劍士裝守勢）")
 	check(Data.can_equip_skill(member, Data.skill_by_id("元素法師_1")) == "", "1階全職業可裝（劍士裝火花）")
-	check(Data.can_equip_passive(member, Data.passive_by_id("passive_heal_up")) != "", "被動跨系不可裝（劍士裝治療增幅）")
-	check(Data.can_equip_passive(member, Data.passive_by_id("passive_hp")) == "", "被動同系可裝（劍士裝體魄鍛鍊）")
-	var branch_counts := {"近戰": 0, "遠攻": 0, "輔助": 0}
+	check(Data.can_equip_passive(member, Data.passive_by_id("passive_heal_up")) == "限輔助職業", "被動專用跨系不可裝（劍士裝治療增幅）")
+	check(Data.can_equip_passive(member, Data.passive_by_id("passive_def")) == "", "被動同系專用可裝（劍士裝堅韌意志，解鎖降1級）")
+	check(Data.can_equip_passive(member, Data.passive_by_id("passive_hp")) == "", "通用被動可裝（劍士裝體魄鍛鍊）")
+	var branch_counts := {"通用": 0, "近戰": 0, "遠攻": 0, "輔助": 0}
 	for pv in Data.PASSIVES:
 		branch_counts[pv["branch"]] += 1
-	check(branch_counts == {"近戰": 6, "遠攻": 6, "輔助": 6}, "被動三系各6種")
+	check(branch_counts == {"通用": 6, "近戰": 4, "遠攻": 4, "輔助": 4}, "被動四類通用6＋三系各4")
+	# 通用被動三系皆可裝（等級拉滿排除解鎖因素）
+	for job_name in ["劍士", "弓手", "治療師", "劍聖", "大魔導", "聖女"]:
+		var gm := Data.make_member({"name": "測", "branch": String(Data.JOBS[job_name]["branch"]), "job": job_name, "bg": ""})
+		gm["level"] = 16
+		gm["skills"] = []
+		var all_general_ok := true
+		for pv in Data.PASSIVES:
+			if pv["branch"] == "通用" and Data.can_equip_passive(gm, pv) != "":
+				all_general_ok = false
+		check(all_general_ok, "通用被動%s可裝" % job_name)
+	# 特殊職業專用照 branch：劍聖近戰／大魔導遠攻／聖女輔助
+	var saint_m := Data.make_member({"name": "測聖", "branch": "近戰", "job": "劍聖", "bg": ""})
+	saint_m["level"] = 16; saint_m["skills"] = []
+	check(Data.can_equip_passive(saint_m, Data.passive_by_id("passive_counter")) == "" and Data.can_equip_passive(saint_m, Data.passive_by_id("passive_water")) == "限遠攻職業", "劍聖專用照近戰")
+	var arch_m := Data.make_member({"name": "測魔", "branch": "遠攻", "job": "大魔導", "bg": ""})
+	arch_m["level"] = 16; arch_m["skills"] = []
+	check(Data.can_equip_passive(arch_m, Data.passive_by_id("passive_water")) == "" and Data.can_equip_passive(arch_m, Data.passive_by_id("passive_counter")) == "限近戰職業", "大魔導專用照遠攻")
+	var holy_m := Data.make_member({"name": "測女", "branch": "輔助", "job": "聖女", "bg": ""})
+	holy_m["level"] = 16; holy_m["skills"] = []
+	check(Data.can_equip_passive(holy_m, Data.passive_by_id("passive_heal_up")) == "" and Data.can_equip_passive(holy_m, Data.passive_by_id("passive_counter")) == "限近戰職業", "聖女專用照輔助")
+	# 解鎖只降：堅韌意志/祝福擴散1級、全能修練/詛咒汲取7級（輔助替換沿用原ID、解鎖不變）
+	check(int(Data.passive_by_id("passive_def")["unlock"]) == 1 and int(Data.passive_by_id("passive_rock")["unlock"]) == 1, "堅韌意志/祝福擴散解鎖1級")
+	check(int(Data.passive_by_id("passive_allround")["unlock"]) == 7 and int(Data.passive_by_id("passive_regen")["unlock"]) == 7, "全能修練/詛咒汲取解鎖7級")
+	check(Data.passive_by_id("passive_rock")["name"] == "祝福擴散" and Data.passive_by_id("passive_regen")["name"] == "詛咒汲取" and Data.passive_by_id("passive_burn_resist")["name"] == "治療餘韻" and int(Data.passive_by_id("passive_burn_resist")["unlock"]) == 13, "輔助被動替換名稱/解鎖（沿用原ID）")
+	# 整裝表四區塊：通用3欄＋三系各2欄=9欄，區塊內解鎖低在左上
+	var pgroups := Data.passive_table_groups()
+	check(pgroups.size() == 4 and int(pgroups[0]["cols"]) == 3 and int(pgroups[1]["cols"]) == 2 and int(pgroups[2]["cols"]) == 2 and int(pgroups[3]["cols"]) == 2, "被動表四區塊欄數3+2+2+2")
+	var groups_sorted := true
+	for grp in pgroups:
+		var prev_unlock := 0
+		for pid in grp["ids"]:
+			var u := int(Data.passive_by_id(pid)["unlock"])
+			if u < prev_unlock:
+				groups_sorted = false
+			prev_unlock = u
+	check(groups_sorted, "被動區塊內解鎖低在左上")
 	# 洛恩依當前職業系別判定
 	var lorn_rule := Data.make_member({"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": ""})
 	lorn_rule["skills"] = []
 	check(Data.can_equip_skill(lorn_rule, Data.skill_by_id("治療師_2")) != "", "洛恩劍士時2階輔助不可裝")
 	lorn_rule["job"] = "治療師"
 	check(Data.can_equip_skill(lorn_rule, Data.skill_by_id("治療師_2")) == "", "洛恩轉治療師後2階輔助可裝")
-	check(Data.can_equip_passive(lorn_rule, Data.passive_by_id("passive_hp")) != "", "洛恩轉治療師後近戰被動不可裝")
+	check(Data.can_equip_passive(lorn_rule, Data.passive_by_id("passive_counter")) == "限近戰職業", "洛恩轉治療師後近戰專用被動不可裝")
+	lorn_rule["level"] = 16
+	check(Data.can_equip_passive(lorn_rule, Data.passive_by_id("passive_hp")) == "", "洛恩轉治療師後通用被動仍可裝")
 	# 舊存檔清理：不合規自動卸下並回報名稱，合規保留
 	var old_save_m := Data.make_member({"name": "舊檔員", "branch": "近戰", "job": "劍士", "bg": ""})
 	old_save_m["level"] = 16
@@ -260,6 +303,16 @@ func _init() -> void:
 	var removed_names: Array = Data.cleanup_loadout(old_save_m)
 	check(old_save_m["skills"] == ["劍士_1", "治療師_1", "重裝_2", "passive_hp"], "舊存檔清理保留合規技能")
 	check(removed_names.size() == 3 and "淨化" in removed_names and "挑釁" in removed_names and "治療增幅" in removed_names, "舊存檔清理回報卸下名稱")
+	# 舊存檔零卸下：改版前各系合法被動（原三系各6）改版後不是留原系就是變通用，cleanup 不得卸下任何被動
+	var legacy_by_branch := {"近戰": ["passive_hp", "passive_def", "passive_counter", "passive_lowhp", "passive_move", "passive_first_strike"], "遠攻": ["passive_atk", "passive_forest_walk", "passive_grass_wind", "passive_kill_mp", "passive_water", "passive_terrain_free"], "輔助": ["passive_heal_up", "passive_mp", "passive_rock", "passive_allround", "passive_burn_resist", "passive_regen"]}
+	for legacy_job in ["劍士", "元素法師", "祝福者"]:
+		var legacy_m := Data.make_member({"name": "舊檔", "branch": String(Data.JOBS[legacy_job]["branch"]), "job": legacy_job, "bg": ""})
+		legacy_m["level"] = 16
+		# 被動上限內取原系合法被動（劍士3/法師祝福4），含變通用與留原系兩種
+		legacy_m["skills"] = legacy_by_branch[String(Data.JOBS[legacy_job]["branch"])].slice(0, Data.passive_cap(legacy_job))
+		var legacy_before: Array = legacy_m["skills"].duplicate()
+		var legacy_removed: Array = Data.cleanup_loadout(legacy_m)
+		check(legacy_m["skills"] == legacy_before and legacy_removed.is_empty(), "舊存檔被動零卸下（%s）" % legacy_job)
 	# 被動池：18種/上限進位/解鎖/數值生效
 	check(Data.PASSIVES.size() == 18, "被動18種")
 	check(Data.passive_cap("弓手") == 2 and Data.passive_cap("重裝") == 2 and Data.passive_cap("劍士") == 3 and Data.passive_cap("元素法師") == 4, "被動上限技能格一半進位")
@@ -348,17 +401,17 @@ func _init() -> void:
 	# 36000=Lv16，一級需求4000，損失上限4000 → 得32000（優於80%=28800）
 	check(Data.temple_gain(36000) == 32000, "神殿損失上限約一級（36000得32000）")
 	check(Data.temple_gain(4000) == 3200, "神殿小額仍80%（4000得3200）")
-	# 掉落統一：教學/主戰/外出全部6選3、萬寶囊候選+1、優先未持有、滿2件不掉、基礎不進池、稀有度權重（無章節池鎖定）
+	# 掉落統一（方案A第三批）：教學/主戰/外出全部8選4、萬寶囊9選4、優先未持有、滿2件不掉、基礎不進池、稀有度權重
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 777
-	check(Data.drop_spec("outside_plains") == {"choices": 6, "picks": 3} and Data.drop_spec("main") == {"choices": 6, "picks": 3} and Data.drop_spec("tutorial") == {"choices": 6, "picks": 3}, "掉落規格教學/主戰/外出全部6選3")
-	check(Data.drop_spec("main", true) == {"choices": 7, "picks": 3}, "萬寶囊裝備中掉落候選+1（7選3）")
+	check(Data.drop_spec("outside_plains") == {"choices": 8, "picks": 4} and Data.drop_spec("main") == {"choices": 8, "picks": 4} and Data.drop_spec("tutorial") == {"choices": 8, "picks": 4}, "掉落規格教學/主戰/外出全部8選4")
+	check(Data.drop_spec("main", true) == {"choices": 9, "picks": 4}, "萬寶囊裝備中掉落候選+1（9選4）")
 	check(absf(Data.drop_weight(5, 0) / Data.drop_weight(1, 0) - 0.10) < 0.001 and absf(Data.drop_weight(5, 3) / Data.drop_weight(1, 3) - 0.50) < 0.001, "稀有度權重最高/最低比第1輪約1/10、第4輪約1/2")
 	check(Data.drop_weight(5, 0) > 0.0, "高階道具第一輪即可能掉（無章節池鎖定）")
 	check(Data.can_equip_achievement({"items": []}, "wanbao") and not Data.can_equip_achievement({"achievement_item": "space_badge", "items": []}, "wanbao"), "成就道具每人最多裝1件")
 	check(Data.party_has_wanbao([{"items": []}, {"achievement_item": "wanbao", "items": []}]) and not Data.party_has_wanbao([{"items": []}]), "萬寶囊裝備判定接口")
-	var drops := Data.draw_drops(rng2, {"steel_sword": 2}, 0, 6)
-	check(drops.size() == 6, "外出掉落抽6件候選")
+	var drops := Data.draw_drops(rng2, {"steel_sword": 2}, 0, 8)
+	check(drops.size() == 8, "外出掉落抽8件候選")
 	var dup := false
 	for i in range(drops.size()):
 		for j in range(i + 1, drops.size()):
@@ -376,33 +429,74 @@ func _init() -> void:
 	for e in Data.ITEMS:
 		if int(e[4]) >= 1 and e[0] != "steel_sword":
 			nearly[e[0]] = 1
-	var prio := Data.draw_drops(rng2, nearly, 0, 6)
-	check(prio.size() == 6 and prio[0] == "steel_sword", "抽選優先未持有種類")
-	# 集滿模擬：起始已收集12種(基礎7+非基礎5)；教學6選3＋每輪外出2次與主戰皆6選3，優先選未持有
-	var sim_inv := {"wind_boots": 1, "magic_spring": 1, "poison_arrow": 1, "mana_stone": 1, "amulet": 1}
-	var sim_rng := RandomNumberGenerator.new()
-	sim_rng.seed = 20261217
-	var collect_at := ""
-	var total_picks := 0
-	var events: Array = [["tutorial", 0]]
-	for r in range(5):
-		events.append(["outside_plains", r])
-		events.append(["outside_cave", r])
-		events.append(["main", r])
-	for ev in events:
-		var spec := Data.drop_spec(ev[0])
-		var choices := Data.draw_drops(sim_rng, sim_inv, int(ev[1]), int(spec["choices"]))
-		for k in range(mini(int(spec["picks"]), choices.size())):
-			sim_inv[choices[k]] = int(sim_inv.get(choices[k], 0)) + 1
-			total_picks += 1
-		if collect_at == "" and Data.collected_kinds(sim_inv) >= 60:
-			collect_at = "%s/round%d" % [ev[0], int(ev[1])]
-	check(Data.collected_kinds(sim_inv) == 60 and collect_at == "main/round4" and total_picks == 48, "集滿模擬每輪外出2次於決賽掉落集齊60種（%s、共選%d件）" % [collect_at, total_picks])
-	# 裝滿模擬：每輪只外出1次，教學＋外出＋主戰全部6選3，整輪33件，足以補典型6人隊18-24件缺口
-	var fill_picks := 3
-	for r in range(5):
-		fill_picks += 3 + 3
-	check(fill_picks == 33 and fill_picks >= 24, "裝滿模擬每輪外出1次整輪掉落33件")
+	var prio := Data.draw_drops(rng2, nearly, 0, 8)
+	check(prio.size() == 8 and prio[0] == "steel_sword", "抽選優先未持有種類")
+	# 收集模擬（方案A第三批）：起始已收集16種（基礎7＋原團隊非基礎5＋公會補給4，招募基礎飾品不計）；
+	# 掉落8選4且候選優先未持有，玩家選的4件必為新種類（未持有池夠大時），收集數可精確驗算。
+	# 正常路徑每章外出1次：教學＋5章×（外出＋主戰）＝11場×4件＝44件，16＋44＝60，決賽掉落領取當下達成收集60種。
+	var sim_start := {"wind_boots": 1, "magic_spring": 1, "poison_arrow": 1, "mana_stone": 1, "amulet": 1}
+	for k in range(Data.GUILD_SUPPLY_PICKS):
+		sim_start[Data.GUILD_SUPPLY_ITEMS[k]] = 1
+	check(Data.collected_kinds(sim_start) == 16, "起始已收集16種（基礎7＋原團隊5＋補給4）")
+	var sim_paths := {}
+	for path_name in ["normal", "outside2", "branch"]:
+		var sim_events: Array = [["tutorial", 0]]
+		for r in range(5):
+			sim_events.append(["outside_plains", r])
+			if path_name == "outside2":
+				sim_events.append(["outside_cave", r])
+			sim_events.append(["main", r])
+			if path_name == "branch" and r < 3:
+				# 分支劇情戰鬥（未來）：特殊人才每位兩場招募戰，解鎖後該章城鎮打，合計扣一次行動（本批不實作，僅驗算）
+				sim_events.append(["branch", r])
+				sim_events.append(["branch", r])
+		var sim_inv := sim_start.duplicate()
+		var srng := RandomNumberGenerator.new()
+		srng.seed = 20261225
+		var collect_at := ""
+		var picks := 0
+		for ev in sim_events:
+			var spec := Data.drop_spec(ev[0])
+			var choices := Data.draw_drops(srng, sim_inv, int(ev[1]), int(spec["choices"]))
+			for k in range(mini(int(spec["picks"]), choices.size())):
+				sim_inv[choices[k]] = int(sim_inv.get(choices[k], 0)) + 1
+				picks += 1
+			if collect_at == "" and Data.collection_achieved(sim_inv):
+				collect_at = "%s/round%d" % [ev[0], int(ev[1])]
+		sim_paths[path_name] = {"kinds": Data.collected_kinds(sim_inv), "picks": picks, "at": collect_at, "events": sim_events.size()}
+	check(Data.collection_target() == 60, "收集成就目標60種（99種池中收集60種，使用者拍板）")
+	check(sim_paths["normal"]["events"] == 11 and sim_paths["normal"]["picks"] == 44 and sim_paths["normal"]["kinds"] == 60 and sim_paths["normal"]["at"] == "main/round4", "正常路徑每章外出1次整輪收集60種（11場44件，決賽掉落達成）")
+	check(sim_paths["outside2"]["events"] == 16 and sim_paths["outside2"]["picks"] == 64 and sim_paths["outside2"]["kinds"] == 80, "每章外出2次整輪收集80種（16場64件）")
+	check(sim_paths["branch"]["events"] == 17 and sim_paths["branch"]["picks"] == 68 and sim_paths["branch"]["kinds"] == 84 and sim_paths["branch"]["at"] == "main/round2", "正常路徑加分支戰鬥6場收集84種（+24種，提前至第3章主戰後達成）")
+	# 填滿保證（使用者要求第1章主戰開打前就要可滿）：補給確認後基礎飾品自動補滿空格，
+	# 不靠掉落運氣。最差編成＝原團隊22格＋重裝6＋弓手7＝35格，開局即滿；
+	# 一般編成（法師3＋狂戰4＝29格）同樣開局滿。第1章主戰前空格保證0。
+	var fill_worst: Array = []
+	for base in Flow.ORIGINAL_TEAM:
+		fill_worst.append(Data.make_member(base))
+	fill_worst[0]["items"].append("wind_boots")
+	fill_worst[1]["items"].append("magic_spring")
+	fill_worst[2]["items"].append("poison_arrow")
+	fill_worst[3]["items"] = ["apprentice_heal_staff", "amulet", "mana_stone"]
+	fill_worst.append(Data.make_member({"name": "葛倫", "branch": "近戰", "job": "重裝", "bg": ""}, true))
+	fill_worst.append(Data.make_member({"name": "琳恩", "branch": "遠攻", "job": "弓手", "bg": ""}, true))
+	var fill_inv := {"wind_boots": 1, "magic_spring": 1, "poison_arrow": 1, "mana_stone": 1, "amulet": 1}
+	Data.grant_guild_supply(fill_worst, fill_inv, Data.GUILD_SUPPLY_ITEMS.slice(0, 4))
+	var fill_n := Data.fill_basic_accessories(fill_worst, fill_inv, fill_worst)
+	var fill_slots_total := 0
+	var fill_equipped_total := 0
+	var fill_distinct_ok := true
+	for m in fill_worst:
+		fill_slots_total += Data.item_slots(m)
+		fill_equipped_total += m["items"].size()
+		var seen_i := {}
+		for iid in m["items"]:
+			if iid in seen_i:
+				fill_distinct_ok = false
+			seen_i[iid] = true
+	check(fill_slots_total == 35 and fill_equipped_total == 35 and fill_distinct_ok, "最差編成35格開局補給後全滿（基礎飾品補%d格，同種一人一件）" % fill_n)
+	check(Data.fill_basic_accessories(fill_worst, fill_inv, fill_worst) == 0, "已滿格再補滿為0件（不超格）")
+	check(Data.collected_kinds(fill_inv) == 16, "基礎飾品補滿不計收集（仍16種）")
 	# 城鎮招募選支線、排除已在隊伍
 	var cand2 := Data.draw_recruit(rng2, "輔助", ["奧托", "維拉", "莉瑟"])
 	check(cand2["name"] == "馬可" and cand2["branch"] == "輔助", "城鎮招募依支線且排除隊伍成員")
@@ -522,12 +616,12 @@ func _init() -> void:
 	check(st6["poison"]["power"] == 40 and st6["slow"]["power"] == 2, "不同狀態互不影響")
 	check(st1.size() == 1 and st1["poison"]["turns"] == 3, "apply_status 不改原字典")
 
-	# ---- 道具風味說明：60 種各一句 ----
-	var flavor_ok := Data.ITEMS.size() == 60 and Data.ITEM_FLAVOR.size() == 60
+	# ---- 道具風味說明：99 種各一句 ----
+	var flavor_ok := Data.ITEMS.size() == 99 and Data.ITEM_FLAVOR.size() == 99
 	for e in Data.ITEMS:
 		if Data.item_by_id(e[0]).get("flavor", "") == "":
 			flavor_ok = false
-	check(flavor_ok, "60種道具皆有風味說明")
+	check(flavor_ok, "99種道具皆有風味說明")
 	check(Data.item_by_id("trap_tool")["flavor"].contains("絆住敵人腳步") and Data.item_by_id("chainmail")["flavor"].contains("比鐵甲輕"), "風味說明範例（陷阱工具／鎖子甲）")
 
 	# ---- 傷害公式與反擊【已定】：攻擊-防禦、保底攻擊10%；基本不反擊 ----
@@ -3642,6 +3736,193 @@ func _init() -> void:
 	check(cf_prey not in Rules.skill_targets(lc_map, cf_ai, [cf_ai, cf_prey], "confusion"), "混亂隱匿目標不可選")
 
 
+
+	# ---- 道具方案A第一批（2026-12-25）：補齊未實作道具效果 ----
+	var imap := [
+		".......",
+		".FFGG..",
+		".......",
+		".......",
+	]
+	# 時之沙漏：每場一次、攻擊後完整移動力再移動
+	var hg := mk_unit("沙漏", "ally", Vector2i(0, 0), ["hourglass"])
+	check(Rules.hourglass_available(hg), "時之沙漏可用")
+	check(Rules.hourglass_tiles(imap, hg, [hg]).has(Vector2i(4, 0)), "時之沙漏再移動用完整移動力4")
+	check(Rules.consume_hourglass(hg) and not Rules.hourglass_available(hg) and not Rules.consume_hourglass(hg), "時之沙漏每場只消耗一次")
+	var hg_enemy := mk_unit("敵", "enemy", Vector2i(1, 0), [])
+	var hg2 := mk_unit("沙漏2", "ally", Vector2i(0, 0), ["hourglass"])
+	check(Rules.manhattan(Rules.hourglass_retreat_tile(imap, hg2, [hg2, hg_enemy]), hg_enemy["pos"]) > 1, "敵AI時之沙漏朝遠離敵人退開")
+	check(not Rules.hourglass_available(mk_unit("無沙漏", "ally", Vector2i(0, 0), [])), "未裝時之沙漏不可用")
+
+	# 共鳴石：被主動治療額外回復 MP 上限10%（60→6）
+	var res := mk_unit("共鳴", "ally", Vector2i(0, 0), ["resonance_stone"])
+	res["mp"] = 10
+	check(Rules.resonance_mp_gain(res, 5) == 6 and res["mp"] == 16, "共鳴石被治療回復MP上限10%")
+	check(Rules.resonance_mp_gain(res, 0) == 0 and res["mp"] == 16, "共鳴石實際回復0不觸發")
+	res["mp"] = 58
+	check(Rules.resonance_mp_gain(res, 5) == 2 and res["mp"] == 60, "共鳴石回復不超過MP上限")
+	var res_healer := mk_unit("治療", "ally", Vector2i(0, 1), [])
+	res_healer["atk"] = 8
+	res["hp"] = 20
+	res["mp"] = 10
+	Rules.apply_skill(imap, res_healer, res, [res_healer, res], "minor_heal")
+	check(res["hp"] > 20 and res["mp"] == 16, "共鳴石治療技能觸發回MP")
+	var res2 := mk_unit("共鳴2", "ally", Vector2i(1, 1), ["resonance_stone"])
+	res2["hp"] = 20
+	res2["mp"] = 10
+	Rules.apply_skill(imap, res_healer, res_healer, [res_healer, res2], "cross_heal", null, -1, Vector2i(0, 1))
+	check(res2["hp"] > 20 and res2["mp"] == 16, "共鳴石範圍治療觸發回MP")
+
+	# 獵人徽章：森林格額外攻擊+2（原型；基礎+2在道具數值）
+	var hunter := mk_unit("獵人", "ally", Vector2i(0, 0), ["hunter_badge"])
+	var hunter_plain_atk := Rules.attack_total(imap, hunter)
+	hunter["pos"] = Vector2i(1, 1)
+	check(Rules.attack_total(imap, hunter) == hunter_plain_atk + 2, "獵人徽章森林格額外攻擊+20（原型+2）")
+
+	# 每回合回復：神奇泉水5%／清泉瓶2.5%／生命之杖固定3／魔力石5%／微光魔石2.5%
+	var spring := mk_unit("泉水", "ally", Vector2i(0, 0), ["magic_spring", "clear_spring", "life_staff", "mana_stone", "dim_mana_stone"])
+	spring["hp"] = 20
+	spring["mp"] = 10
+	var spring_foe := mk_unit("敵泉", "enemy", Vector2i(6, 0), ["magic_spring"])
+	spring_foe["hp"] = 20
+	Rules.item_turn_start([spring, spring_foe], "ally")
+	check(spring["hp"] == 26, "神奇泉水2+清泉瓶1+生命之杖3每回合回復疊加")
+	check(spring["mp"] == 14, "魔力石3+微光魔石1每回合額外回MP疊加")
+	check(spring_foe["hp"] == 20, "道具回復只結算該隊回合開始")
+	Rules.item_turn_start([spring, spring_foe], "enemy")
+	check(spring_foe["hp"] == 22, "敵方回合開始道具回復照常")
+	spring["hp"] = 40
+	spring["mp"] = 60
+	check(Rules.item_turn_start([spring], "ally").is_empty(), "滿血滿MP道具回復不產生效果")
+
+	# 毒箭：弓手專精60傷4回合（原型6/4）、非專精40傷3回合（原型4/3）；護盾吸收仍附毒
+	var archer := mk_unit("弓手", "ally", Vector2i(0, 0), ["poison_arrow"])
+	archer["job"] = "弓手"
+	var poison_foe := mk_unit("毒敵", "enemy", Vector2i(1, 0), [])
+	Rules.resolve_attack(imap, archer, poison_foe, 5)
+	check(poison_foe["poison_amount"] == 6 and poison_foe["poison_turns"] == 4, "毒箭弓手專精中毒6傷4回合")
+	var mage_arrow := mk_unit("法師箭", "ally", Vector2i(0, 0), ["poison_arrow"])
+	mage_arrow["job"] = "元素法師"
+	var poison_foe2 := mk_unit("毒敵2", "enemy", Vector2i(1, 0), [])
+	Rules.resolve_attack(imap, mage_arrow, poison_foe2, 5)
+	check(poison_foe2["poison_amount"] == 4 and poison_foe2["poison_turns"] == 3, "毒箭非專精中毒4傷3回合")
+	var poison_foe3 := mk_unit("毒敵3", "enemy", Vector2i(1, 0), [])
+	poison_foe3["shield_turns"] = 2
+	Rules.resolve_attack(imap, archer, poison_foe3, 5)
+	check(poison_foe3["hp"] == 30 and poison_foe3["poison_amount"] == 6, "毒箭護盾吸收傷害仍附毒")
+
+	# 火焰箭：點燃目標腳下格（草地3回合／森林1回合／平地無效；大地之心+1）
+	var fire_archer := mk_unit("火弓", "ally", Vector2i(2, 0), ["fire_arrow"])
+	var fire_foe := mk_unit("火敵", "enemy", Vector2i(3, 1), [])
+	var fire_burning := {}
+	Rules.resolve_attack(imap, fire_archer, fire_foe, 5, null, false, {}, {}, {}, fire_burning)
+	check(fire_burning.has(Vector2i(3, 1)) and fire_burning[Vector2i(3, 1)]["turns"] == 3, "火焰箭點燃草地格3回合")
+	var fire_foe2 := mk_unit("火敵2", "enemy", Vector2i(1, 1), [])
+	var fire_burning2 := {}
+	Rules.resolve_attack(imap, fire_archer, fire_foe2, 5, null, false, {}, {}, {}, fire_burning2)
+	check(fire_burning2.has(Vector2i(1, 1)) and fire_burning2[Vector2i(1, 1)]["turns"] == 1, "火焰箭森林只燒命中格1回合")
+	var fire_foe3 := mk_unit("火敵3", "enemy", Vector2i(3, 0), [])
+	var fire_burning3 := {}
+	Rules.resolve_attack(imap, fire_archer, fire_foe3, 5, null, false, {}, {}, {}, fire_burning3)
+	check(fire_burning3.is_empty(), "火焰箭平地格不點燃")
+	fire_archer["items"] = ["fire_arrow", "earth_heart"]
+	var fire_burning4 := {}
+	Rules.resolve_attack(imap, fire_archer, fire_foe, 5, null, false, {}, {}, {}, fire_burning4)
+	check(fire_burning4[Vector2i(3, 1)]["turns"] == 4, "火焰箭+大地之心燃燒持續+1")
+
+	# 吸血鬼牙：回復造成傷害20%（實際傷害計、護盾吸收不回、過量不計）
+	var vamp := mk_unit("吸血", "ally", Vector2i(0, 0), ["vampire_fang"])
+	vamp["hp"] = 20
+	var vamp_foe := mk_unit("血敵", "enemy", Vector2i(1, 0), [])
+	Rules.resolve_attack(imap, vamp, vamp_foe, 10)
+	check(vamp["hp"] == 22, "吸血鬼牙回復造成傷害20%")
+	var vamp_foe2 := mk_unit("血敵2", "enemy", Vector2i(1, 0), [])
+	vamp_foe2["shield_turns"] = 2
+	Rules.resolve_attack(imap, vamp, vamp_foe2, 10)
+	check(vamp["hp"] == 22, "吸血鬼牙護盾吸收不回復")
+	var vamp_foe3 := mk_unit("血敵3", "enemy", Vector2i(1, 0), [])
+	vamp_foe3["hp"] = 10
+	Rules.resolve_attack(imap, vamp, vamp_foe3, 50)
+	check(vamp["hp"] == 24, "吸血鬼牙過量傷害只計實際HP傷害")
+
+	# 鳳凰羽毛：倒地以HP上限20%站起一次（40→8）、清負面；第二次倒地不再觸發
+	var phoenix := mk_unit("鳳凰", "ally", Vector2i(0, 0), ["phoenix_feather"])
+	phoenix["hp"] = 5
+	Rules.apply_poison(phoenix, 4, 3)
+	Rules.deal_damage(phoenix, 10)
+	check(phoenix["hp"] == 8 and phoenix["phoenix_used"] and not Rules.is_poisoned(phoenix), "鳳凰羽毛倒地以20%站起並清負面")
+	check(Rules.collect_phoenix_effects([phoenix]).size() == 1, "鳳凰羽毛觸發飄字收集")
+	Rules.deal_damage(phoenix, 20)
+	check(phoenix["hp"] == 0, "鳳凰羽毛每場只觸發一次")
+	var phoenix2 := mk_unit("鳳凰2", "ally", Vector2i(0, 0), ["phoenix_feather"])
+	phoenix2["hp"] = 3
+	phoenix2["poison_amount"] = 5
+	phoenix2["poison_turns"] = 2
+	phoenix2["poison_fresh"] = false
+	var phoenix_tick := Rules.tick_debuffs([phoenix2], "ally")
+	check(phoenix2["hp"] == 8 and phoenix_tick.size() == 2, "鳳凰羽毛中毒tick致死也站起")
+
+	# 大地之心：地形／障礙／陷阱持續+1（與專精加強疊加）
+	var earth := mk_unit("大地", "ally", Vector2i(0, 0), ["earth_heart"])
+	check(Rules.wall_turns(earth) == 3 and Rules.trap_turns(earth) == 3 and Rules.holy_turns(earth) == 3, "大地之心牆／陷阱／聖光持續+1")
+	earth["items"] = ["earth_heart", "barricade_tool"]
+	check(Rules.wall_turns(earth) == 4, "大地之心與路障專精加強疊加")
+	var earth_tool := mk_unit("大地工具", "ally", Vector2i(0, 2), ["earth_heart", "trap_tool", "barricade_tool", "fire_oil", "freeze_device", "heal_totem", "dense_fog_device"])
+	var earth_traps := {}
+	Rules.apply_tool(imap, earth_tool, [earth_tool], "trap_tool", Vector2i(1, 2), {}, {}, earth_traps)
+	check(earth_traps[Vector2i(1, 2)]["turns"] == 3, "大地之心陷阱工具持續+1")
+	var earth_walls := {}
+	Rules.apply_tool(imap, earth_tool, [earth_tool], "barricade_tool", Vector2i(1, 2), earth_walls)
+	check(earth_walls[Vector2i(1, 2)]["turns"] == 3, "大地之心路障持續+1")
+	var earth_burning := {}
+	var earth_tool2 := mk_unit("大地工具2", "ally", Vector2i(3, 0), ["earth_heart", "fire_oil"])
+	var oil_res := Rules.apply_tool(imap, earth_tool2, [earth_tool2], "fire_oil", Vector2i(3, 1), {}, {}, {}, {}, {}, {}, earth_burning)
+	check(oil_res["burning"][Vector2i(3, 1)]["turns"] == 4, "大地之心火油瓶燃燒+1")
+	var earth_fog := {}
+	Rules.apply_tool(imap, earth_tool, [earth_tool], "dense_fog_device", Vector2i(0, 2), {}, {}, {}, {}, {}, {}, {}, earth_fog)
+	check(earth_fog[Vector2i(0, 2)]["turns"] == 3, "大地之心濃霧持續+1")
+	var earth_mud := Rules.apply_mud(imap, [Vector2i(0, 0)], {}, {}, Rules.earth_heart_bonus(earth))
+	check(earth_mud[Vector2i(0, 0)]["turns"] == 3, "大地之心泥濘持續+1")
+	var earth_scorch := Rules.apply_scorched(imap, [Vector2i(0, 0)], {}, {}, Rules.earth_heart_bonus(earth))
+	check(earth_scorch[Vector2i(0, 0)]["turns"] == 4, "大地之心焦土持續+1")
+	var earth_caster := mk_unit("大地法", "ally", Vector2i(0, 2), ["earth_heart"])
+	earth_caster["mp"] = 60
+	var decay_res := Rules.apply_skill(imap, earth_caster, earth_caster, [earth_caster], "decay_field", null, -1, Vector2i(2, 2))
+	check(decay_res["decay_zones"][Vector2i(2, 2)]["ally"]["turns"] == 3, "大地之心衰弱領域持續+1")
+
+	# 風行羽翼／旅行斗篷：森林移動不加倍；風行另抵泥濘加成
+	var walker := mk_unit("行者", "ally", Vector2i(0, 1), [])
+	walker["move"] = 2
+	check(not Rules.move_range(imap, walker, [walker]).has(Vector2i(2, 1)), "無道具森林成本2移動2到不了第二格森林")
+	walker["items"] = ["travel_cloak"]
+	check(Rules.move_range(imap, walker, [walker]).has(Vector2i(2, 1)), "旅行斗篷森林移動不加倍")
+	walker["items"] = ["wind_wings"]
+	check(Rules.move_range(imap, walker, [walker]).has(Vector2i(2, 1)), "風行羽翼森林移動不加倍")
+	var mud_walker := mk_unit("泥行者", "ally", Vector2i(0, 0), [])
+	mud_walker["move"] = 2
+	var mud_tiles := {Vector2i(1, 0): {"turns": 2}, Vector2i(2, 0): {"turns": 2}}
+	check(not Rules.move_range(imap, mud_walker, [mud_walker], {}, mud_tiles).has(Vector2i(2, 0)), "泥濘成本+1移動2到不了第二格")
+	mud_walker["items"] = ["wind_wings"]
+	check(Rules.move_range(imap, mud_walker, [mud_walker], {}, mud_tiles).has(Vector2i(2, 0)), "風行羽翼不受泥濘成本影響")
+	mud_walker["items"] = ["travel_cloak"]
+	check(not Rules.move_range(imap, mud_walker, [mud_walker], {}, mud_tiles).has(Vector2i(2, 0)), "旅行斗篷只抵森林不抵泥濘")
+
+	# 影行衣：森林格敵AI較不易選為目標（同分時改打別人；唯一目標照打）
+	var shadow_map := [".....", ".F...", "....."]
+	var shadow_foe := mk_unit("影敵", "enemy", Vector2i(2, 1), [])
+	shadow_foe["move"] = 0
+	var shadow_ally := mk_unit("影行", "ally", Vector2i(1, 1), [])
+	shadow_ally["def"] = 0
+	var plain_ally := mk_unit("平地", "ally", Vector2i(3, 1), [])
+	plain_ally["def"] = 2
+	check(Rules.enemy_decide(shadow_map, shadow_foe, [shadow_foe, shadow_ally, plain_ally])["target"] == shadow_ally, "無影行衣同分先選森林目標（對照）")
+	shadow_ally["items"] = ["shadow_cloth"]
+	check(Rules.enemy_decide(shadow_map, shadow_foe, [shadow_foe, shadow_ally, plain_ally])["target"] == plain_ally, "影行衣森林格敵AI改選其他目標")
+	check(Rules.enemy_decide(shadow_map, shadow_foe, [shadow_foe, shadow_ally])["target"] == shadow_ally, "影行衣唯一目標仍被攻擊")
+	shadow_ally["pos"] = Vector2i(1, 0)
+	check(Rules.enemy_decide(shadow_map, shadow_foe, [shadow_foe, shadow_ally, plain_ally])["target"] == plain_ally, "影行衣離開森林不扣分（平地目標傷害較高）")
+
+
 	# ---- 劇情對話資料（階段13–31）----
 	var dlg_stages := {}
 	var dlg_line_count := 0
@@ -3672,6 +3953,326 @@ func _init() -> void:
 	check(DialogueData.post_battle_scenes(4, "瑟琳娜") == ["25_a", "25_b"], "決賽結尾只播階段25")
 	check(DialogueData.has_scene("28_a") and DialogueData.has_scene("28_b") and DialogueData.has_scene("30_a") and DialogueData.has_scene("30_b"), "艾莉絲／薇爾丹蒂支線兩場台詞齊全")
 	check(DialogueData.has_scene("29_a") and DialogueData.has_scene("29_b"), "奧蘭多支線兩場台詞齊全")
+
+	# ---- 道具方案A第二批（池60→96：武器+12/防具+8/特殊品+12/工具+4）----
+	# 低階基礎飾品8件：池階0不進掉落池、不計上限2、不計集滿，招募自帶供給（第三批）
+	var b2_basic_ok := Data.BASIC_ACCESSORIES.size() == 8
+	for bid in Data.BASIC_ACCESSORIES:
+		var bit := Data.item_by_id(bid)
+		if bit["kind"] != "special" or int(bit["pool"]) != 0 or not bit["basic_accessory"] or not bit["basic"]:
+			b2_basic_ok = false
+	check(b2_basic_ok, "低階基礎飾品8件標記（特殊品/池階0/basic_accessory）")
+	var b2_member := Data.make_member({"name": "測試員", "branch": "近戰", "job": "劍士", "bg": ""})
+	b2_member["items"] = []
+	var b2_other := Data.make_member({"name": "同伴", "branch": "近戰", "job": "狂戰", "bg": ""})
+	b2_other["items"] = ["power_bracer"]
+	check(Data.can_equip_item(b2_member, Data.item_by_id("power_bracer"), {}, [b2_member, b2_other]) == "", "基礎飾品不計持有上限（庫存0、同伴已裝仍可裝）")
+	check(Data.collected_kinds({"power_bracer": 5, "lucky_coin": 1}) == 8, "基礎飾品不計集滿（基礎7＋幸運銅幣1＝8，力量護腕持有不算）")
+	var b2_rng := RandomNumberGenerator.new()
+	b2_rng.seed = 4242
+	var b2_drops := Data.draw_drops(b2_rng, {}, 0, 20)
+	var b2_basic_in_drop := false
+	for d in b2_drops:
+		if d in Data.BASIC_ACCESSORIES or d in Data.BASIC_ITEMS:
+			b2_basic_in_drop = true
+	check(not b2_basic_in_drop, "基礎飾品與基礎裝備不進掉落池")
+	# 弱裝尺度：低階弱於既有基礎/中階，不接近中階
+	check(int(Data.item_by_id("short_sword")["fx"]["atk"]) < int(Data.item_by_id("iron_sword")["fx"]["atk"]), "短劍攻擊弱於鐵劍")
+	check(int(Data.item_by_id("coarse_cloth")["fx"]["hp"]) < int(Data.item_by_id("cloth")["fx"]["hp"]), "粗布衣HP弱於布衣")
+	check(int(Data.item_by_id("bronze_armor")["fx"]["hp"]) < int(Data.item_by_id("chainmail")["fx"]["hp"]), "青銅甲HP弱於鎖子甲")
+	check(int(Data.item_by_id("war_hammer")["fx"]["atk"]) > int(Data.item_by_id("battle_axe")["fx"]["atk"]) and int(Data.item_by_id("war_hammer")["pool"]) > int(Data.item_by_id("battle_axe")["pool"]), "重錘高攻低移動且階級高於戰斧")
+	# 新武器/防具/飾品 fx 進 member_stats（取向型：射程/暴擊/移動）
+	var b2_stats_member := Data.make_member({"name": "測試員", "branch": "近戰", "job": "劍士", "bg": ""})
+	var b2_base_stats := Data.member_stats(b2_stats_member)
+	b2_stats_member["items"] = ["long_spear", "swift_leather", "focus_headband"]
+	var b2_stats := Data.member_stats(b2_stats_member)
+	check(int(b2_stats["rmax"]) == int(b2_base_stats["rmax"]) + 1 and int(b2_stats["move"]) == int(b2_base_stats["move"]) + 1 and int(b2_stats["crit"]) == int(b2_base_stats["crit"]) + 5, "長槍射程+1/疾行輕甲移動+1/專注頭巾暴擊+5%進數值")
+	# 新弱裝掉落：只剩急救包未滿2件時候選只有它
+	var b2_nearly := {}
+	for e in Data.ITEMS:
+		if int(e[4]) >= 1 and e[0] != "first_aid_kit":
+			b2_nearly[e[0]] = 2
+	check(Data.draw_drops(b2_rng, b2_nearly, 0, 6) == ["first_aid_kit"], "新工具急救包進掉落池（其餘滿2件只剩它）")
+	check(Data.drop_weight(1, 0) > Data.drop_weight(5, 0), "前期弱裝（池階1）權重高於高階")
+	# ---- 新工具效果（急救包，全職業可用、無專精加強；投石索/木柵板/閃光粉補滿方案移除）----
+	var b2_map := [".......", ".......", ".......", ".......", "......."]
+	var b2_caster := mk_unit("醫護手", "ally", Vector2i(1, 2), ["first_aid_kit"])
+	check(Rules.usable_tools(b2_caster).size() == 1, "急救包全職業可用（無專精限制）")
+	var b2_ranger := mk_unit("遊俠", "ally", Vector2i(1, 2), ["first_aid_kit"])
+	b2_ranger["job"] = "遊俠"
+	b2_ranger["skills"] = ["trap", "forest_hide"]
+	check("first_aid_kit" in Rules.usable_tools(b2_ranger), "急救包專精職業也給基本效果（不做加強、不擋行動）")
+	check(Data.item_by_id("sling").is_empty() and Data.item_by_id("wooden_fence").is_empty() and Data.item_by_id("flash_powder").is_empty(), "補滿方案移除投石索/木柵板/閃光粉（未知id回空、讀檔清掉）")
+	check(not Rules.TOOLS.has("sling") and not Rules.TOOLS.has("wooden_fence") and not Rules.TOOLS.has("flash_powder") and Rules.TOOLS.size() == 11, "工具表11種一列全滿")
+	var b2_ally_hurt := mk_unit("傷友", "ally", Vector2i(1, 3), [])
+	b2_ally_hurt["hp"] = 38
+	var b2_ally_full := mk_unit("滿血友", "ally", Vector2i(0, 2), [])
+	b2_ally_full["hp"] = 40
+	b2_caster["hp"] = 40
+	var b2_aid_targets := Rules.tool_targets(b2_map, b2_caster, "first_aid_kit", [b2_caster, b2_ally_hurt, b2_ally_full], {})
+	check(b2_ally_hurt in b2_aid_targets and b2_ally_full not in b2_aid_targets and b2_caster not in b2_aid_targets, "急救包只選相鄰未滿血友軍（滿血自己不可選）")
+	Rules.apply_tool(b2_map, b2_caster, [b2_caster, b2_ally_hurt], "first_aid_kit", Vector2i(1, 3), {}, {}, {}, {}, {}, {}, {}, {})
+	check(int(b2_ally_hurt["hp"]) == 40, "急救包回復4且不超過上限（38→40）")
+	b2_caster["hp"] = 20
+	Rules.apply_tool(b2_map, b2_caster, [b2_caster], "first_aid_kit", Vector2i(1, 2), {}, {}, {}, {}, {}, {}, {}, {})
+	check(int(b2_caster["hp"]) == 24, "急救包可補自己（20→24）")
+	# 敵AI急救包保守決策：相鄰殘血隊友才補
+	var b2_ai_medic := mk_unit("敵醫護", "enemy", Vector2i(1, 2), ["first_aid_kit"])
+	var b2_ai_hurt := mk_unit("敵傷兵", "enemy", Vector2i(1, 3), [])
+	b2_ai_hurt["hp"] = 10
+	var b2_ai_foe2 := mk_unit("我方2", "ally", Vector2i(6, 2), [])
+	var b2_ai_decision2 := Rules.enemy_tool_decide(b2_map, b2_ai_medic, [b2_ai_medic, b2_ai_hurt, b2_ai_foe2], {}, {}, {}, {})
+	check(String(b2_ai_decision2.get("tool", "")) == "first_aid_kit", "敵AI相鄰殘血隊友用急救包")
+	# ---- 補滿方案加6件：三系武器各11、防具專屬、特殊品數值型 ----
+	var fill_counts := {}
+	for e in Data.ITEMS:
+		var fk := "%s/%s" % [e[2], e[3]]
+		fill_counts[fk] = int(fill_counts.get(fk, 0)) + 1
+	check(int(fill_counts.get("weapon/近戰", 0)) == 11 and int(fill_counts.get("weapon/遠攻", 0)) == 11 and int(fill_counts.get("weapon/輔助", 0)) == 11, "武器三系各11把一列全滿")
+	check(int(fill_counts.get("armor/全", 0)) == 13 and int(fill_counts.get("armor/近戰", 0)) == 7 and int(fill_counts.get("armor/遠攻", 0)) == 1 and int(fill_counts.get("armor/輔助", 0)) == 1, "防具合併22件（全13+重甲7+遠攻專屬1+輔助專屬1）兩列全滿")
+	var fill_archer := Data.make_member({"name": "弓手測", "branch": "遠攻", "job": "弓手", "bg": ""})
+	fill_archer["items"] = []
+	check(Data.can_equip_item(fill_archer, Data.item_by_id("hunter_cloak"), {"hunter_cloak": 1}, [fill_archer]) == "", "獵手斗篷遠攻可裝")
+	check(Data.can_equip_item(fill_archer, Data.item_by_id("priest_robe"), {"priest_robe": 1}, [fill_archer]) == "限輔助職業", "祭司長袍限輔助職業（灰格hover說明）")
+	var fill_healer := Data.make_member({"name": "治療測", "branch": "輔助", "job": "治療師", "bg": ""})
+	fill_healer["items"] = []
+	check(Data.can_equip_item(fill_healer, Data.item_by_id("priest_robe"), {"priest_robe": 1}, [fill_healer]) == "", "祭司長袍輔助可裝")
+	check(Data.can_equip_item(fill_healer, Data.item_by_id("hunter_cloak"), {"hunter_cloak": 1}, [fill_healer]) == "限遠攻職業", "獵手斗篷限遠攻職業")
+	check(int(Data.item_by_id("knight_sword")["fx"]["atk"]) == 8 and int(Data.item_by_id("knight_sword")["fx"]["def"]) == 2 and int(Data.item_by_id("knight_sword")["pool"]) == 3, "騎士劍攻擊+80防禦+20池階3（原型/10）")
+	check(int(Data.item_by_id("element_book")["fx"]["atk"]) == 6 and int(Data.item_by_id("element_book")["fx"]["mp"]) == 10 and int(Data.item_by_id("prayer_book")["pool"]) == 2, "元素法書魔攻+60MP+100池階3、祈禱書池階2")
+	check("first_aid_kit" in Data.GUILD_SUPPLY_ITEMS and "smoke_tool" in Data.GUILD_SUPPLY_ITEMS and Data.GUILD_SUPPLY_ITEMS.size() == 8, "公會補給投石索/木柵板換急救包/煙霧工具（仍8選4）")
+	check(Data.collected_kinds({}) == 7 and Data.collection_target() == 60, "收集目標維持60種（99種池、可計上限91）")
+
+	# ---- 道具方案A第三批（前期供給／掉落8選4／收集60種）----
+	# 公會補給池：8件弱特殊品/工具、池階1-2、全職業、不重複、與原團隊起始不重疊，選4件
+	var b3_supply_ok := Data.GUILD_SUPPLY_ITEMS.size() == 8 and Data.GUILD_SUPPLY_PICKS == 4
+	var b3_seen := {}
+	for iid in Data.GUILD_SUPPLY_ITEMS:
+		var it := Data.item_by_id(iid)
+		if iid in b3_seen or it["kind"] not in ["special", "tool"] or int(it["pool"]) < 1 or int(it["pool"]) > 2 or it["limit"] != "全" or it["basic"]:
+			b3_supply_ok = false
+		b3_seen[iid] = true
+	for iid in ["wind_boots", "magic_spring", "poison_arrow", "mana_stone", "amulet"]:
+		if iid in Data.GUILD_SUPPLY_ITEMS:
+			b3_supply_ok = false
+	check(b3_supply_ok, "公會補給8選4池（弱特殊品/工具、池階1-2、全職業、與起始不重疊）")
+	# 招募者自帶依系別基礎飾品（開頭/城鎮/特殊人才）；原團隊 make_member 不自帶
+	var b3_melee := Data.make_member({"name": "招近", "branch": "近戰", "job": "狂戰", "bg": ""}, true)
+	var b3_ranged := Data.make_member({"name": "招遠", "branch": "遠攻", "job": "元素法師", "bg": ""}, true)
+	var b3_support := Data.make_member({"name": "招輔", "branch": "輔助", "job": "祝福者", "bg": ""}, true)
+	var b3_original := Data.make_member(Flow.ORIGINAL_TEAM[0])
+	check(b3_melee["items"].size() == 3 and "power_bracer" in b3_melee["items"], "近戰招募者自帶力量護腕（武器+防具+飾品）")
+	check("focus_headband" in b3_ranged["items"] and "heal_gloves" in b3_support["items"], "遠攻自帶專注頭巾、輔助自帶治療手套")
+	check(b3_original["items"].size() == 2, "原團隊不重複自帶基礎飾品（起始特殊品另給）")
+	var b3_talent := Data.make_member(Flow.ORLANDO, true)
+	check("power_bracer" in b3_talent["items"] and b3_talent["items"].size() == 3, "特殊人才加入自帶依系別基礎飾品")
+	var b3_new_archer := Data.make_member({"name": "新弓手", "branch": "遠攻", "job": "弓手", "bg": ""}, true)
+	Data.fill_basic_accessories([b3_new_archer], {}, [b3_new_archer])
+	check(b3_new_archer["items"].size() == Data.item_slots(b3_new_archer), "新成員加入基礎飾品補滿本人空格（弓手7格全滿）")
+	# 基礎飾品不計每種上限2：同系兩位招募者同飾品都裝著，第三人庫存0仍可裝
+	var b3_melee2 := Data.make_member({"name": "招近二", "branch": "近戰", "job": "劍士", "bg": ""}, true)
+	var b3_third := Data.make_member({"name": "第三人", "branch": "近戰", "job": "重裝", "bg": ""})
+	check(Data.can_equip_item(b3_third, Data.item_by_id("power_bracer"), {}, [b3_melee, b3_melee2, b3_third]) == "", "基礎飾品不計上限2（兩人已裝同種、庫存0第三人仍可裝）")
+	# 補給確認：進 inventory、自動裝給空格最多者、總裝備件數22（教學戰前就裝得上）
+	var b3_party: Array = []
+	for base in Flow.ORIGINAL_TEAM:
+		b3_party.append(Data.make_member(base))
+	b3_party[0]["items"].append("wind_boots")
+	b3_party[1]["items"].append("magic_spring")
+	b3_party[2]["items"].append("poison_arrow")
+	b3_party[3]["items"] = ["apprentice_heal_staff", "amulet", "mana_stone"]
+	b3_party.append(b3_ranged)
+	b3_party.append(b3_melee)
+	var b3_inv := {"wind_boots": 1, "magic_spring": 1, "poison_arrow": 1, "mana_stone": 1, "amulet": 1}
+	var b3_selected := Data.GUILD_SUPPLY_ITEMS.slice(0, 4)
+	var b3_assigned := Data.grant_guild_supply(b3_party, b3_inv, b3_selected)
+	var b3_equipped_total := 0
+	for m in b3_party:
+		b3_equipped_total += m["items"].size()
+	var b3_assign_ok := b3_assigned.size() == 4
+	for iid in b3_selected:
+		if int(b3_inv.get(iid, 0)) != 1:
+			b3_assign_ok = false
+		var found := false
+		for m in b3_party:
+			if m["name"] == b3_assigned.get(iid, "") and iid in m["items"]:
+				found = true
+		if not found:
+			b3_assign_ok = false
+	check(b3_assign_ok and b3_equipped_total == 22, "公會補給確認進庫存並自動裝備（6人共裝22件）")
+	check(Data.collected_kinds(b3_inv) == 16, "補給後已收集16種（招募基礎飾品不計）")
+	# 收集60判定與舊存檔相容：59種未達成、60種達成（基礎7+非基礎53）
+	var b3_inv59 := {}
+	var b3_inv60 := {}
+	var b3_droppable: Array = []
+	for e in Data.ITEMS:
+		if int(e[4]) >= 1:
+			b3_droppable.append(e[0])
+	for k in range(52):
+		b3_inv59[b3_droppable[k]] = 1
+	for k in range(53):
+		b3_inv60[b3_droppable[k]] = 1
+	check(Data.collected_kinds(b3_inv59) == 59 and not Data.collection_achieved(b3_inv59), "收集59種未達成萬寶收藏家")
+	check(Data.collected_kinds(b3_inv60) == 60 and Data.collection_achieved(b3_inv60), "收集60種達成（舊存檔讀取補發判定）")
+	var b3_wanbao := Data.achievement_def("wanbao")
+	check(String(b3_wanbao["condition"]).contains("60種") and String(b3_wanbao["desc"]).contains("9選4"), "萬寶囊條件與效果文字同步（收集60種、9選4）")
+	# 掉落候選8/9張不重複、已持有1件可再掉第2件、滿2件不掉
+	var b3_rng := RandomNumberGenerator.new()
+	b3_rng.seed = 99
+	var b3_choices := Data.draw_drops(b3_rng, {}, 0, int(Data.drop_spec("main", true)["choices"]))
+	var b3_dup := false
+	for i in range(b3_choices.size()):
+		for j in range(i + 1, b3_choices.size()):
+			if b3_choices[i] == b3_choices[j]:
+				b3_dup = true
+	check(b3_choices.size() == 9 and not b3_dup, "萬寶囊掉落候選9張不重複")
+
+	# 一鍵裝備：只堆數值、機制型/工具不自動選入、不搶他人、系別限制、總分不低於手動組合
+	var ae_party: Array = []
+	for base in Flow.ORIGINAL_TEAM:
+		ae_party.append(Data.make_member(base))
+	var ae_inv := {"mithril_sword": 1, "knight_armor": 1, "calm_heart": 1, "lucky_coin": 1, "tough_necklace": 1, "element_ring": 1, "magic_spring": 1, "trap_tool": 1, "elf_bow": 1, "hawk_bow": 1, "scope": 1, "archer_finger_guard": 1}
+	ae_party[1]["items"] = ["wood_shield", "leather", "mithril_sword"]  # 他人佔用秘銀劍（持有1件）
+	var ae_before_other: Array = ae_party[1]["items"].duplicate()
+	var ae_r := Data.auto_equip_numeric(ae_party[0], ae_inv, ae_party)
+	check("mithril_sword" not in ae_party[0]["items"] and ae_party[1]["items"] == ae_before_other, "一鍵裝備不搶他人已裝備道具")
+	check("magic_spring" not in ae_party[0]["items"] and "trap_tool" not in ae_party[0]["items"], "一鍵裝備機制型特殊品與工具不自動選入")
+	var ae_branch_ok := true
+	for iid in ae_party[0]["items"]:
+		var it0 := Data.item_by_id(iid)
+		if it0["limit"] != "全" and it0["limit"] != "近戰":
+			ae_branch_ok = false
+	check(ae_branch_ok and ae_party[0]["items"].size() <= Data.item_slots(ae_party[0]), "一鍵裝備遵守系別限制與格數")
+	# 手動組合（鐵劍+皮甲+基礎飾品）總分不應高於一鍵結果
+	var ae_manual := ["iron_sword", "leather", "power_bracer", "stamina_belt", "defense_brooch"]
+	var ae_manual_score := 0.0
+	for iid in ae_manual:
+		ae_manual_score += Data.auto_equip_score("近戰", Data.item_by_id(iid))
+	check(float(ae_r["score"]) >= ae_manual_score, "一鍵裝備總分不低於手動組合抽查")
+	check("knight_armor" in ae_party[0]["items"] or "calm_heart" in ae_party[0]["items"], "一鍵裝備選入高數值道具（騎士鎧/殺意之心）")
+	# 遠攻：重甲（近戰限）不可裝、瞄準鏡（機制型）不自動選入
+	var ae_r2 := Data.auto_equip_numeric(ae_party[2], ae_inv, ae_party)
+	check("knight_armor" not in ae_party[2]["items"] and "scope" not in ae_party[2]["items"], "一鍵裝備遠攻不裝重甲、機制型瞄準鏡不自動選入")
+	check("elf_bow" in ae_party[2]["items"] or "hawk_bow" in ae_party[2]["items"], "一鍵裝備遠攻選高攻武器")
+	# 已裝成就道具保留（雙劍士：兩武器不裝防具）
+	var ae_dual := Data.make_member(Flow.ORIGINAL_TEAM[0])
+	ae_dual["items"] = ["dual_swordsman_proof", "iron_sword"]
+	var ae_party2 := [ae_dual]
+	Data.auto_equip_numeric(ae_dual, {"steel_sword": 1, "knight_armor": 1}, ae_party2)
+	var ae_weapons := 0
+	var ae_armors := 0
+	for iid in ae_dual["items"]:
+		if Data.item_by_id(iid)["kind"] == "weapon":
+			ae_weapons += 1
+		elif Data.item_by_id(iid)["kind"] == "armor":
+			ae_armors += 1
+	check("dual_swordsman_proof" in ae_dual["items"] and ae_weapons == 2 and ae_armors == 0, "一鍵裝備保留已裝成就道具並照其規則（雙武器不裝防具）")
+
+	# 道具表排序：各分區池階低在前（上列左邊）、高在後；成就道具順序不動
+	var sort_sections := [["weapon", "近戰", 11], ["weapon", "遠攻", 11], ["weapon", "輔助", 11], ["armor", "", 22], ["special", "", 33], ["tool", "", 11]]
+	for sec in sort_sections:
+		var sids := Data.item_table_ids(sec[0], sec[1])
+		var mono := sids.size() == int(sec[2])
+		for i in range(1, sids.size()):
+			if int(Data.item_by_id(sids[i])["pool"]) < int(Data.item_by_id(sids[i - 1])["pool"]):
+				mono = false
+		check(mono, "道具表排序池階低到高：%s%s（%d件）" % [sec[0], sec[1], sids.size()])
+	check(Data.item_table_ids("special", "")[0] in Data.BASIC_ACCESSORIES, "特殊品第一格為池階0基礎飾品")
+	check(int(Data.item_by_id(Data.item_table_ids("armor", "")[0])["pool"]) == 0 and int(Data.item_by_id(Data.item_table_ids("armor", "")[-1])["pool"]) == 5, "防具首格池階0、末格池階5")
+	check(Data.ACHIEVEMENT_ITEMS[0] == "iron_wall_emblem" and Data.ACHIEVEMENT_ITEMS[-1] == "strongest_firepower", "成就道具順序不動")
+
+	# ---- 輔助被動替換（2026-12-25）：祝福擴散／詛咒汲取／治療餘韻 ----
+	var sp_map := [".........", ".........", ".........", ".........", "........."]
+	# 祝福擴散：主目標全幅2回合（祝福符3）、相鄰隊友半幅1回合不吃祝福符；敵人不受惠
+	var sp_caster := mk_unit("祝福", "ally", Vector2i(2, 2), ["bless_talisman"])
+	sp_caster["job"] = "祝福者"; sp_caster["passives"] = ["passive_rock"]; sp_caster["mp"] = 36; sp_caster["max_mp"] = 36
+	var sp_main := mk_unit("主目標", "ally", Vector2i(3, 2), [])
+	var sp_adj := mk_unit("相鄰", "ally", Vector2i(3, 3), [])
+	var sp_foe := mk_unit("敵", "enemy", Vector2i(4, 2), [])
+	var sp_units := [sp_caster, sp_main, sp_adj, sp_foe]
+	check(sp_adj in Rules.bless_spread_units(sp_caster, sp_main, sp_units) and sp_foe not in Rules.bless_spread_units(sp_caster, sp_main, sp_units) and sp_main not in Rules.bless_spread_units(sp_caster, sp_main, sp_units), "祝福擴散預覽受惠者（相鄰隊友、不含主目標/敵人）")
+	var sp_res := Rules.apply_skill(sp_map, sp_caster, sp_main, sp_units, "inspire", null, 0)
+	check(Rules.buff_amount(sp_main, "atk") == 3 and int(sp_main["atk_up_turns"]) == 3, "祝福擴散主目標全幅、祝福符延長")
+	check(Rules.buff_amount(sp_adj, "atk") == 1 and int(sp_adj["atk_up_turns"]) == 1, "祝福擴散相鄰半幅1回合、不吃祝福符")
+	check(Rules.buff_amount(sp_foe, "atk") == 0, "祝福擴散敵人不受惠")
+	var sp_spread_text := false
+	for e in sp_res["effects"]:
+		if String(e["text"]).begins_with("擴散"):
+			sp_spread_text = true
+	check(sp_spread_text, "祝福擴散飄字")
+	# 沒裝被動不擴散
+	sp_caster["passives"] = []
+	var sp_adj2 := mk_unit("相鄰2", "ally", Vector2i(3, 1), [])
+	sp_units.append(sp_adj2)
+	Rules.apply_skill(sp_map, sp_caster, sp_main, sp_units, "aegis_blessing", null, 0)
+	check(Rules.buff_amount(sp_adj2, "def") == 0 and Rules.buff_amount(sp_main, "def") == 4, "沒裝祝福擴散不擴散")
+	# 詛咒汲取：單體5%、毒霧多人上限10%、衰弱只算施放當下
+	var cd_caster := mk_unit("詛咒", "ally", Vector2i(2, 2), [])
+	cd_caster["job"] = "詛咒師"; cd_caster["passives"] = ["passive_regen"]; cd_caster["mp"] = 50; cd_caster["max_mp"] = 100
+	var cd_foe := mk_unit("敵1", "enemy", Vector2i(4, 2), [])
+	var cd_units := [cd_caster, cd_foe]
+	var cd_res := Rules.apply_skill(sp_map, cd_caster, cd_foe, cd_units, "weaken", null, 0)
+	# 弱化MP5：50-5+5(上限100的5%)=50
+	check(int(cd_caster["mp"]) == 50, "詛咒汲取單體回MP上限5%")
+	var cd_drain_text := false
+	for e in cd_res["effects"]:
+		if String(e["text"]).begins_with("汲取MP"):
+			cd_drain_text = true
+	check(cd_drain_text, "詛咒汲取飄字")
+	# 毒霧打3人：回上限10%封頂（毒霧MP13）
+	var cd_f1 := mk_unit("敵2", "enemy", Vector2i(5, 2), [])
+	var cd_f2 := mk_unit("敵3", "enemy", Vector2i(4, 1), [])
+	var cd_f3 := mk_unit("敵4", "enemy", Vector2i(4, 3), [])
+	cd_caster["mp"] = 50
+	Rules.apply_skill(sp_map, cd_caster, cd_caster, [cd_caster, cd_f1, cd_f2, cd_f3], "poison_fog", null, 0, Vector2i(4, 2))
+	check(int(cd_caster["mp"]) == 50 - 13 + 10, "詛咒汲取毒霧多人單次最多10%")
+	# 衰弱領域：區域內2人回10%，之後走進來的不再回（汲取只在施放結算）
+	cd_caster["mp"] = 50
+	var cd_zones := {}
+	var cd_dres := Rules.apply_skill(sp_map, cd_caster, cd_caster, [cd_caster, cd_f1, cd_f2], "decay_field", null, 0, Vector2i(4, 2), {}, {}, {}, {}, {}, {}, cd_zones)
+	# 衰弱MP36：50-36+10=24
+	check(int(cd_caster["mp"]) == 24, "詛咒汲取衰弱領域算施放當下敵人數")
+	# 沒裝被動不回
+	cd_caster["passives"] = []; cd_caster["mp"] = 50
+	Rules.apply_skill(sp_map, cd_caster, cd_foe, cd_units, "slow_curse", null, 0)
+	check(int(cd_caster["mp"]) == 50 - 8, "沒裝詛咒汲取不回MP")
+	# 治療餘韻：溢出50%轉相鄰HP比例最低隊友；範圍治療不觸發；血怒減半先結算
+	var he_caster := mk_unit("治療", "ally", Vector2i(2, 2), [])
+	he_caster["job"] = "治療師"; he_caster["healer"] = true; he_caster["passives"] = ["passive_burn_resist"]; he_caster["atk"] = 20; he_caster["mp"] = 50; he_caster["max_mp"] = 50
+	var he_main := mk_unit("主目標", "ally", Vector2i(3, 2), [])
+	he_main["hp"] = 38; he_main["max_hp"] = 40
+	var he_low := mk_unit("最殘", "ally", Vector2i(3, 3), [])
+	he_low["hp"] = 10; he_low["max_hp"] = 40
+	var he_mid := mk_unit("次殘", "ally", Vector2i(3, 1), [])
+	he_mid["hp"] = 20; he_mid["max_hp"] = 40
+	var he_units := [he_caster, he_main, he_low, he_mid]
+	check(Rules.heal_echo_target(he_caster, he_main, he_units) == he_low, "治療餘韻預覽受惠者（相鄰HP比例最低）")
+	# 治療量=20+6=26，主目標只缺2，溢出24，餘韻12給最殘
+	var he_res := Rules.apply_skill(sp_map, he_caster, he_main, he_units, "heal", null, 0)
+	check(int(he_main["hp"]) == 40 and int(he_low["hp"]) == 22 and int(he_mid["hp"]) == 20, "治療餘韻溢出50%轉最殘隊友")
+	var he_echo_text := false
+	for e in he_res["effects"]:
+		if String(e["text"]).begins_with("餘韻"):
+			he_echo_text = true
+	check(he_echo_text, "治療餘韻飄字")
+	# 無溢出不觸發；範圍治療不觸發
+	he_main["hp"] = 10; he_low["hp"] = 10
+	Rules.apply_skill(sp_map, he_caster, he_main, he_units, "heal", null, 0)
+	check(int(he_main["hp"]) == 36 and int(he_low["hp"]) == 10, "治療無溢出餘韻不觸發")
+	he_main["hp"] = 39; he_low["hp"] = 10
+	Rules.apply_skill(sp_map, he_caster, he_caster, he_units, "cross_heal", null, 0, Vector2i(3, 2))
+	check(int(he_low["hp"]) > 10 and int(he_main["hp"]) == 40, "範圍治療正常回復（餘韻不另觸發）")
+	# 血怒減半先結算：治療量26減半13，主目標缺2溢出11，餘韻5
+	he_main["hp"] = 38; he_main["blood_rage_turns"] = 2; he_low["hp"] = 10; he_mid["hp"] = 40; he_caster["mp"] = 50
+	Rules.apply_skill(sp_map, he_caster, he_main, he_units, "heal", null, 0)
+	check(int(he_main["hp"]) == 40 and int(he_low["hp"]) == 15, "治療餘韻血怒減半先結算")
+	he_main["blood_rage_turns"] = 0
+	# 舊效果移除：燃燒格照常受傷（原燃燒耐性ID已換治療餘韻）
+	var sp_burn_unit := mk_unit("站火", "ally", Vector2i(1, 1), [])
+	sp_burn_unit["passives"] = ["passive_burn_resist"]
+	var burn_res := Rules.tick_burning([sp_burn_unit], {Vector2i(1, 1): {"turns": 2, "stacks": 1}})
+	check(int(sp_burn_unit["hp"]) < 30, "舊燃燒耐性效果移除（站燃燒格受傷）")
+
 
 	if failures == 0:
 		print("ALL TESTS PASSED")

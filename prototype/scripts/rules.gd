@@ -49,15 +49,16 @@ static func move_range(map_rows: Array, unit: Dictionary, units: Array, walls: D
 			if occupied.has(nxt) and occupied[nxt] != unit["team"]:
 				continue
 			var step_cost := 1 if on_ice else int(t["cost"])
-			if String(t["name"]) == "森林" and ("passive_forest_walk" in unit.get("passives", []) or "passive_terrain_free" in unit.get("passives", []) or is_terrain_free(unit)):
+			# 旅行斗篷：森林地形移動不加倍；風行羽翼：森林等特殊地形加倍成本皆不受影響
+			if String(t["name"]) == "森林" and ("passive_forest_walk" in unit.get("passives", []) or "passive_terrain_free" in unit.get("passives", []) or is_terrain_free(unit) or "travel_cloak" in unit.get("items", []) or "wind_wings" in unit.get("items", [])):
 				step_cost = 1 # 獵場：我方移動不受地形成本影響
 			# 泥濘（天雨箭）：移動成本+1，敵我皆受影響；「地形適應」抵銷此加成
 			# （解讀待確認：「林間行者」只抵森林成本、不抵泥濘，見 SKILLS.md 實作進度）
-			if muddy.has(nxt) and "passive_terrain_free" not in unit.get("passives", []) and not is_terrain_free(unit):
+			if muddy.has(nxt) and "passive_terrain_free" not in unit.get("passives", []) and not is_terrain_free(unit) and "wind_wings" not in unit.get("items", []):
 				step_cost += 1
 			# 凍結地面（冰凍裝置工具）：地面結冰難走、移動成本+1（水面冰面成本1不套）；
 			# 地形適應／獵場地形自由抵銷（比照泥濘，解讀待確認）
-			if frozen.has(nxt) and not on_ice and "passive_terrain_free" not in unit.get("passives", []) and not is_terrain_free(unit):
+			if frozen.has(nxt) and not on_ice and "passive_terrain_free" not in unit.get("passives", []) and not is_terrain_free(unit) and "wind_wings" not in unit.get("items", []):
 				step_cost += 1
 			var nc: int = cost[cur] + step_cost
 			if nc > budget:
@@ -91,13 +92,15 @@ static func _adjacent_terrain(map_rows: Array, pos: Vector2i, terrain_name: Stri
 	return false
 
 ## 傷害公式【已定】：傷害＝攻擊總值－防禦總值，最低保底為攻擊總值的 10%（無條件進位、至少 1）。
-## 攻擊總值含被動等地形／狀態加成；防禦總值含地形防禦、岩壁掩護與守勢加成。
+## 攻擊總值含被動等地形／狀態加成；防禦總值含地形防禦與守勢加成。
 static func attack_total(map_rows: Array, attacker: Dictionary) -> int:
 	var atk_bonus := 0
 	var ap: Array = attacker.get("passives", [])
 	var at := terrain_at(map_rows, attacker["pos"])
 	if "passive_grass_wind" in ap and not at.is_empty() and String(at["name"]) == "草地":
 		atk_bonus += 2
+	if "hunter_badge" in attacker.get("items", []) and not at.is_empty() and String(at["name"]) == "森林":
+		atk_bonus += 2 # 獵人徽章：站在森林格額外攻擊+20（原型+2；基礎攻擊+20在道具數值）
 	if "passive_water" in ap and _adjacent_terrain(map_rows, attacker["pos"], "水域"):
 		atk_bonus += 3
 	if "passive_lowhp" in ap and int(attacker["hp"]) * 10 < int(attacker["max_hp"]) * 3:
@@ -127,7 +130,7 @@ static func blood_rage_bonus(unit: Dictionary) -> int:
 static func is_blood_raging(unit: Dictionary) -> bool:
 	return int(unit.get("blood_rage_turns", 0)) > 0
 
-## 血怒期間受到的治療減半（無條件進位、至少1；只套治療，不套逆境回復等被動回復）
+## 血怒期間受到的治療減半（無條件進位、至少1；只套治療，不套被動回復）
 static func heal_received(unit: Dictionary, amount: int) -> int:
 	if amount <= 0:
 		return 0
@@ -135,11 +138,9 @@ static func heal_received(unit: Dictionary, amount: int) -> int:
 
 static func defense_total(map_rows: Array, defender: Dictionary, decay_zones: Dictionary = {}, scorched: Dictionary = {}) -> int:
 	var t := terrain_at(map_rows, defender["pos"])
-	# 焦土（隕石）：地形防禦加成消失（森林+2 不計；岩壁掩護被動仍計）
+	# 焦土（隕石）：地形防禦加成消失（森林+2 不計）
 	var terrain_def := 0 if scorched.has(defender["pos"]) else int(t.get("def", 0))
 	var total: int = int(defender["def"]) + terrain_def
-	if "passive_rock" in defender.get("passives", []) and _adjacent_terrain(map_rows, defender["pos"], "岩石"):
-		total += 3
 	if bool(defender.get("stance", false)):
 		total += STANCE_DEF_BONUS
 	if is_immovable(defender):
@@ -392,6 +393,7 @@ static func tick_debuffs(units: Array, team: String) -> Array:
 			u["poison_turns"] = 0
 			u["silence_turns"] = 0
 			u["confused_turns"] = 0
+	effects.append_array(collect_phoenix_effects(units))
 	return effects
 
 ## 毒霧十字內敵人（只毒敵人，隊友十字內不受影響；隱匿者仍被範圍波及）
@@ -532,7 +534,7 @@ static func dense_fog_center_tiles(map_rows: Array, unit: Dictionary, units: Arr
 static func apply_dense_fog(map_rows: Array, caster: Dictionary, center: Vector2i, fog_zones: Dictionary) -> void:
 	for p in blast_cross_tiles(map_rows, center):
 		var cur: Dictionary = fog_zones.get(p, {"turns": 0, "team": caster["team"]})
-		cur["turns"] = maxi(int(cur["turns"]), DENSE_FOG_TURNS)
+		cur["turns"] = maxi(int(cur["turns"]), DENSE_FOG_TURNS + earth_heart_bonus(caster)) # 大地之心：濃霧持續+1
 		cur["team"] = caster["team"]
 		fog_zones[p] = cur
 
@@ -671,6 +673,113 @@ static func has_shield(unit: Dictionary) -> bool:
 static func apply_shield(unit: Dictionary) -> void:
 	unit["shield_turns"] = maxi(int(unit.get("shield_turns", 0)), SHIELD_TURNS)
 
+## ---- 道具方案A第一批（2026-12-25）：補齊說明寫了但未接的效果 ----
+## 數值以 ITEMS.md／data.gd 說明為準，原型尺度為設計尺度÷10（移動／百分比不放大）。
+## 解讀（待使用者確認）：毒箭／火焰箭／吸血鬼牙只觸發於主動普通攻擊（技能／反擊不觸發，
+## 避免範圍技能全體附毒吸血）；共鳴石只觸發於主動治療（普治／治療技能／範圍治療，
+## 圖騰／聖光／道具自回復不觸發）；時之沙漏攻擊後再移動用完整移動力、每場一次，
+## 與側步同次攻擊不疊加（側步優先、沙漏保留到之後的攻擊）；影行衣只影響敵AI普通攻擊
+## 選目標評分（玩家手動選目標／技能決策不受影響）；大地之心與專精加強持續+1可疊加。
+const POISON_ARROW_DAMAGE := 4 # 毒箭中毒每回合（設計40）
+const POISON_ARROW_TURNS := 3
+const POISON_ARROW_DAMAGE_PRO := 6 # 弓手／遊俠專精加強（設計60）
+const POISON_ARROW_TURNS_PRO := 4
+const LIFE_STAFF_REGEN := 3 # 生命之杖每回合回復自身HP（設計30）
+const SHADOW_CLOTH_AI_PENALTY := 50 # 影行衣森林格敵AI選目標扣分（約5點傷害的價值；擊殺加分100仍可蓋過）
+
+static func has_item(unit: Dictionary, item_id: String) -> bool:
+	return item_id in unit.get("items", [])
+
+## 大地之心：自己施放／佈置的地形、障礙物與陷阱持續+1回合（牆／陷阱／燃燒／凍結／
+## 泥濘／焦土／衰弱領域／聖光領域／濃霧／路障／治療圖騰皆計；人身狀態不計）
+static func earth_heart_bonus(caster: Dictionary) -> int:
+	return 1 if has_item(caster, "earth_heart") else 0
+
+## 道具每回合回復：該隊回合開始結算（畫面層在敵我回合開始各呼叫一次）。
+## 神奇泉水HP上限5%／清泉瓶2.5%／生命之杖固定3；魔力石MP上限5%／微光魔石2.5%
+## （與自然回復10%疊加）。被動回復不吃血怒治療減半。
+## 百分比無條件捨去、至少1（比照 MP 自然回復）；多件不同道具可疊加。
+static func item_turn_start(units: Array, team: String) -> Array:
+	var effects: Array = []
+	for u in units:
+		if String(u.get("team", "")) != team or int(u.get("hp", 0)) <= 0:
+			continue
+		var hp_gain := 0
+		var hp_label := ""
+		if has_item(u, "magic_spring"):
+			hp_gain += maxi(1, int(u.get("max_hp", 0)) * 5 / 100)
+			hp_label = "神奇泉水"
+		if has_item(u, "clear_spring"):
+			hp_gain += maxi(1, int(u.get("max_hp", 0)) * 25 / 1000)
+			hp_label = "清泉瓶" if hp_label == "" else hp_label + "＋清泉瓶"
+		if has_item(u, "life_staff"):
+			hp_gain += LIFE_STAFF_REGEN
+			hp_label = "生命之杖" if hp_label == "" else hp_label + "＋生命之杖"
+		if hp_gain > 0:
+			var healed := mini(hp_gain, int(u.get("max_hp", 0)) - int(u["hp"]))
+			if healed > 0:
+				u["hp"] = int(u["hp"]) + healed
+				effects.append({"unit": u, "text": "+%d %s" % [healed, hp_label], "kind": "heal"})
+		var mp_gain := 0
+		var mp_label := ""
+		if has_item(u, "mana_stone"):
+			mp_gain += maxi(1, int(u.get("max_mp", 0)) * 5 / 100)
+			mp_label = "魔力石"
+		if has_item(u, "dim_mana_stone"):
+			mp_gain += maxi(1, int(u.get("max_mp", 0)) * 25 / 1000)
+			mp_label = "微光魔石" if mp_label == "" else mp_label + "＋微光魔石"
+		if mp_gain > 0:
+			var gained := mini(mp_gain, int(u.get("max_mp", 0)) - int(u.get("mp", 0)))
+			if gained > 0:
+				u["mp"] = int(u.get("mp", 0)) + gained
+				effects.append({"unit": u, "text": "+%d MP %s" % [gained, mp_label], "kind": "status"})
+	return effects
+
+## 共鳴石：被主動治療（實際回復>0）時額外回復 MP 上限10%（設計未寫數值，2026-12-25
+## 定為10%＝一回合自然回復量，待平衡；無條件捨去、至少1）。就地加 MP，回傳實際回復量。
+static func resonance_mp_gain(unit: Dictionary, healed_amount: int) -> int:
+	if healed_amount <= 0 or int(unit.get("hp", 0)) <= 0 or not has_item(unit, "resonance_stone"):
+		return 0
+	var gain := mini(maxi(1, int(unit.get("max_mp", 0)) / 10), int(unit.get("max_mp", 0)) - int(unit.get("mp", 0)))
+	if gain > 0:
+		unit["mp"] = int(unit.get("mp", 0)) + gain
+	return maxi(0, gain)
+
+## 時之沙漏：移動+1（道具數值）＋每場一次攻擊後可再移動（完整移動力，
+## 地形費用／定身／緩速照 move_range 規則）。hourglass_used 每場重置（新單位字典）。
+static func hourglass_available(unit: Dictionary) -> bool:
+	return has_item(unit, "hourglass") and not bool(unit.get("hourglass_used", false)) and int(unit.get("hp", 0)) > 0
+
+static func consume_hourglass(unit: Dictionary) -> bool:
+	if not hourglass_available(unit):
+		return false
+	unit["hourglass_used"] = true
+	return true
+
+static func hourglass_tiles(map_rows: Array, unit: Dictionary, units: Array, walls: Dictionary = {}, muddy: Dictionary = {}, frozen: Dictionary = {}) -> Dictionary:
+	return move_range(map_rows, unit, units, walls, muddy, frozen)
+
+## 敵AI時之沙漏退開落點：再移動範圍內離最近敵人最遠（比照側步退開）
+static func hourglass_retreat_tile(map_rows: Array, unit: Dictionary, units: Array, walls: Dictionary = {}, muddy: Dictionary = {}, frozen: Dictionary = {}) -> Vector2i:
+	return _retreat_tile_from(hourglass_tiles(map_rows, unit, units, walls, muddy, frozen), map_rows, unit, units)
+
+## 影行衣：站在森林格時較不易被敵AI選為普通攻擊目標（評分扣分、靠近目標距離+2；
+## 不是免疫，唯一目標／可擊殺時仍會被打）。data.gd 說明為準（ITEMS.md 原寫受遠攻-20%已同步）。
+static func shadow_cloth_active(map_rows: Array, unit: Dictionary) -> bool:
+	if not has_item(unit, "shadow_cloth") or map_rows.is_empty():
+		return false
+	var t := terrain_at(map_rows, unit["pos"])
+	return not t.is_empty() and String(t["name"]) == "森林"
+
+## 鳳凰羽毛觸發飄字收集：deal_damage 倒地站起時標記，結算函式回傳 effects 前呼叫
+static func collect_phoenix_effects(units: Array) -> Array:
+	var effects: Array = []
+	for u in units:
+		if bool(u.get("phoenix_just_triggered", false)):
+			u["phoenix_just_triggered"] = false
+			effects.append({"unit": u, "text": "鳳凰羽毛！HP %d" % int(u["hp"]), "kind": "heal"})
+	return effects
+
 ## 統一傷害入口：有護盾整次吸收（護盾消失、HP不變）回傳 true，否則扣 HP 回傳 false。
 ## amount<=0 不消耗護盾。呼叫端據回傳決定飄字（「護盾吸收！」）與隱匿打破。
 static func deal_damage(unit: Dictionary, amount: int) -> bool:
@@ -680,6 +789,15 @@ static func deal_damage(unit: Dictionary, amount: int) -> bool:
 		unit["shield_turns"] = 0
 		return true
 	unit["hp"] = maxi(0, int(unit["hp"]) - amount)
+	# 鳳凰羽毛：一場戰鬥中倒地時自動以 HP 上限20% 站起一次（無條件捨去、至少1；
+	# 比照蘇生清除負面狀態與隱匿，增益保留）。所有傷害走此入口，陷阱／燃燒／中毒
+	# tick 致死同樣觸發；修羅場 HP 降至1 非倒地、不觸發。
+	if int(unit["hp"]) <= 0 and has_item(unit, "phoenix_feather") and not bool(unit.get("phoenix_used", false)):
+		unit["phoenix_used"] = true
+		unit["phoenix_just_triggered"] = true
+		unit["hp"] = maxi(1, int(unit.get("max_hp", 1)) / 5)
+		cleanse_negative(unit, 99)
+		clear_hidden(unit)
 	return false
 
 ## 祝福增益（鼓舞／疾風祝福／鐵壁祝福）：攻擊／移動／防禦提升狀態，
@@ -704,6 +822,79 @@ static func apply_buff(unit: Dictionary, kind: String, amount: int, turns: int =
 static func bless_bonus_turns(caster: Dictionary) -> int:
 	return 1 if "bless_talisman" in caster.get("items", []) else 0
 
+## 輔助專用被動（2026-12-25 替換，沿用原ID）：祝福擴散 passive_rock／
+## 詛咒汲取 passive_regen／治療餘韻 passive_burn_resist。舊岩壁掩護／
+## 逆境回復／燃燒耐性效果移除，舊存檔已裝者直接換成新效果、不卸下。
+
+## 祝福擴散受惠者：目標相鄰存活隊友（含施放者本人，不含主目標）。
+## 施放者沒裝被動回空陣列（hover 預覽與結算共用）。
+static func bless_spread_units(caster: Dictionary, target: Dictionary, units: Array) -> Array:
+	var out: Array = []
+	if "passive_rock" not in caster.get("passives", []):
+		return out
+	for u in units:
+		if int(u["hp"]) > 0 and u["team"] == target["team"] and u != target and manhattan(u["pos"], target["pos"]) == 1:
+			out.append(u)
+	return out
+
+## 祝福擴散結算：相鄰隊友獲相同增益、幅度減半（無條件捨去、至少1）、
+## 持續1回合；祝福符只延長主目標，擴散不吃。回傳飄字 effects。
+static func bless_spread_effects(caster: Dictionary, target: Dictionary, units: Array, kind: String, amount: int, label: String) -> Array:
+	var effects: Array = []
+	var half := maxi(1, amount / 2)
+	for u in bless_spread_units(caster, target, units):
+		apply_buff(u, kind, half, 1)
+		effects.append({"unit": u, "text": "擴散 %s+%d" % [label, half], "kind": "status"})
+	return effects
+
+## 詛咒汲取：施放減益每影響1名敵人回復MP上限5%、單次最多10%
+## （無條件捨去、至少1；不超過MP上限）。affected 為施放當下受影響
+## 敵人數（衰弱領域只算當下區域內，之後走進來的不回）。回傳飄字。
+static func curse_drain_effects(caster: Dictionary, affected: int) -> Array:
+	var effects: Array = []
+	if "passive_regen" not in caster.get("passives", []) or affected <= 0:
+		return effects
+	var pct := mini(affected, 2) * 5
+	var gain := mini(maxi(1, int(caster.get("max_mp", 0)) * pct / 100), int(caster.get("max_mp", 0)) - int(caster.get("mp", 0)))
+	if gain > 0:
+		caster["mp"] = int(caster.get("mp", 0)) + gain
+		effects.append({"unit": caster, "text": "汲取MP +%d" % gain, "kind": "status"})
+	return effects
+
+## 治療餘韻受惠者：目標相鄰、HP比例最低的受傷隊友（不含主目標；
+## 同比例取 units 順序第一名）。沒裝被動或無受傷相鄰隊友回空字典
+## （hover 預覽與結算共用）。
+static func heal_echo_target(caster: Dictionary, target: Dictionary, units: Array) -> Dictionary:
+	var best: Dictionary = {}
+	if "passive_burn_resist" not in caster.get("passives", []):
+		return best
+	for u in units:
+		if int(u["hp"]) > 0 and int(u["hp"]) < int(u["max_hp"]) and u["team"] == target["team"] and u != target and manhattan(u["pos"], target["pos"]) == 1:
+			if best.is_empty() or float(u["hp"]) / float(u["max_hp"]) < float(best["hp"]) / float(best["max_hp"]):
+				best = u
+	return best
+
+## 治療餘韻結算：單體治療溢出量50%（無條件捨去）轉給受惠者；
+## 受惠者血怒治療減半照常套用、回復不超過上限；共鳴石照常觸發。
+## 範圍治療／聖光領域不呼叫此函式。回傳飄字 effects。
+static func heal_echo_effects(caster: Dictionary, target: Dictionary, units: Array, overflow: int) -> Array:
+	var effects: Array = []
+	var echo_amount := overflow / 2
+	if echo_amount <= 0:
+		return effects
+	var recipient := heal_echo_target(caster, target, units)
+	if recipient.is_empty():
+		return effects
+	var amount := mini(heal_received(recipient, echo_amount), int(recipient["max_hp"]) - int(recipient["hp"]))
+	if amount <= 0:
+		return effects
+	recipient["hp"] = int(recipient["hp"]) + amount
+	effects.append({"unit": recipient, "text": "餘韻 +%d" % amount, "kind": "heal"})
+	var resonance_gain := resonance_mp_gain(recipient, amount)
+	if resonance_gain > 0:
+		effects.append({"unit": recipient, "text": "+%d MP 共鳴" % resonance_gain, "kind": "status"})
+	return effects
+
 ## 自 buff 四招（怒吼狂戰1／側步劍士2／瞄準弓手1／疾走遊俠1）【2026-12-20 已定】：
 ## 不佔行動、每人每回合限用一招（self_buff_used，該隊回合開始 reset_self_buff_turn
 ## 重置；再行動不重置，同一回合仍限一招，解讀待確認；蘇生復活者本回合不可用，
@@ -717,8 +908,8 @@ static func bless_bonus_turns(caster: Dictionary) -> int:
 ## 防禦下降有代價）；疾走／瞄準／側步只到施放者所屬隊伍本回合結束
 ## （expire_self_buff_end_turn），瞄準／側步本回合沒攻擊就消失、不留到下回合。
 ## 祝福符只加增益技能持續，自 buff 為本回合制、不適用（不延長）；四招無對應
-## 專精加強道具（ITEMS.md 查無）。時之沙漏「每場一次攻擊後可再移動」尚未實作
-## （目前只有移動+1），與側步的疊加關係待其實作時再定（傾向取較大不疊加）。
+## 專精加強道具（ITEMS.md 查無）。時之沙漏「每場一次攻擊後可再移動」已實作
+## （2026-12-25，見道具方案A第一批）：與側步同次攻擊不疊加，側步優先、沙漏保留。
 const SELF_BUFF_SKILLS := ["roar", "sidestep", "aim", "sprint"]
 const ROAR_ATK := 4
 const ROAR_DEF_DOWN := 3
@@ -780,9 +971,12 @@ static func sidestep_tiles(map_rows: Array, unit: Dictionary, units: Array, wall
 ## 敵AI側步退開落點：額外移動範圍內離最近敵人最遠的格（同距離取地形防禦高者）；
 ## 沒有比原地更遠的落點回原位置（不亂退）
 static func sidestep_retreat_tile(map_rows: Array, unit: Dictionary, units: Array, walls: Dictionary = {}, muddy: Dictionary = {}, frozen: Dictionary = {}) -> Vector2i:
+	return _retreat_tile_from(sidestep_tiles(map_rows, unit, units, walls, muddy, frozen), map_rows, unit, units)
+
+static func _retreat_tile_from(tiles: Dictionary, map_rows: Array, unit: Dictionary, units: Array) -> Vector2i:
 	var best: Vector2i = unit["pos"]
 	var best_score := -9999
-	for p in sidestep_tiles(map_rows, unit, units, walls, muddy, frozen).keys():
+	for p in tiles.keys():
 		var nd := 9999
 		for e in units:
 			if e["team"] != unit["team"] and int(e["hp"]) > 0:
@@ -932,14 +1126,14 @@ static func meteor_units(map_rows: Array, caster: Dictionary, units: Array, cent
 
 ## 把 hit_tiles 中的可通行非牆格變焦土，回傳新的 scorched（不改原字典）；
 ## 水域／岩石本無防禦加成不變焦土，與燃燒／泥濘並存互不消除，刷新不疊加。
-static func apply_scorched(map_rows: Array, hit_tiles: Array, scorched: Dictionary, walls: Dictionary = {}) -> Dictionary:
+static func apply_scorched(map_rows: Array, hit_tiles: Array, scorched: Dictionary, walls: Dictionary = {}, bonus_turns: int = 0) -> Dictionary:
 	var result := scorched.duplicate(true)
 	for p in hit_tiles:
 		var terr := terrain_at(map_rows, p)
 		if terr.is_empty() or not terr["passable"] or walls.has(p):
 			continue
 		var cur: Dictionary = result.get(p, {"turns": 0})
-		cur["turns"] = maxi(int(cur["turns"]), SCORCHED_TURNS)
+		cur["turns"] = maxi(int(cur["turns"]), SCORCHED_TURNS + bonus_turns) # bonus：大地之心+1
 		result[p] = cur
 	return result
 
@@ -974,8 +1168,8 @@ static func wall_width(caster: Dictionary) -> int:
 	return 5 if "barricade_tool" in caster.get("items", []) else 3
 
 static func wall_turns(caster: Dictionary) -> int:
-	# 路障工具專精加強：城牆／土牆持續+1回合（2→3）
-	return 3 if "barricade_tool" in caster.get("items", []) else 2
+	# 路障工具專精加強：城牆／土牆持續+1回合（2→3）；大地之心再+1（可疊加）
+	return (3 if "barricade_tool" in caster.get("items", []) else 2) + earth_heart_bonus(caster)
 
 ## 是否為擋直線射擊的牆（只有城牆；土牆／路障只擋移動）
 static func is_shooting_wall(walls: Dictionary, pos: Vector2i) -> bool:
@@ -1130,7 +1324,11 @@ static func counter_damage(map_rows: Array, defender: Dictionary, attacker: Dict
 ## amount 由呼叫端算好（普通攻擊／技能／Boss 大招皆可，暴擊倍率已含在 amount 內，
 ## crit 只決定飄字標示）；回傳 effects 供畫面飄字。
 ## 反擊可暴擊（傳入 rng 時依反擊者暴擊率判定）；反擊與反傷本身不再觸發任何反擊／反傷。
-static func resolve_attack(map_rows: Array, attacker: Dictionary, defender: Dictionary, amount: int, rng: RandomNumberGenerator = null, crit: bool = false, walls: Dictionary = {}, decay_zones: Dictionary = {}, scorched: Dictionary = {}) -> Array:
+## 毒箭／火焰箭／吸血鬼牙在此觸發（主動普通攻擊限定）：附毒／點燃作用實際承受者
+## （掩護者吃箭），護盾吸收仍附毒點燃（附加效果照常）但吸血以實際HP傷害計、吸收為0；
+## 火焰箭點燃承受者腳下格（草地3回合可疊加／森林只燒命中格1回合，大地之心+1），
+## burning 字典就地更新（畫面層持有同一字典）。鳳凰羽毛站起者不吃本次附毒。
+static func resolve_attack(map_rows: Array, attacker: Dictionary, defender: Dictionary, amount: int, rng: RandomNumberGenerator = null, crit: bool = false, walls: Dictionary = {}, decay_zones: Dictionary = {}, scorched: Dictionary = {}, burning: Dictionary = {}) -> Array:
 	var effects: Array = []
 	attacker["aim_pending"] = false # 瞄準：下一次主動攻擊消耗（反擊者 aim 不在此消耗）
 	break_hidden_on_attack(attacker, effects) # 普通攻擊解除自己的隱匿（持續到攻擊為止）
@@ -1144,12 +1342,36 @@ static func resolve_attack(map_rows: Array, attacker: Dictionary, defender: Dict
 		amount += marked_bonus(attacker, defender) # 標記加成只打在被標記者本人，掩護者不吃
 	# 護盾（庇護）：最終傷害整次吸收（含暴擊）；被吸收仍算命中，
 	# 反擊／荊棘照常觸發，隱匿不打破（未受傷害）
+	var defender_hp_before := int(defender["hp"])
 	var absorbed := deal_damage(defender, amount)
 	if absorbed:
 		effects.append({"unit": defender, "text": "護盾吸收！", "kind": "status", "absorbed": true})
 	else:
 		effects.append({"unit": defender, "text": ("暴擊 -%d" % amount) if crit else ("-%d" % amount), "kind": "crit" if crit else "damage"})
 		note_hidden_damage(defender, effects) # 受傷打破隱匿（濃霧可再觸發一次）
+	# 吸血鬼牙：回復造成傷害的20%（實際HP傷害、過量不計，四捨五入至少1；
+	# 反擊結算前先回復，可因此撐過反擊）
+	if not absorbed and has_item(attacker, "vampire_fang") and int(attacker["hp"]) > 0:
+		var dealt := mini(amount, defender_hp_before)
+		var drain := mini(maxi(1, int(round(float(dealt) * 0.2))), int(attacker.get("max_hp", attacker["hp"])) - int(attacker["hp"]))
+		if dealt > 0 and drain > 0:
+			attacker["hp"] = int(attacker["hp"]) + drain
+			effects.append({"unit": attacker, "text": "+%d 吸血" % drain, "kind": "heal"})
+	# 毒箭：攻擊附中毒（每回合40傷3回合；弓手／遊俠裝備加強60傷4回合，原型÷10；
+	# 重複施加只刷新取較強，見 apply_poison）
+	if has_item(attacker, "poison_arrow") and int(defender["hp"]) > 0 and not bool(defender.get("phoenix_just_triggered", false)):
+		var pro := job_matches(attacker, "弓手") or job_matches(attacker, "遊俠")
+		apply_poison(defender, POISON_ARROW_DAMAGE_PRO if pro else POISON_ARROW_DAMAGE, POISON_ARROW_TURNS_PRO if pro else POISON_ARROW_TURNS)
+		effects.append({"unit": defender, "text": "中毒！", "kind": "status"})
+	# 火焰箭：點燃承受者腳下格（草地／森林才有效；承受者倒地照樣點燃）
+	if has_item(attacker, "fire_arrow"):
+		var terr := terrain_at(map_rows, defender["pos"])
+		if not terr.is_empty() and String(terr["name"]) in ["草地", "森林"]:
+			var ignited := ignite(map_rows, [defender["pos"]], burning, false, earth_heart_bonus(attacker))
+			burning.clear()
+			for k in ignited.keys():
+				burning[k] = ignited[k]
+			effects.append({"unit": defender, "text": "點燃！", "kind": "status"})
 	if int(defender["hp"]) > 0 and int(attacker["hp"]) > 0:
 		var cdmg := counter_damage(map_rows, defender, attacker, walls, decay_zones, scorched)
 		if cdmg > 0:
@@ -1169,6 +1391,7 @@ static func resolve_attack(map_rows: Array, attacker: Dictionary, defender: Dict
 			else:
 				effects.append({"unit": attacker, "text": "-%d 反傷" % reflect, "kind": "counter"})
 				note_hidden_damage(attacker, effects)
+	effects.append_array(collect_phoenix_effects([attacker, defender]))
 	return effects
 
 ## 最強火力只加倍攻擊、不加倍治療：治療公式以加倍前攻擊計
@@ -1238,6 +1461,8 @@ static func enemy_decide(map_rows: Array, unit: Dictionary, units: Array, walls:
 					if cd >= int(eff["min_range"]) and cd <= int(eff["max_range"]):
 						counter_risk = maxi(1, int(round(float(damage(map_rows, eff, unit, walls, decay_zones, scorched)) * float(counter_rate(eff)) / 100.0)))
 				var score := dmg * 10 + (100 if dmg >= eff["hp"] and not has_shield(eff) else 0) - counter_risk * 6 - int(reach[p])
+				if shadow_cloth_active(map_rows, u):
+					score -= SHADOW_CLOTH_AI_PENALTY # 影行衣：森林格較不易被選為目標
 				if score > best["score"]:
 					best = {"move_to": p, "target": u, "score": score}
 	if best["target"] != null:
@@ -1247,7 +1472,7 @@ static func enemy_decide(map_rows: Array, unit: Dictionary, units: Array, walls:
 	var nd := 9999
 	for u in units:
 		if u["team"] != unit["team"] and u["hp"] > 0 and (taunter == null or u == taunter):
-			var d := manhattan(unit["pos"], u["pos"])
+			var d := manhattan(unit["pos"], u["pos"]) + (2 if shadow_cloth_active(map_rows, u) else 0) # 影行衣森林格降低靠近優先
 			if d < nd:
 				nd = d
 				nearest = u
@@ -2033,7 +2258,8 @@ static func trap_root_turns(caster: Dictionary) -> int:
 	return 1
 
 static func trap_turns(caster: Dictionary) -> int:
-	return TRAP_TURNS + 1 if String(caster.get("job", "")) == "遊俠" and "heavy_trap_tool" in caster.get("items", []) else TRAP_TURNS
+	# 強化陷阱工具專精加強持續+1；大地之心再+1（可疊加）
+	return TRAP_TURNS + (1 if String(caster.get("job", "")) == "遊俠" and "heavy_trap_tool" in caster.get("items", []) else 0) + earth_heart_bonus(caster)
 
 ## 陷阱可放格：相鄰1格可通行空地（冰面可放）；有單位／牆／已有陷阱不可放
 static func trap_tiles(map_rows: Array, unit: Dictionary, units: Array = [], walls: Dictionary = {}, frozen: Dictionary = {}, traps: Dictionary = {}) -> Array:
@@ -2094,6 +2320,7 @@ static func check_trap(map_rows: Array, unit: Dictionary, traps: Dictionary, dec
 		else:
 			apply_root(unit, int(trap.get("root_turns", 1)))
 			effects.append({"unit": unit, "text": "定身%d回合" % int(trap.get("root_turns", 1)), "kind": "status"})
+	effects.append_array(collect_phoenix_effects([unit]))
 	return effects
 
 ## 回合結算（敵方回合結束時呼叫，同 tick_muddy 節奏）：持續-1、歸零移除。就地修改 traps。
@@ -2145,6 +2372,8 @@ const TOOLS := {
 	"heavy_trap_tool": {"name": "強化陷阱工具", "desc": "相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害＋定身（不耗MP）", "jobs": ["遊俠"], "skills": ["trap"]},
 	"grapple_hook": {"name": "鉤索", "desc": "射程2-5將一名敵人拉近3格（不耗MP）", "jobs": ["狂戰"], "skills": ["grapple_throw"]},
 	"dense_fog_device": {"name": "濃霧裝置", "desc": "射程0-3十字濃霧2回合，霧內不可被遠程普通攻擊選為目標（不耗MP）", "jobs": ["遊俠"], "skills": ["forest_hide"]},
+	# 方案A第二批簡單工具急救包：無對應專精技能、不做專精加強，全職業可用（jobs/skills 空）；投石索／木柵板／閃光粉補滿方案移除
+	"first_aid_kit": {"name": "急救包", "desc": "回復相鄰友軍或自己HP（不耗MP）", "jobs": [], "skills": []},
 }
 const SMOKE_ATK_DOWN := 2 # 弱於弱化單體-3（非專精定位，待平衡）
 const SMOKE_TURNS := 2
@@ -2160,6 +2389,7 @@ const TOTEM_TURNS := 3 # 設計未寫持續，解讀3回合（待使用者確認
 const HEAVY_TOOL_TRAP_DAMAGE := 20 # 設計200／原型20（待平衡）
 const HOOK_PULL := 3
 const HOOK_MAX_RANGE := 5 # 設計未寫射程，比繩索多1格（解讀待使用者確認）
+const FIRST_AID_HEAL := 4 # 急救包回復（設計40／原型4，弱於治療圖騰每回合5，待平衡）
 
 ## 特殊職業視同對應職業（工具專精加強）：劍聖=劍士、聖女=治療師/祝福者、大魔導=元素法師
 static func job_matches(caster: Dictionary, job: String) -> bool:
@@ -2389,12 +2619,27 @@ static func freeze_device_tiles(map_rows: Array, unit: Dictionary, units: Array 
 			tiles.append(p)
 	return tiles
 
-## 工具單體目標（畫面紅框用）：目前只有繩索是單體，其餘回空陣列
+## 急救包目標：相鄰友軍或自己、未滿血才可選（滿血不浪費行動）
+static func first_aid_targets(unit: Dictionary, units: Array) -> Array:
+	var result: Array = []
+	for u in units:
+		if int(u["hp"]) <= 0 or u["team"] != unit["team"]:
+			continue
+		if manhattan(unit["pos"], u["pos"]) > 1:
+			continue
+		if int(u["hp"]) >= int(u.get("max_hp", u["hp"])):
+			continue
+		result.append(u)
+	return result
+
+## 工具單體目標（畫面紅框用）：繩索／鉤索打敵人、急救包補友軍，其餘回空陣列
 static func tool_targets(map_rows: Array, unit: Dictionary, tool_id: String, units: Array, walls: Dictionary = {}, frozen: Dictionary = {}) -> Array:
 	if tool_id == "rope":
 		return rope_targets(map_rows, unit, units, walls, frozen)
 	if tool_id == "grapple_hook":
 		return rope_targets(map_rows, unit, units, walls, frozen, HOOK_PULL, HOOK_MAX_RANGE)
+	if tool_id == "first_aid_kit":
+		return first_aid_targets(unit, units)
 	return []
 
 ## 工具選格範圍（紅格顯示與合法性共用）：陷阱工具比照陷阱技能可放格
@@ -2406,7 +2651,7 @@ static func tool_tiles(map_rows: Array, unit: Dictionary, tool_id: String, units
 			return trap_tiles(map_rows, unit, units, walls, frozen, traps)
 		"smoke_tool":
 			return smoke_center_tiles(map_rows, unit, units, walls, frozen)
-		"rope", "grapple_hook":
+		"rope", "grapple_hook", "first_aid_kit":
 			var tiles: Array = []
 			for u in tool_targets(map_rows, unit, tool_id, units, walls, frozen):
 				tiles.append(u["pos"])
@@ -2448,14 +2693,16 @@ static func apply_tool(map_rows: Array, caster: Dictionary, units: Array, tool_i
 			need = "需選相鄰空格放置圖騰"
 		elif tool_id == "dense_fog_device":
 			need = "需選射程0-3十字內有我方的中心格"
+		elif tool_id == "first_aid_kit":
+			need = "需選相鄰未滿血友軍或自己"
 		return {"effects": [], "message": "%s%s" % [def["name"], need], "crit": false, "traps": traps, "walls": walls, "burning": burning, "frozen": frozen, "fog_zones": fog_zones}
 	var effects: Array = []
 	match tool_id:
 		"trap_tool":
-			traps[target_pos] = {"team": caster["team"], "turns": TOOL_TRAP_TURNS, "kind": "tool", "damage": TOOL_TRAP_DAMAGE, "slow": TOOL_TRAP_SLOW, "slow_turns": 1}
+			traps[target_pos] = {"team": caster["team"], "turns": TOOL_TRAP_TURNS + earth_heart_bonus(caster), "kind": "tool", "damage": TOOL_TRAP_DAMAGE, "slow": TOOL_TRAP_SLOW, "slow_turns": 1}
 			effects.append({"unit": caster, "text": "陷阱工具！", "kind": "status"})
 		"heavy_trap_tool":
-			traps[target_pos] = {"team": caster["team"], "turns": TOOL_TRAP_TURNS, "kind": "tool", "heavy": true, "damage": HEAVY_TOOL_TRAP_DAMAGE, "root_turns": 1}
+			traps[target_pos] = {"team": caster["team"], "turns": TOOL_TRAP_TURNS + earth_heart_bonus(caster), "kind": "tool", "heavy": true, "damage": HEAVY_TOOL_TRAP_DAMAGE, "root_turns": 1}
 			effects.append({"unit": caster, "text": "強化陷阱！", "kind": "status"})
 		"smoke_tool":
 			# 十字敵人攻擊下降（掩護／護盾不擋無傷害減益，比照弱化；不疊加取較強）
@@ -2476,24 +2723,33 @@ static func apply_tool(map_rows: Array, caster: Dictionary, units: Array, tool_i
 			if int(target["hp"]) > 0 and not holy_zones.is_empty():
 				effects.append_array(holy_field_heal(target, holy_zones))
 		"barricade_tool":
-			walls[target_pos] = {"team": caster["team"], "turns": BARRICADE_TURNS, "kind": "barricade"}
+			walls[target_pos] = {"team": caster["team"], "turns": BARRICADE_TURNS + earth_heart_bonus(caster), "kind": "barricade"}
 			effects.append({"unit": caster, "text": "路障！", "kind": "status"})
 		"fire_oil":
 			# 只點燃地形、無立即傷害（弱於火花）；草地可疊加、森林只燒命中格不擴散
-			burning = ignite(map_rows, [target_pos], burning)
+			burning = ignite(map_rows, [target_pos], burning, false, earth_heart_bonus(caster)) # 火油瓶；大地之心+1
 			effects.append({"unit": caster, "text": "點燃！", "kind": "status"})
 		"freeze_device":
 			# 水面凍成可走冰面、地面凍結移動成本+1，皆3回合刷新不疊加
-			frozen = freeze_tiles(map_rows, [target_pos], frozen, 0, true)
+			frozen = freeze_tiles(map_rows, [target_pos], frozen, earth_heart_bonus(caster), true) # 冰凍裝置；大地之心+1
 			effects.append({"unit": caster, "text": "凍結！", "kind": "status"})
 		"heal_totem":
-			walls[target_pos] = {"team": caster["team"], "turns": TOTEM_TURNS, "kind": "totem", "heal": TOTEM_HEAL}
+			walls[target_pos] = {"team": caster["team"], "turns": TOTEM_TURNS + earth_heart_bonus(caster), "kind": "totem", "heal": TOTEM_HEAL}
 			effects.append({"unit": caster, "text": "治療圖騰！", "kind": "status"})
 			# 放置當下先回復一次（之後該隊回合開始再結算，共3次）
 			effects.append_array(totem_heal_team(units, walls, String(caster["team"])))
 		"dense_fog_device":
 			apply_dense_fog(map_rows, caster, target_pos, fog_zones)
 			effects.append({"unit": caster, "text": "濃霧！", "kind": "status"})
+		"first_aid_kit":
+			var aid_target: Dictionary = {}
+			for u in tool_targets(map_rows, caster, tool_id, units, walls, frozen):
+				if u["pos"] == target_pos:
+					aid_target = u
+			var aid_amount := mini(heal_received(aid_target, FIRST_AID_HEAL), int(aid_target.get("max_hp", aid_target["hp"])) - int(aid_target["hp"]))
+			aid_target["hp"] = int(aid_target["hp"]) + aid_amount
+			effects.append({"unit": aid_target, "text": "+%d 急救" % aid_amount, "kind": "heal"})
+	effects.append_array(collect_phoenix_effects(units)) # 鳳凰羽毛倒地站起飄字（繩索落點陷阱等）
 	return {"effects": effects, "message": "%s 使用%s" % [caster["name"], def["name"]], "crit": false, "traps": traps, "walls": walls, "burning": burning, "frozen": frozen, "fog_zones": fog_zones, "tool": tool_id}
 
 ## 敵方 AI 工具決策（保守條件，比照敵AI陷阱／土牆）：陷阱／強化陷阱工具打不到人、
@@ -2663,6 +2919,11 @@ static func enemy_tool_decide(map_rows: Array, unit: Dictionary, units: Array, w
 					best_fog = center
 			if best_fog.x > -900:
 				return {"tool": "dense_fog_device", "target": unit, "target_pos": best_fog}
+	# 方案A第二批簡單工具急救包（保守條件比照既有工具）：相鄰殘血隊友（含自己）<=40%才補
+	if "first_aid_kit" in tools:
+		for u in first_aid_targets(unit, units):
+			if int(u["hp"]) * 5 <= int(u.get("max_hp", u["hp"])) * 2:
+				return {"tool": "first_aid_kit", "target": u, "target_pos": u["pos"]}
 	return {}
 
 ## 蘇生（治療師6）：相鄰倒地隊友以低 HP 復活、本回合不可行動（acted=true，
@@ -2687,7 +2948,8 @@ static func heal_totem_enhanced(caster: Dictionary) -> bool:
 	return job_matches(caster, "治療師") and "heal_totem" in caster.get("items", [])
 
 static func holy_turns(caster: Dictionary) -> int:
-	return HOLY_TURNS + 1 if heal_totem_enhanced(caster) else HOLY_TURNS
+	# 治療圖騰專精加強持續+1；大地之心再+1（可疊加）
+	return HOLY_TURNS + (1 if heal_totem_enhanced(caster) else 0) + earth_heart_bonus(caster)
 
 ## 自身3×3格（中心＝施放者，邊緣裁切；含不可通行格，領域不挑地形）
 static func holy_field_tiles(map_rows: Array, caster: Dictionary) -> Array:
@@ -3157,7 +3419,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 				if not t.is_empty() and String(t["name"]) == "草地":
 					ignite_tiles.append(p)
 			var before := burning.size()
-			burning = ignite(map_rows, ignite_tiles, burning)
+			burning = ignite(map_rows, ignite_tiles, burning, false, earth_heart_bonus(caster)) # 爆裂箭點燃；大地之心+1
 			if burning.size() > before:
 				effects.append({"unit": caster, "text": "點燃！", "kind": "status"})
 		"rain_arrow":
@@ -3173,7 +3435,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 					if is_crit:
 						dmg = crit_damage(dmg)
 					_skill_hit(effects, caster, u, dmg, is_crit)
-			muddy = apply_mud(map_rows, area, muddy, walls)
+			muddy = apply_mud(map_rows, area, muddy, walls, earth_heart_bonus(caster)) # 天雨箭泥濘；大地之心+1
 			effects.append({"unit": caster, "text": "泥濘！", "kind": "status"})
 		"musou_blade":
 			var dmg := skill_damage(map_rows, caster, target, skill_id, walls, decay_zones, scorched)
@@ -3207,7 +3469,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			else:
 				is_crit = false # 純點燃地形不判暴擊
 			var burn_before := burning.duplicate(true)
-			burning = ignite(map_rows, [target_pos], burning, false, 1 if fire_oil_enhanced(caster) else 0)
+			burning = ignite(map_rows, [target_pos], burning, false, (1 if fire_oil_enhanced(caster) else 0) + earth_heart_bonus(caster))
 			if burning != burn_before:
 				effects.append({"unit": caster, "text": "點燃！", "kind": "status"})
 		"ice_cone":
@@ -3231,7 +3493,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			else:
 				is_crit = false # 純凍結水面不判暴擊
 			var freeze_before := frozen.duplicate(true)
-			frozen = freeze_tiles(map_rows, [target_pos], frozen, 1 if freeze_device_enhanced(caster) else 0)
+			frozen = freeze_tiles(map_rows, [target_pos], frozen, (1 if freeze_device_enhanced(caster) else 0) + earth_heart_bonus(caster))
 			if frozen != freeze_before:
 				effects.append({"unit": caster, "text": "凍結！", "kind": "status"})
 		"flame_cross":
@@ -3252,7 +3514,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			if not flame_hit:
 				is_crit = false # 純點燃地形不判暴擊
 			var flame_before := burning.duplicate(true)
-			burning = ignite(map_rows, fcross, burning, true, 1 if fire_oil_enhanced(caster) else 0)
+			burning = ignite(map_rows, fcross, burning, true, (1 if fire_oil_enhanced(caster) else 0) + earth_heart_bonus(caster))
 			if burning != flame_before:
 				effects.append({"unit": caster, "text": "點燃擴散！", "kind": "status"})
 		"blizzard":
@@ -3272,7 +3534,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			if not bliz_hit:
 				is_crit = false # 純凍結水面不判暴擊
 			var bliz_before := frozen.duplicate(true)
-			frozen = freeze_tiles(map_rows, range_tiles(map_rows, caster["pos"], 2, 4), frozen, 1 if freeze_device_enhanced(caster) else 0)
+			frozen = freeze_tiles(map_rows, range_tiles(map_rows, caster["pos"], 2, 4), frozen, (1 if freeze_device_enhanced(caster) else 0) + earth_heart_bonus(caster))
 			if frozen != bliz_before:
 				effects.append({"unit": caster, "text": "大片凍結！", "kind": "status"})
 		"mark":
@@ -3332,9 +3594,15 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 				dmg = crit_damage(dmg)
 			_skill_hit(effects, caster, target, dmg, is_crit)
 		"minor_heal", "heal":
-			var amount := mini(heal_received(target, skill_heal_amount(caster, skill_id)), target["max_hp"] - target["hp"])
+			# 血怒減半先結算，溢出量再供治療餘韻轉給相鄰隊友
+			var heal_raw := heal_received(target, skill_heal_amount(caster, skill_id))
+			var amount := mini(heal_raw, target["max_hp"] - target["hp"])
 			target["hp"] += amount
 			effects.append({"unit": target, "text": "+%d" % amount, "kind": "heal"})
+			var resonance_gain := resonance_mp_gain(target, amount) # 共鳴石：被治療額外回復MP
+			if resonance_gain > 0:
+				effects.append({"unit": target, "text": "+%d MP 共鳴" % resonance_gain, "kind": "status"})
+			effects.append_array(heal_echo_effects(caster, target, units, heal_raw - amount)) # 治療餘韻
 			# 淨化符：治療時額外解除一個負面狀態（依淨化順序）
 			if purify_talisman_bonus(caster) > 0:
 				var cleansed := cleanse_negative(target, 1)
@@ -3345,6 +3613,9 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 				var amount := mini(heal_received(u, skill_heal_amount(caster, skill_id)), u["max_hp"] - u["hp"])
 				u["hp"] += amount
 				effects.append({"unit": u, "text": "+%d" % amount, "kind": "heal"})
+				var resonance_gain := resonance_mp_gain(u, amount) # 共鳴石：被治療額外回復MP
+				if resonance_gain > 0:
+					effects.append({"unit": u, "text": "+%d MP 共鳴" % resonance_gain, "kind": "status"})
 				if purify_talisman_bonus(caster) > 0:
 					var cleansed := cleanse_negative(u, 1)
 					if not cleansed.is_empty():
@@ -3359,12 +3630,15 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 		"inspire":
 			apply_buff(target, "atk", INSPIRE_ATK, BLESS_TURNS + bless_bonus_turns(caster))
 			effects.append({"unit": target, "text": "鼓舞 攻擊+%d" % INSPIRE_ATK, "kind": "status"})
+			effects.append_array(bless_spread_effects(caster, target, units, "atk", INSPIRE_ATK, "攻擊")) # 祝福擴散
 		"swift_blessing":
 			apply_buff(target, "move", SWIFT_MOVE, BLESS_TURNS + bless_bonus_turns(caster))
 			effects.append({"unit": target, "text": "疾風 移動+%d" % SWIFT_MOVE, "kind": "status"})
+			effects.append_array(bless_spread_effects(caster, target, units, "move", SWIFT_MOVE, "移動")) # 祝福擴散
 		"aegis_blessing":
 			apply_buff(target, "def", AEGIS_DEF, BLESS_TURNS + bless_bonus_turns(caster))
 			effects.append({"unit": target, "text": "鐵壁 防禦+%d" % AEGIS_DEF, "kind": "status"})
+			effects.append_array(bless_spread_effects(caster, target, units, "def", AEGIS_DEF, "防禦")) # 祝福擴散
 		"chain_blessing":
 			for u in chain_blessing_units(map_rows, caster, units, target_pos):
 				apply_buff(u, "atk", CHAIN_ATK, BLESS_TURNS + bless_bonus_turns(caster))
@@ -3384,33 +3658,41 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			# 無傷害；掩護不攔截減益（非攻擊傷害），弱化直接作用於所選目標；護盾不擋
 			apply_atk_down(target, WEAKEN_ATK_DOWN, WEAKEN_TURNS + curse_bonus_turns(caster))
 			effects.append({"unit": target, "text": "弱化 攻擊-%d" % WEAKEN_ATK_DOWN, "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, 1)) # 詛咒汲取
 		"slow_curse":
 			apply_slow(target, SLOW_CURSE_AMOUNT, SLOW_CURSE_TURNS + curse_bonus_turns(caster))
 			effects.append({"unit": target, "text": "緩速咒 移動-%d" % SLOW_CURSE_AMOUNT, "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, 1)) # 詛咒汲取
 		"poison_fog":
 			# 十字範圍只毒敵人（設計未標不分敵我，比照爆裂箭字面；隊友十字內不受影響）；
 			# 無立即傷害、不暴擊、不觸發反擊；隱匿者仍被範圍波及，中毒 tick 受傷才打破隱匿
 			effects.append({"unit": caster, "text": "毒霧！", "kind": "status"})
-			for u in poison_fog_units(map_rows, caster, units, target_pos):
+			var fog_victims := poison_fog_units(map_rows, caster, units, target_pos)
+			for u in fog_victims:
 				apply_poison(u, POISON_DAMAGE, POISON_TURNS + curse_bonus_turns(caster))
 				effects.append({"unit": u, "text": "中毒！每回合%d傷" % POISON_DAMAGE, "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, fog_victims.size())) # 詛咒汲取
 		"silence":
 			# 無傷害；掩護不攔截封魔（非攻擊傷害），護盾不擋；普通攻擊仍可用
 			apply_silence(target, SILENCE_TURNS + curse_bonus_turns(caster))
 			effects.append({"unit": target, "text": "封魔！不可用技能", "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, 1)) # 詛咒汲取
 		"fate_reversal":
 			# 無傷害；掩護不攔截、護盾不擋（直接消除）、不觸發反擊
 			var reversed := apply_fate_reversal(target, curse_bonus_turns(caster))
 			effects.append({"unit": target, "text": "命運逆轉！%s" % "、".join(reversed), "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, 1)) # 詛咒汲取
 		"decay_field":
 			for p in decay_area_tiles(map_rows, target_pos):
 				var cell: Dictionary = decay_zones.get(p, {})
 				var old: Dictionary = cell.get(caster["team"], {})
-				cell[caster["team"]] = {"turns": maxi(int(old.get("turns", 0)), DECAY_TURNS + curse_bonus_turns(caster)), "amount": maxi(int(old.get("amount", 0)), DECAY_DEF_DOWN)}
+				cell[caster["team"]] = {"turns": maxi(int(old.get("turns", 0)), DECAY_TURNS + curse_bonus_turns(caster) + earth_heart_bonus(caster)), "amount": maxi(int(old.get("amount", 0)), DECAY_DEF_DOWN)}
 				decay_zones[p] = cell
 			effects.append({"unit": caster, "text": "衰弱領域！", "kind": "status"})
-			for u in decay_field_units(map_rows, caster, units, target_pos):
+			var decay_victims := decay_field_units(map_rows, caster, units, target_pos)
+			for u in decay_victims:
 				effects.append({"unit": u, "text": "衰弱 防禦-%d" % DECAY_DEF_DOWN, "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, decay_victims.size())) # 詛咒汲取（只算施放當下）
 		"revive":
 			cleanse_negative(target, 99) # 全部負面清除
 			target["shield_turns"] = 0
@@ -3433,7 +3715,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 				if is_crit:
 					dmg = crit_damage(dmg)
 				_skill_hit(effects, caster, u, dmg, is_crit)
-			scorched = apply_scorched(map_rows, meteor_area_tiles(map_rows, target_pos), scorched, walls)
+			scorched = apply_scorched(map_rows, meteor_area_tiles(map_rows, target_pos), scorched, walls, earth_heart_bonus(caster)) # 隕石焦土；大地之心+1
 			effects.append({"unit": caster, "text": "焦土！防禦加成消失", "kind": "status"})
 		"lightning_chain":
 			# 主目標中雷傷害；跳躍目標在施放當下決定（主目標倒地仍跳躍，
@@ -3453,6 +3735,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			# 無傷害；掩護不攔截、護盾不擋（比照封魔）；下回合受控（詛咒符+1）
 			apply_confusion(target, CONFUSION_TURNS + curse_bonus_turns(caster))
 			effects.append({"unit": target, "text": "混亂！下回合攻擊最近單位", "kind": "status"})
+			effects.append_array(curse_drain_effects(caster, 1)) # 詛咒汲取
 		"hunting_ground":
 			# 標記所有敵人2回合（掩護／護盾不擋標記，比照標記）；我方全體
 			# 移動不受地形成本影響1回合（森林視為1、泥濘+1抵銷）
@@ -3527,6 +3810,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 					else:
 						effects.append({"unit": caster, "text": "-%d 反傷" % reflect, "kind": "counter"})
 						note_hidden_damage(caster, effects)
+	effects.append_array(collect_phoenix_effects(units)) # 鳳凰羽毛倒地站起飄字
 	return {"effects": effects, "message": "%s 使用%s%s%s%s" % [caster["name"], nm, "，暴擊！" if is_crit else "", "，擊殺！MP全回復、可再行動一次" if react else "", "，%s可再行動一次" % react_target["name"] if not react_target.is_empty() else ""], "crit": is_crit, "burning": burning, "muddy": muddy, "frozen": frozen, "traps": traps, "holy_zones": holy_zones, "decay_zones": decay_zones, "scorched": scorched, "react": react, "react_target": react_target, "self_buff": skill_id if is_self_buff(skill_id) else "", "sidestep_ready": sidestep_pending(caster) and is_damage_skill(skill_id)}
 
 
@@ -3582,7 +3866,7 @@ static func tick_burning(units: Array, burning: Dictionary) -> Dictionary:
 	for p in burning.keys():
 		var cell: Dictionary = burning[p]
 		for u in units:
-			if u["hp"] > 0 and u["pos"] == p and "passive_burn_resist" not in u.get("passives", []):
+			if u["hp"] > 0 and u["pos"] == p:
 				var dmg := reduce_damage(u, BURN_DAMAGE * int(cell["stacks"]))
 				# 護盾吸收該回合燃燒整次；燃燒地形照常持續、下一回合再燒
 				if deal_damage(u, dmg):
@@ -3592,6 +3876,7 @@ static func tick_burning(units: Array, burning: Dictionary) -> Dictionary:
 					note_hidden_damage(u, effects) # 燃燒受傷打破隱匿（濃霧可再觸發一次）
 		if int(cell["turns"]) > 1:
 			result[p] = {"turns": int(cell["turns"]) - 1, "stacks": int(cell["stacks"])}
+	effects.append_array(collect_phoenix_effects(units))
 	return {"effects": effects, "burning": result}
 
 ## ---- 泥濘地形（天雨箭）----
@@ -3603,14 +3888,14 @@ static func tick_burning(units: Array, burning: Dictionary) -> Dictionary:
 const MUD_TURNS := 2
 
 ## 把 hit_tiles 中的可通行非牆格變泥濘，回傳新的 muddy（不改原字典）
-static func apply_mud(map_rows: Array, hit_tiles: Array, muddy: Dictionary, walls: Dictionary = {}) -> Dictionary:
+static func apply_mud(map_rows: Array, hit_tiles: Array, muddy: Dictionary, walls: Dictionary = {}, bonus_turns: int = 0) -> Dictionary:
 	var result := muddy.duplicate(true)
 	for p in hit_tiles:
 		var terr := terrain_at(map_rows, p)
 		if terr.is_empty() or not terr["passable"] or walls.has(p):
 			continue
 		var cur: Dictionary = result.get(p, {"turns": 0})
-		cur["turns"] = maxi(int(cur["turns"]), MUD_TURNS)
+		cur["turns"] = maxi(int(cur["turns"]), MUD_TURNS + bonus_turns) # bonus：大地之心+1
 		result[p] = cur
 	return result
 
