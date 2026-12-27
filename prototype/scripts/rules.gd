@@ -6,7 +6,7 @@ extends RefCounted
 const TERRAIN := {
 	".": {"name": "平地", "cost": 1, "def": 0, "passable": true},
 	"G": {"name": "草地", "cost": 1, "def": 0, "passable": true},
-	"F": {"name": "森林", "cost": 2, "def": 2, "passable": true},
+	"F": {"name": "森林", "cost": 2, "def": 20, "passable": true},
 	"R": {"name": "岩石", "cost": 99, "def": 0, "passable": false},
 	"W": {"name": "水域", "cost": 99, "def": 0, "passable": false},
 }
@@ -53,11 +53,11 @@ static func move_range(map_rows: Array, unit: Dictionary, units: Array, walls: D
 			if String(t["name"]) == "森林" and ("passive_forest_walk" in unit.get("passives", []) or "passive_terrain_free" in unit.get("passives", []) or is_terrain_free(unit) or "travel_cloak" in unit.get("items", []) or "wind_wings" in unit.get("items", [])):
 				step_cost = 1 # 獵場：我方移動不受地形成本影響
 			# 泥濘（天雨箭）：移動成本+1，敵我皆受影響；「地形適應」抵銷此加成
-			# （解讀待確認：「林間行者」只抵森林成本、不抵泥濘，見 SKILLS.md 實作進度）
+			# （2026-12-27 已定案：地形適應優先權最高；「林間行者」只抵森林成本、不抵泥濘）
 			if muddy.has(nxt) and "passive_terrain_free" not in unit.get("passives", []) and not is_terrain_free(unit) and "wind_wings" not in unit.get("items", []):
 				step_cost += 1
 			# 凍結地面（冰凍裝置工具）：地面結冰難走、移動成本+1（水面冰面成本1不套）；
-			# 地形適應／獵場地形自由抵銷（比照泥濘，解讀待確認）
+			# 地形適應／獵場地形自由抵銷（2026-12-27 已定案：地形適應優先權最高）
 			if frozen.has(nxt) and not on_ice and "passive_terrain_free" not in unit.get("passives", []) and not is_terrain_free(unit) and "wind_wings" not in unit.get("items", []):
 				step_cost += 1
 			var nc: int = cost[cur] + step_cost
@@ -98,33 +98,33 @@ static func attack_total(map_rows: Array, attacker: Dictionary) -> int:
 	var ap: Array = attacker.get("passives", [])
 	var at := terrain_at(map_rows, attacker["pos"])
 	if "passive_grass_wind" in ap and not at.is_empty() and String(at["name"]) == "草地":
-		atk_bonus += 2
+		atk_bonus += 20
 	if "hunter_badge" in attacker.get("items", []) and not at.is_empty() and String(at["name"]) == "森林":
-		atk_bonus += 2 # 獵人徽章：站在森林格額外攻擊+20（原型+2；基礎攻擊+20在道具數值）
+		atk_bonus += 20 # 獵人徽章：站在森林格額外攻擊+20（基礎攻擊+20在道具數值）
 	if "passive_water" in ap and _adjacent_terrain(map_rows, attacker["pos"], "水域"):
-		atk_bonus += 3
+		atk_bonus += 30
 	if "passive_lowhp" in ap and int(attacker["hp"]) * 10 < int(attacker["max_hp"]) * 3:
-		atk_bonus += 4
+		atk_bonus += 40
 	if "passive_first_strike" in ap and not bool(attacker.get("struck", false)):
-		atk_bonus += 4
+		atk_bonus += 40
 	atk_bonus += blood_rage_bonus(attacker)
 	atk_bonus += maxi(buff_amount(attacker, "atk"), ROAR_ATK if bool(attacker.get("roar_active", false)) else 0) # 鼓舞／怒吼攻擊提升取較強不疊加（普通攻擊／技能／反擊皆吃；治療量不吃，見 heal_atk）
 	atk_bonus -= atk_down_amount(attacker) # 弱化攻擊下降（與鼓舞相抵；治療量不吃，見 heal_atk）
 	return maxi(0, int(attacker["atk"]) + atk_bonus)
 
 ## 血怒（狂戰5）：HP 越低攻擊越高，持續3回合；期間治療效果減半。
-## 原型尺度分段加成（待平衡）：滿血+0、<75% +2、<50% +4、<25% +6。
+## 分段加成（待平衡）：滿血+0、<75% +20、<50% +40、<25% +60。
 static func blood_rage_bonus(unit: Dictionary) -> int:
 	if int(unit.get("blood_rage_turns", 0)) <= 0:
 		return 0
 	var hp := int(unit.get("hp", 0))
 	var max_hp := maxi(1, int(unit.get("max_hp", hp)))
 	if hp * 4 < max_hp:
-		return 6
+		return 60
 	if hp * 2 < max_hp:
-		return 4
+		return 40
 	if hp * 4 < max_hp * 3:
-		return 2
+		return 20
 	return 0
 
 static func is_blood_raging(unit: Dictionary) -> bool:
@@ -149,14 +149,14 @@ static func defense_total(map_rows: Array, defender: Dictionary, decay_zones: Di
 	total -= maxi(maxi(def_down_amount(defender), decay_zone_amount(defender, decay_zones)), ROAR_DEF_DOWN if bool(defender.get("roar_active", false)) else 0) # 破甲／衰弱領域／怒吼防禦下降取較強不疊加；與鐵壁相抵後不低於0
 	return maxi(0, total) # 破甲後防禦總值不低於0（不讓傷害超過攻擊總值）
 
-const IMMOVABLE_DEF_BONUS := 6 # 不動如山防禦大升（原型尺度，待平衡）
+const IMMOVABLE_DEF_BONUS := 60 # 不動如山防禦大升（待平衡）
 
 static func is_immovable(unit: Dictionary) -> bool:
 	return int(unit.get("immovable_turns", 0)) > 0
 
 ## 破甲（劍士3）：防禦下降狀態。def_down_amount 為下降量（正值）、def_down_turns 為剩餘回合；
 ## 舊單位字典沒有欄位時以 .get 預設0相容。重複施加依狀態原則：只刷新持續、不疊加、取較強。
-const ARMOR_BREAK_DEF_DOWN := 4 # 原型尺度（待平衡）
+const ARMOR_BREAK_DEF_DOWN := 40 # 待平衡
 const ARMOR_BREAK_TURNS := 2
 
 static func def_down_amount(unit: Dictionary) -> int:
@@ -169,11 +169,11 @@ static func apply_def_down(unit: Dictionary, amount: int = ARMOR_BREAK_DEF_DOWN,
 	unit["def_down_amount"] = maxi(def_down_amount(unit), amount)
 	unit["def_down_turns"] = maxi(int(unit.get("def_down_turns", 0)), turns)
 
-## 標記（遊俠2）：標記者一方對被標記者傷害提升（原型+3，比照破甲尺度，待平衡），持續2回合。
+## 標記（遊俠2）：標記者一方對被標記者傷害提升（+30，比照破甲尺度，待平衡），持續2回合。
 ## 只刷新不疊加、取較強；加成在實際承受者結算（_skill_hit／resolve_attack），
 ## 掩護攔截時傷害打在掩護者身上、不吃標記加成（附加效果在原目標原則）。
 ## 「位置永遠可見」目前無迷霧系統，以圖示／資訊標示呈現（畫面層）。
-const MARK_BONUS := 3 # 原型尺度（待平衡）
+const MARK_BONUS := 30 # 待平衡
 const MARK_TURNS := 2
 
 static func is_marked(unit: Dictionary) -> bool:
@@ -194,8 +194,8 @@ static func apply_mark(unit: Dictionary, by_team: String, amount: int = MARK_BON
 	unit["marked_by_team"] = by_team
 
 ## 詛咒減益（弱化／緩速咒／毒霧）：攻擊下降、移動下降、中毒。
-## 原型幅度（待平衡）：弱化攻擊-3（比照鼓舞+3鏡像）、緩速咒移動-2（比照疾風祝福+2／
-## 釘足箭-2）、毒霧每回合3傷（比照燃燒一層；毒箭未來附毒可給較強 amount）。
+## 幅度（待平衡）：弱化攻擊-30（比照鼓舞+30鏡像）、緩速咒移動-2（比照疾風祝福+2／
+## 釘足箭-2）、毒霧每回合30傷（比照燃燒一層；毒箭未來附毒可給較強 amount）。
 ## 弱化／緩速咒持續2回合、毒霧3回合；詛咒符（ITEMS.md「減益技能效果+1回合」）
 ## 裝備者施放持續+1，非專精限定（弱化／緩速咒本為通用技能，比照祝福符／淨化符）。
 ## 持續以「目標的行動回合」計（fresh 機制比照定身）：施放當下標記 fresh，
@@ -204,14 +204,14 @@ static func apply_mark(unit: Dictionary, by_team: String, amount: int = MARK_BON
 ## 緩速會在玩家移動前被清掉；釘足箭／冰錐／暴風雪／牽制射擊的1回合緩速一併改走此模型）。
 ## 重複施加只刷新持續、不疊加、取較強（狀態原則）。中毒 tick 在目標回合結束結算
 ## （先行動、後扣血），走統一傷害入口：護盾吸收整次、不敗旗幟減輕、打破隱匿。
-const WEAKEN_ATK_DOWN := 3
+const WEAKEN_ATK_DOWN := 30
 const WEAKEN_TURNS := 2
 const SLOW_CURSE_AMOUNT := 2
 const SLOW_CURSE_TURNS := 2
-const POISON_DAMAGE := 3
+const POISON_DAMAGE := 30
 const POISON_TURNS := 3
 const SILENCE_TURNS := 2 # 封魔（詛咒師4）：2回合不可使用技能，普通攻擊可用
-const DECAY_DEF_DOWN := 4 # 衰弱領域（詛咒師6）：區域內敵人防禦-4（比照破甲幅度，待平衡）
+const DECAY_DEF_DOWN := 40 # 衰弱領域（詛咒師6）：區域內敵人防禦-40（比照破甲幅度，待平衡）
 const DECAY_TURNS := 2
 
 static func curse_bonus_turns(caster: Dictionary) -> int:
@@ -291,7 +291,7 @@ static func can_use_skill(unit: Dictionary, skill_id: String) -> bool:
 	return can_afford(unit, skill_id) and not is_silenced(unit)
 
 ## 衰弱領域（詛咒師6）：指定3×3區域（中心射程0-3）持續2回合，區域內
-## 施放者敵人防禦-4，離開即失效、站入即生效（defense_total 以當下位置判定，
+## 施放者敵人防禦-40，離開即失效、站入即生效（defense_total 以當下位置判定，
 ## 位移／交換／退射後位置即時反映）。與破甲取較強不疊加（狀態原則）；
 ## 淨化／聖光不解除領域（非人身狀態，離開或到期才消失）。
 ## decay_zones: Dictionary[Vector2i, {team: {turns, amount}}] 由畫面層持有，
@@ -674,18 +674,18 @@ static func apply_shield(unit: Dictionary) -> void:
 	unit["shield_turns"] = maxi(int(unit.get("shield_turns", 0)), SHIELD_TURNS)
 
 ## ---- 道具方案A第一批（2026-12-25）：補齊說明寫了但未接的效果 ----
-## 數值以 ITEMS.md／data.gd 說明為準，原型尺度為設計尺度÷10（移動／百分比不放大）。
+## 數值以 ITEMS.md／data.gd 說明為準（移動／百分比為格數與比例）。
 ## 解讀（待使用者確認）：毒箭／火焰箭／吸血鬼牙只觸發於主動普通攻擊（技能／反擊不觸發，
 ## 避免範圍技能全體附毒吸血）；共鳴石只觸發於主動治療（普治／治療技能／範圍治療，
 ## 圖騰／聖光／道具自回復不觸發）；時之沙漏攻擊後再移動用完整移動力、每場一次，
 ## 與側步同次攻擊不疊加（側步優先、沙漏保留到之後的攻擊）；影行衣只影響敵AI普通攻擊
 ## 選目標評分（玩家手動選目標／技能決策不受影響）；大地之心與專精加強持續+1可疊加。
-const POISON_ARROW_DAMAGE := 4 # 毒箭中毒每回合（設計40）
+const POISON_ARROW_DAMAGE := 40 # 毒箭中毒每回合40
 const POISON_ARROW_TURNS := 3
-const POISON_ARROW_DAMAGE_PRO := 6 # 弓手／遊俠專精加強（設計60）
+const POISON_ARROW_DAMAGE_PRO := 60 # 弓手／遊俠專精加強60
 const POISON_ARROW_TURNS_PRO := 4
-const LIFE_STAFF_REGEN := 3 # 生命之杖每回合回復自身HP（設計30）
-const SHADOW_CLOTH_AI_PENALTY := 50 # 影行衣森林格敵AI選目標扣分（約5點傷害的價值；擊殺加分100仍可蓋過）
+const LIFE_STAFF_REGEN := 30 # 生命之杖每回合回復自身HP 30
+const SHADOW_CLOTH_AI_PENALTY := 500 # 影行衣森林格敵AI選目標扣分（約5點傷害的價值；擊殺加分100仍可蓋過）
 
 static func has_item(unit: Dictionary, item_id: String) -> bool:
 	return item_id in unit.get("items", [])
@@ -802,14 +802,14 @@ static func deal_damage(unit: Dictionary, amount: int) -> bool:
 
 ## 祝福增益（鼓舞／疾風祝福／鐵壁祝福）：攻擊／移動／防禦提升狀態，
 ## 欄位 atk_up_amount/turns、move_up_*、def_up_*（舊單位字典以 .get 預設0相容）。
-## 原型幅度（待平衡）：鼓舞攻擊+3（比照標記+3）、疾風祝福移動+2（設計明定）、
-## 鐵壁祝福防禦+4（比照破甲-4鏡像）；皆持續2回合。重複施加只刷新持續、
+## 幅度（待平衡）：鼓舞攻擊+30（比照標記+30）、疾風祝福移動+2、
+## 鐵壁祝福防禦+40（比照破甲-4鏡像）；皆持續2回合。重複施加只刷新持續、
 ## 不疊加、取較強（狀態原則）。淨化只解負面、不解增益；命運逆轉把增益轉為等量減益（見 apply_fate_reversal）。
 ## 祝福符（ITEMS.md 輔助武器「增益技能效果+1回合」）：裝備者施放增益技能持續+1，
 ## 非專精限定（鼓舞／疾風祝福本為通用技能，比照淨化符）。
-const INSPIRE_ATK := 3
+const INSPIRE_ATK := 30
 const SWIFT_MOVE := 2
-const AEGIS_DEF := 4
+const AEGIS_DEF := 40
 const BLESS_TURNS := 2
 
 static func buff_amount(unit: Dictionary, kind: String) -> int:
@@ -899,7 +899,7 @@ static func heal_echo_effects(caster: Dictionary, target: Dictionary, units: Arr
 ## 不佔行動、每人每回合限用一招（self_buff_used，該隊回合開始 reset_self_buff_turn
 ## 重置；再行動不重置，同一回合仍限一招，解讀待確認；蘇生復活者本回合不可用，
 ## revived_this_turn 標記擋下、該隊下回合開始清除）。
-## 原型幅度（解讀待使用者確認）：怒吼攻+4／防-3、疾走移動+2、瞄準下一次攻擊
+## 幅度（解讀待使用者確認）：怒吼攻+40／防-30、疾走移動+2、瞄準下一次攻擊
 ## 最大射程+1、側步攻擊後再移動2格。用獨立欄位（roar_active／sprint_active／
 ## aim_pending／sidestep_pending）而非 atk_up／def_down／move_up：怒吼的防禦下降是
 ## 施放代價，不應被淨化解除、也不被命運逆轉計入（怒吼本身已是攻防交換，再轉一次
@@ -911,8 +911,8 @@ static func heal_echo_effects(caster: Dictionary, target: Dictionary, units: Arr
 ## 專精加強道具（ITEMS.md 查無）。時之沙漏「每場一次攻擊後可再移動」已實作
 ## （2026-12-25，見道具方案A第一批）：與側步同次攻擊不疊加，側步優先、沙漏保留。
 const SELF_BUFF_SKILLS := ["roar", "sidestep", "aim", "sprint"]
-const ROAR_ATK := 4
-const ROAR_DEF_DOWN := 3
+const ROAR_ATK := 40
+const ROAR_DEF_DOWN := 30
 const SPRINT_MOVE := 2
 const SIDESTEP_MOVE := 2
 ## 瞄準適用的單體攻擊技能（最大射程+1、最小射程不變；與鷹眼透鏡疊加——鷹眼
@@ -981,7 +981,7 @@ static func _retreat_tile_from(tiles: Dictionary, map_rows: Array, unit: Diction
 		for e in units:
 			if e["team"] != unit["team"] and int(e["hp"]) > 0:
 				nd = mini(nd, manhattan(p, e["pos"]))
-		var score := nd * 10 + int(terrain_at(map_rows, p).get("def", 0)) * 2 - (0 if p == unit["pos"] else 1)
+		var score := nd * 100 + int(terrain_at(map_rows, p).get("def", 0)) * 2 - (0 if p == unit["pos"] else 10)
 		if score > best_score:
 			best_score = score
 			best = p
@@ -999,9 +999,9 @@ static func has_reversible_buff(unit: Dictionary) -> bool:
 
 ## 敵AI估值：增益幅度總和＋護盾計4（約一次中傷害的價值）
 static func fate_reversal_value(unit: Dictionary) -> int:
-	var v := buff_amount(unit, "atk") + buff_amount(unit, "move") + buff_amount(unit, "def")
+	var v := buff_amount(unit, "atk") + buff_amount(unit, "move") * 10 + buff_amount(unit, "def")
 	if has_shield(unit):
-		v += 4
+		v += 40
 	return v
 
 ## 就地轉換，回傳轉換說明陣列（飄字用）
@@ -1030,7 +1030,7 @@ static func apply_fate_reversal(unit: Dictionary, bonus_turns: int = 0) -> Array
 		parts.append("護盾消除")
 	return parts
 
-## 連鎖祝福（祝福者4）：十字內我方攻擊與防禦小幅提升——原型攻+2／防+2
+## 連鎖祝福（祝福者4）：十字內我方攻擊與防禦小幅提升——攻+20／防+20
 ## （小於鼓舞+3／鐵壁+4 的單體幅度，待平衡），持續2回合，祝福符+1同理。
 ## 回魔之歌（祝福者5）：自身周圍2格內我方回復 MP 上限15%（設計草案值，
 ## 四捨五入、最少1、不超過上限）；含施放者自己，但須有其他隊友缺 MP 才可放
@@ -1040,8 +1040,8 @@ static func apply_fate_reversal(unit: Dictionary, bonus_turns: int = 0) -> Array
 ## 一次（移動＋一次行動，畫面層 _start_reaction／敵方多一次啟動）。
 ## 「不可對同一人連續使用」：目標標記 reaction_blessed，同回合不可再被
 ## 再行動（防兩名祝福者接力讓同一人行動三次），tick_statuses 回合末清除。
-const CHAIN_ATK := 2
-const CHAIN_DEF := 2
+const CHAIN_ATK := 20
+const CHAIN_DEF := 20
 const SONG_MP_RATIO := 0.15
 
 static func song_mp_amount(unit: Dictionary) -> int:
@@ -1079,17 +1079,17 @@ static func chain_blessing_center_tiles(map_rows: Array, unit: Dictionary, units
 	return tiles
 
 ## 獵場（遊俠7）：標記所有敵人2回合（同標記+3、刷新不疊加，隱匿者亦被全場標記波及），
-## 且我方全體移動不受地形成本影響1回合（森林成本視為1、泥濘+1抵銷；同地形適應，
+## 且我方全體移動不受地形成本影響1回合（森林成本視為1、泥濘+1抵銷；同地形適應優先權最高，2026-12-27 已定案，
 ## 施放回合剩餘行動者即時受益，tick_statuses 敵方回合末遞減到期）。
-## 英雄史詩（祝福者7）：全場我方攻擊／防禦／移動提升2回合（原型幅度同單體
+## 英雄史詩（祝福者7）：全場我方攻擊／防禦／移動提升2回合（幅度同單體
 ## 鼓舞+3／鐵壁+4／疾風+2，待平衡）＋解除全部負面；祝福符持續+1（增益技能）。
 ## 隕石（元素法師7）：指定3×3（射程4）高傷害（普通+6，同修羅場／無想劍），
 ## 區域地形變焦土3回合（狀態地形持續三回合）：焦土格地形防禦加成消失。
 ## 設計未標不分敵我，比照爆裂箭只傷敵人（隊友在區域內不受傷、腳下照樣焦土）；
 ## 中心比照天雨箭射程0-4、可空格／單位格／不可通行格、不受城牆阻擋、鷹眼不適用。
 ## 三招皆無對應專精加強道具（ITEMS.md 查無；祝福符為增益通用加強）。
-const EPIC_ATK := 3
-const EPIC_DEF := 4
+const EPIC_ATK := 30
+const EPIC_DEF := 40
 const EPIC_MOVE := 2
 const SCORCHED_TURNS := 3
 
@@ -1293,9 +1293,9 @@ static func crit_damage(amount: int) -> int:
 ## 被動「受擊反擊」30%／道具「決鬥手套」50%／重裝「守勢」期間 50%；
 ## 多來源取最高、不疊加。攻擊者在反擊者射程內、反擊者未倒地才反擊；
 ## 反擊傷害＝反擊者普通傷害×比例（四捨五入、至少 1），反擊不觸發反擊。
-## 荊棘甲反傷為獨立效果：受近戰（距離 1）攻擊時固定反傷（設計 50、原型 5），與反擊可同時發生。
-const THORN_REFLECT := 5 # 原型尺度（設計尺度 50）
-const STANCE_DEF_BONUS := 3 # 原型尺度（設計尺度約 +30，待平衡）
+## 荊棘甲反傷為獨立效果：受近戰（距離 1）攻擊時固定反傷50，與反擊可同時發生。
+const THORN_REFLECT := 50
+const STANCE_DEF_BONUS := 30 # 待平衡
 
 static func counter_rate(unit: Dictionary) -> int:
 	var rate := 0
@@ -1357,7 +1357,7 @@ static func resolve_attack(map_rows: Array, attacker: Dictionary, defender: Dict
 		if dealt > 0 and drain > 0:
 			attacker["hp"] = int(attacker["hp"]) + drain
 			effects.append({"unit": attacker, "text": "+%d 吸血" % drain, "kind": "heal"})
-	# 毒箭：攻擊附中毒（每回合40傷3回合；弓手／遊俠裝備加強60傷4回合，原型÷10；
+	# 毒箭：攻擊附中毒（每回合40傷3回合；弓手／遊俠裝備加強60傷4回合；
 	# 重複施加只刷新取較強，見 apply_poison）
 	if has_item(attacker, "poison_arrow") and int(defender["hp"]) > 0 and not bool(defender.get("phoenix_just_triggered", false)):
 		var pro := job_matches(attacker, "弓手") or job_matches(attacker, "遊俠")
@@ -1399,7 +1399,7 @@ static func heal_atk(unit: Dictionary) -> int:
 	return int(unit["atk"]) / 2 if "strongest_firepower" in unit.get("items", []) else int(unit["atk"])
 
 static func heal_amount(healer: Dictionary) -> int:
-	return heal_atk(healer) + 6 + (3 if "passive_heal_up" in healer.get("passives", []) else 0)
+	return heal_atk(healer) + 60 + (30 if "passive_heal_up" in healer.get("passives", []) else 0)
 
 ## 治療者可治療自己：有效射程下限為 0（含自身格）；攻擊者照 min_range。
 static func effective_min_range(unit: Dictionary) -> int:
@@ -1460,7 +1460,7 @@ static func enemy_decide(map_rows: Array, unit: Dictionary, units: Array, walls:
 					var cd := manhattan(eff["pos"], p)
 					if cd >= int(eff["min_range"]) and cd <= int(eff["max_range"]):
 						counter_risk = maxi(1, int(round(float(damage(map_rows, eff, unit, walls, decay_zones, scorched)) * float(counter_rate(eff)) / 100.0)))
-				var score := dmg * 10 + (100 if dmg >= eff["hp"] and not has_shield(eff) else 0) - counter_risk * 6 - int(reach[p])
+				var score := dmg * 10 + (1000 if dmg >= eff["hp"] and not has_shield(eff) else 0) - counter_risk * 6 - int(reach[p]) * 10
 				if shadow_cloth_active(map_rows, u):
 					score -= SHADOW_CLOTH_AI_PENALTY # 影行衣：森林格較不易被選為目標
 				if score > best["score"]:
@@ -1481,7 +1481,7 @@ static func enemy_decide(map_rows: Array, unit: Dictionary, units: Array, walls:
 	for p in reach.keys():
 		var d := manhattan(p, nearest["pos"])
 		var t := terrain_at(map_rows, p)
-		var score := -d * 10 + int(t.get("def", 0)) * 2 - int(reach[p])
+		var score := -d * 100 + int(t.get("def", 0)) * 2 - int(reach[p]) * 10
 		if score > best["score"]:
 			best = {"move_to": p, "target": null, "score": score}
 	return best
@@ -1529,19 +1529,24 @@ static func confused_decide(map_rows: Array, unit: Dictionary, units: Array, wal
 			var probe := unit.duplicate()
 			probe["pos"] = p
 			var dmg := damage(map_rows, probe, eff, walls, decay_zones, scorched)
-			var score := 100000 + dmg * 10 + (1000 if dmg >= int(eff["hp"]) and not has_shield(eff) else 0) + int(terrain_at(map_rows, p).get("def", 0)) * 2 - int(reach[p])
+			var score := 100000 + dmg * 10 + (10000 if dmg >= int(eff["hp"]) and not has_shield(eff) else 0) + int(terrain_at(map_rows, p).get("def", 0)) * 2 - int(reach[p]) * 10
 			if score > best["score"]:
 				best = {"move_to": p, "target": target, "score": score}
 	if best["target"] != null:
 		return best
 	for p in reach.keys():
 		var d := manhattan(p, target["pos"])
-		var score := -d * 10 + int(terrain_at(map_rows, p).get("def", 0)) * 2 - int(reach[p])
+		var score := -d * 100 + int(terrain_at(map_rows, p).get("def", 0)) * 2 - int(reach[p]) * 10
 		if score > best["score"]:
 			best = {"move_to": p, "target": null, "score": score}
 	return best
 
+## 勝負判定：保護目標（protect_npc）倒地優先判負（同場全滅敵人也不算勝）；
+## 其餘全滅敵方勝、我方全倒負。
 static func check_victory(units: Array) -> String:
+	for u in units:
+		if bool(u.get("protect_npc", false)) and int(u["hp"]) <= 0:
+			return "lose"
 	var ally_alive := false
 	var enemy_alive := false
 	for u in units:
@@ -1558,71 +1563,71 @@ static func check_victory(units: Array) -> String:
 
 ## ---- 技能（v3 代表技能，依 SKILLS.md；數值草案待平衡）----
 ## MP 草案：上限依職業（畫面層設定），每回合自然回復 MP_REGEN。
-const MP_REGEN := 4 # 舊常數保留相容；實際回復為上限10%
+const MP_REGEN := 40 # 舊常數保留相容；實際回復為上限10%
 const SKILLS := {
-	"thrust": {"name": "突刺", "mp": 5, "desc": "直線2格低傷害，可打隔一格目標"},
-	"minor_heal": {"name": "初階治療", "mp": 5, "desc": "射程0-2（含自己）單體低回復"},
-	"shield_bash": {"name": "盾擊", "mp": 4, "desc": "低傷害，擊退1格；撞牆／撞單位追加傷害"},
-	"stance": {"name": "守勢", "mp": 6, "desc": "防禦提升、移動歸零，受擊反擊50%傷害，1回合"},
-	"taunt": {"name": "挑釁", "mp": 9, "desc": "環形2格內敵人下回合優先攻擊自己"},
-	"pin_arrow": {"name": "釘足箭", "mp": 8, "desc": "射程2-3低傷害，目標移動-2，1回合"},
-	"lob": {"name": "拋射", "mp": 6, "desc": "環形3-4格低傷害，越過障礙與單位"},
-	"heal": {"name": "治療", "mp": 12, "desc": "射程0-2（含自己）單體中回復"},
-	"cross_heal": {"name": "範圍治療", "mp": 25, "desc": "射程0-2選中心，十字內我方低回復"},
-	"cover": {"name": "掩護", "mp": 12, "desc": "與相鄰隊友交換位置，替其承受下一次攻擊"},
-	"iron_push": {"name": "鐵壁推進", "mp": 17, "desc": "向前推進2格，沿途敵人受低傷害並被擊退"},
-	"immovable": {"name": "不動如山", "mp": 24, "desc": "自身與相鄰隊友防禦大升、免疫擊退／拉近，2回合"},
-	"city_wall": {"name": "城牆", "mp": 38, "desc": "相鄰格築3格城牆，2回合；擋移動與直線射擊，牆後友軍遠程傷害減半"},
-	"reckless_strike": {"name": "捨身擊", "mp": 7, "desc": "中傷害，自身受少量反傷"},
-	"leap_strike": {"name": "跳劈", "mp": 11, "desc": "跳到2格內空地，相鄰敵人受低傷害"},
-	"whirlwind": {"name": "旋風斬", "mp": 15, "desc": "周圍所有單位受中傷害（不分敵我）"},
-	"blood_rage": {"name": "血怒", "mp": 20, "desc": "HP越低攻擊越高（最高+6），3回合；期間治療減半"},
-	"grapple_throw": {"name": "擒抱投擲", "mp": 26, "desc": "投擲相鄰敵人至3格內空地，落點與相鄰單位受中傷害（不分敵我）"},
-	"asura_field": {"name": "修羅場", "mp": 40, "desc": "十字2格內所有單位受高傷害（不分敵我），自己HP降至1"},
-	"armor_break": {"name": "破甲斬", "mp": 10, "desc": "中傷害，目標防禦-4，2回合"},
-	"swallow_return": {"name": "燕返", "mp": 14, "desc": "中傷害，攻擊後與目標交換位置"},
-	"gale_combo": {"name": "疾風連斬", "mp": 19, "desc": "連擊兩次，各低傷害；第二擊可換相鄰目標"},
-	"sword_wave": {"name": "劍氣", "mp": 26, "desc": "直線4格穿透所有單位，距離越遠傷害越低"},
-	"double_arrow": {"name": "連珠箭", "mp": 11, "desc": "射程2-3射兩箭，各低傷害；可同目標或分射兩名"},
-	"blast_arrow": {"name": "爆裂箭", "mp": 15, "desc": "射程2-3十字低傷害並點燃草地；森林只燒命中格，1回合"},
-	"pierce_arrow": {"name": "貫穿箭", "mp": 21, "desc": "直線5格穿透所有單位，中傷害，距離越遠越低"},
-	"rain_arrow": {"name": "天雨箭", "mp": 32, "desc": "指定3×3（射程4）中傷害（不分敵我），地形變泥濘2回合（移動成本+1）"},
-	"musou_blade": {"name": "無想劍", "mp": 39, "desc": "高傷害；擊殺回復全部MP並再行動（每場1次）"},
-	"fire_spark": {"name": "火花", "mp": 5, "desc": "射程1-2低火傷害並點燃目標格（可點空草地／森林）；火油瓶加強"},
-	"ice_cone": {"name": "冰錐", "mp": 8, "desc": "射程1-2低冰傷害，目標移動-2，1回合（可點空水面凍成冰面3回合）；冰凍裝置加強"},
-	"lightning_chain": {"name": "雷鏈", "mp": 13, "desc": "射程1-3中雷傷害，跳至相鄰另一敵人低傷害（只跳1次）；目標站水面／冰面傷害+50%"},
-	"earth_wall": {"name": "土牆", "mp": 18, "desc": "2格內空格築1格土牆，2回合；只擋移動；路障工具加強：持續+1回合"},
-	"flame_cross": {"name": "烈焰十字", "mp": 26, "desc": "射程1-3十字中火傷害，點燃草地並沿草地擴散；火油瓶加強"},
-	"blizzard": {"name": "暴風雪", "mp": 38, "desc": "環形2-4低冰傷害，敵人移動-2，1回合；環內水面凍結3回合；冰凍裝置加強"},
-	"mark": {"name": "標記", "mp": 6, "desc": "射程2-4標記敵人2回合，我方對其傷害+3"},
-	"retreat_shot": {"name": "退射", "mp": 9, "desc": "射程2-3低傷害，攻擊後退至更遠離目標的空地"},
-	"trap": {"name": "陷阱", "mp": 13, "desc": "相鄰空格放陷阱2回合，敵人踩上受中傷害＋定身1回合"},
-	"forest_hide": {"name": "林間隱匿", "mp": 18, "desc": "在森林格不可被選為目標（範圍仍波及），至攻擊為止"},
-	"suppression_shot": {"name": "牽制射擊", "mp": 26, "desc": "射程2-4十字低傷害，敵人移動-2，1回合（只傷敵人）"},
-	"purify": {"name": "淨化", "mp": 7, "desc": "射程0-2解除1個負面狀態（依優先序；淨化符多解1個）"},
-	"sanctuary": {"name": "庇護", "mp": 17, "desc": "射程0-2隊友護盾吸收1次傷害，2回合（不可重複）"},
-	"inspire": {"name": "鼓舞", "mp": 5, "desc": "射程0-2隊友攻擊+3，2回合（祝福符+1回合）"},
-	"swift_blessing": {"name": "疾風祝福", "mp": 7, "desc": "射程0-2隊友移動+2，2回合（祝福符+1回合）"},
-	"aegis_blessing": {"name": "鐵壁祝福", "mp": 11, "desc": "射程0-2隊友防禦+4，2回合（祝福符+1回合）"},
-	"chain_blessing": {"name": "連鎖祝福", "mp": 17, "desc": "射程0-3選中心，十字內我方攻擊+2、防禦+2，2回合（祝福符+1回合）"},
-	"mana_song": {"name": "回魔之歌", "mp": 22, "desc": "周圍2格內我方回復MP上限15%（含自己）"},
-	"re_action": {"name": "再行動", "mp": 34, "desc": "射程0-2已行動隊友再行動（同回合不可連續對同一人）"},
-	"weaken": {"name": "弱化", "mp": 5, "desc": "射程1-3目標攻擊-3，2回合（詛咒符+1回合）"},
-	"slow_curse": {"name": "緩速咒", "mp": 8, "desc": "射程1-3目標移動-2，2回合（詛咒符+1回合）"},
-	"poison_fog": {"name": "毒霧", "mp": 13, "desc": "射程1-3十字中毒，每回合3傷，3回合（詛咒符+1回合）"},
-	"silence": {"name": "封魔", "mp": 18, "desc": "射程1-3目標不可用技能，2回合（詛咒符+1回合）"},
-	"confusion": {"name": "混亂", "mp": 26, "desc": "射程1-3目標下回合攻擊最近單位（不分敵我，只用普攻）"},
-	"decay_field": {"name": "衰弱領域", "mp": 36, "desc": "指定3×3（射程3）敵人防禦-4，2回合，離開失效（詛咒符+1回合）"},
-	"revive": {"name": "蘇生", "mp": 36, "desc": "相鄰倒地隊友以25% HP復活，本回合不可行動"},
-	"holy_field": {"name": "聖光領域", "mp": 58, "desc": "自身3×3我方中回復＋解除負面，區域2回合（治療圖騰+1回合）"},
-	"hunting_ground": {"name": "獵場", "mp": 42, "desc": "標記所有敵人2回合，我方移動不受地形成本影響，1回合"},
-	"meteor": {"name": "隕石", "mp": 62, "desc": "指定3×3（射程4）高傷害，地形變焦土3回合"},
-	"hero_epic": {"name": "英雄史詩", "mp": 56, "desc": "全場我方攻擊+3、防禦+4、移動+2，2回合，並解除全部負面（祝福符+1回合）"},
-	"fate_reversal": {"name": "命運逆轉", "mp": 57, "desc": "射程1-4目標攻／防／移動增益轉為等量減益，護盾消除（詛咒符+1回合）"},
-	"roar": {"name": "怒吼", "mp": 4, "desc": "攻擊+4、防禦-3，1回合"},
-	"sidestep": {"name": "側步", "mp": 6, "desc": "本回合攻擊後可再移動2格"},
-	"aim": {"name": "瞄準", "mp": 4, "desc": "本回合下一次攻擊最大射程+1（普攻／單體技能）"},
-	"sprint": {"name": "疾走", "mp": 4, "desc": "本回合移動+2（移動前施放）"},
+	"thrust": {"name": "突刺", "mp": 45, "desc": "直線2格低傷害，可打隔一格目標"},
+	"minor_heal": {"name": "初階治療", "mp": 50, "desc": "射程0-2（含自己）單體低回復"},
+	"shield_bash": {"name": "盾擊", "mp": 40, "desc": "低傷害，擊退1格；撞牆／撞單位追加傷害"},
+	"stance": {"name": "守勢", "mp": 60, "desc": "防禦提升、移動歸零，受擊反擊50%傷害，1回合"},
+	"taunt": {"name": "挑釁", "mp": 90, "desc": "環形2格內敵人下回合優先攻擊自己"},
+	"pin_arrow": {"name": "釘足箭", "mp": 80, "desc": "射程2-3低傷害，目標移動-2，1回合"},
+	"lob": {"name": "拋射", "mp": 60, "desc": "環形3-4格低傷害，越過障礙與單位"},
+	"heal": {"name": "治療", "mp": 120, "desc": "射程0-2（含自己）單體中回復"},
+	"cross_heal": {"name": "範圍治療", "mp": 250, "desc": "射程0-2選中心，十字內我方低回復"},
+	"cover": {"name": "掩護", "mp": 120, "desc": "與相鄰隊友交換位置，替其承受下一次攻擊"},
+	"iron_push": {"name": "鐵壁推進", "mp": 170, "desc": "向前推進2格，沿途敵人受低傷害並被擊退"},
+	"immovable": {"name": "不動如山", "mp": 240, "desc": "自身與相鄰隊友防禦大升、免疫擊退／拉近，2回合"},
+	"city_wall": {"name": "城牆", "mp": 270, "desc": "相鄰格築3格城牆，2回合；擋移動與直線射擊，牆後友軍遠程傷害減半"},
+	"reckless_strike": {"name": "捨身擊", "mp": 70, "desc": "中傷害，自身受少量反傷"},
+	"leap_strike": {"name": "跳劈", "mp": 110, "desc": "跳到2格內空地，相鄰敵人受低傷害"},
+	"whirlwind": {"name": "旋風斬", "mp": 150, "desc": "周圍所有單位受中傷害（不分敵我）"},
+	"blood_rage": {"name": "血怒", "mp": 200, "desc": "HP越低攻擊越高（最高+60），3回合；期間治療減半"},
+	"grapple_throw": {"name": "擒抱投擲", "mp": 260, "desc": "投擲相鄰敵人至3格內空地，落點與相鄰單位受中傷害（不分敵我）"},
+	"asura_field": {"name": "修羅場", "mp": 280, "desc": "十字2格內所有單位受高傷害（不分敵我），自己HP降至1"},
+	"armor_break": {"name": "破甲斬", "mp": 100, "desc": "中傷害，目標防禦-40，2回合"},
+	"swallow_return": {"name": "燕返", "mp": 140, "desc": "中傷害，攻擊後與目標交換位置"},
+	"gale_combo": {"name": "疾風連斬", "mp": 190, "desc": "連擊兩次，各低傷害；第二擊可換相鄰目標"},
+	"sword_wave": {"name": "劍氣", "mp": 260, "desc": "直線4格穿透所有單位，距離越遠傷害越低"},
+	"double_arrow": {"name": "連珠箭", "mp": 110, "desc": "射程2-3射兩箭，各低傷害；可同目標或分射兩名"},
+	"blast_arrow": {"name": "爆裂箭", "mp": 150, "desc": "射程2-3十字低傷害並點燃草地；森林只燒命中格，1回合"},
+	"pierce_arrow": {"name": "貫穿箭", "mp": 210, "desc": "直線5格穿透所有單位，中傷害，距離越遠越低"},
+	"rain_arrow": {"name": "天雨箭", "mp": 260, "desc": "指定3×3（射程4）中傷害（不分敵我），平地／草地變泥濘2回合（移動成本+1）"},
+	"musou_blade": {"name": "無想劍", "mp": 300, "desc": "高傷害；擊殺回復全部MP並再行動（每場1次）"},
+	"fire_spark": {"name": "火花", "mp": 50, "desc": "射程1-2低火傷害並點燃目標格（可點空草地／森林）；火油瓶加強"},
+	"ice_cone": {"name": "冰錐", "mp": 80, "desc": "射程1-2低冰傷害，目標移動-2，1回合（可點空水面凍成冰面3回合）；冰凍裝置加強"},
+	"lightning_chain": {"name": "雷鏈", "mp": 130, "desc": "射程1-3中雷傷害，跳至相鄰另一敵人低傷害（只跳1次）；目標站水面／冰面傷害+50%"},
+	"earth_wall": {"name": "土牆", "mp": 180, "desc": "2格內空格築1格土牆，2回合；只擋移動；路障工具加強：持續+1回合"},
+	"flame_cross": {"name": "烈焰十字", "mp": 260, "desc": "射程1-3十字中火傷害，點燃草地並沿草地擴散；火油瓶加強"},
+	"blizzard": {"name": "暴風雪", "mp": 320, "desc": "環形2-4低冰傷害，敵人移動-2，1回合；環內水面凍結3回合；冰凍裝置加強"},
+	"mark": {"name": "標記", "mp": 60, "desc": "射程2-4標記敵人2回合，我方對其傷害+30"},
+	"retreat_shot": {"name": "退射", "mp": 90, "desc": "射程2-3低傷害，攻擊後退至更遠離目標的空地"},
+	"trap": {"name": "陷阱", "mp": 130, "desc": "相鄰空格放陷阱2回合，敵人踩上受中傷害＋定身1回合"},
+	"forest_hide": {"name": "林間隱匿", "mp": 180, "desc": "在森林格不可被選為目標（範圍仍波及），至攻擊為止"},
+	"suppression_shot": {"name": "牽制射擊", "mp": 260, "desc": "射程2-4十字低傷害，敵人移動-2，1回合（只傷敵人）"},
+	"purify": {"name": "淨化", "mp": 70, "desc": "射程0-2解除1個負面狀態（依優先序；淨化符多解1個）"},
+	"sanctuary": {"name": "庇護", "mp": 170, "desc": "射程0-2隊友護盾吸收1次傷害，2回合（不可重複）"},
+	"inspire": {"name": "鼓舞", "mp": 45, "desc": "射程0-2隊友攻擊+30，2回合（祝福符+1回合）"},
+	"swift_blessing": {"name": "疾風祝福", "mp": 70, "desc": "射程0-2隊友移動+2，2回合（祝福符+1回合）"},
+	"aegis_blessing": {"name": "鐵壁祝福", "mp": 110, "desc": "射程0-2隊友防禦+40，2回合（祝福符+1回合）"},
+	"chain_blessing": {"name": "連鎖祝福", "mp": 170, "desc": "射程0-3選中心，十字內我方攻擊+20、防禦+20，2回合（祝福符+1回合）"},
+	"mana_song": {"name": "回魔之歌", "mp": 220, "desc": "周圍2格內我方回復MP上限15%（含自己）"},
+	"re_action": {"name": "再行動", "mp": 300, "desc": "射程0-2已行動隊友再行動（同回合不可連續對同一人）"},
+	"weaken": {"name": "弱化", "mp": 50, "desc": "射程1-3目標攻擊-30，2回合（詛咒符+1回合）"},
+	"slow_curse": {"name": "緩速咒", "mp": 75, "desc": "射程1-3目標移動-2，2回合（詛咒符+1回合）"},
+	"poison_fog": {"name": "毒霧", "mp": 130, "desc": "射程1-3十字中毒，每回合30傷，3回合（詛咒符+1回合）"},
+	"silence": {"name": "封魔", "mp": 180, "desc": "射程1-3目標不可用技能，2回合（詛咒符+1回合）"},
+	"confusion": {"name": "混亂", "mp": 260, "desc": "射程1-3目標下回合攻擊最近單位（不分敵我，只用普攻）"},
+	"decay_field": {"name": "衰弱領域", "mp": 300, "desc": "指定3×3（射程3）敵人防禦-40，2回合，離開失效（詛咒符+1回合）"},
+	"revive": {"name": "蘇生", "mp": 320, "desc": "相鄰倒地隊友以25% HP復活，本回合不可行動"},
+	"holy_field": {"name": "聖光領域", "mp": 380, "desc": "自身3×3我方中回復＋解除負面，區域2回合（治療圖騰+1回合）"},
+	"hunting_ground": {"name": "獵場", "mp": 300, "desc": "標記所有敵人2回合，我方移動不受地形成本影響，1回合"},
+	"meteor": {"name": "隕石", "mp": 380, "desc": "指定3×3（射程4）高傷害，地形變焦土3回合"},
+	"hero_epic": {"name": "英雄史詩", "mp": 350, "desc": "全場我方攻擊+30、防禦+40、移動+2，2回合，並解除全部負面（祝福符+1回合）"},
+	"fate_reversal": {"name": "命運逆轉", "mp": 350, "desc": "射程1-4目標攻／防／移動增益轉為等量減益，護盾消除（詛咒符+1回合）"},
+	"roar": {"name": "怒吼", "mp": 40, "desc": "攻擊+40、防禦-30，1回合"},
+	"sidestep": {"name": "側步", "mp": 65, "desc": "本回合攻擊後可再移動2格"},
+	"aim": {"name": "瞄準", "mp": 40, "desc": "本回合下一次攻擊最大射程+1（普攻／單體技能）"},
+	"sprint": {"name": "疾走", "mp": 40, "desc": "本回合移動+2（移動前施放）"},
 }
 
 static func skill_def(skill_id: String) -> Dictionary:
@@ -1884,48 +1889,48 @@ static func lightning_chain_target(caster: Dictionary, primary: Dictionary, unit
 			best = u
 	return best
 
-const RECKLESS_RECOIL := 3 # 捨身擊自身反傷（原型尺度，待平衡；可致死）
+const RECKLESS_RECOIL := 30 # 捨身擊自身反傷（待平衡；可致死）
 
 static func skill_damage(map_rows: Array, attacker: Dictionary, defender: Dictionary, skill_id: String, walls: Dictionary = {}, decay_zones: Dictionary = {}, scorched: Dictionary = {}, frozen: Dictionary = {}, chain_jump: bool = false) -> int:
 	# 低傷害＝普通傷害-3（最少1，疾風連斬／連珠箭每擊皆低傷害）；中傷害＝普通傷害（旋風斬／擒抱投擲／天雨箭，代價是不分敵我與MP）；
-	# 捨身擊／破甲斬／燕返同為中傷害但單體+3；高傷害（修羅場／無想劍）＝普通傷害+6（待平衡）。
-	# 劍氣／貫穿箭：距離1＝普通傷害（中傷害），每遠1格-2（原型遞減幅度，待平衡），最少1。
+	# 捨身擊／破甲斬／燕返同為中傷害但單體+30；高傷害（修羅場／無想劍）＝普通傷害+60（待平衡）。
+	# 劍氣／貫穿箭：距離1＝普通傷害（中傷害），每遠1格-20（遞減幅度待平衡），最少10。
 	# 爆裂箭十字低傷害走預設（普通-3）。拋射越過障礙：不吃城牆掩護減半
 	var base := damage(map_rows, attacker, defender, {} if skill_id == "lob" else walls, decay_zones, scorched)
 	if skill_id in ["sword_wave", "pierce_arrow"]:
-		return maxi(1, base - (manhattan(attacker["pos"], defender["pos"]) - 1) * 2)
+		return maxi(10, base - (manhattan(attacker["pos"], defender["pos"]) - 1) * 20)
 	if skill_id == "lightning_chain":
 		# 中雷傷害＝普通傷害（兩名目標分攤，比照旋風斬中傷害）；跳躍低傷害＝普通-3。
 		# 站在水面或冰面（凍結格，含凍結地面）上的目標傷害+50%【2026-12-20 已定】，
 		# 主目標與跳躍目標各自判定（解讀待確認：凍結地面視同冰面）。
-		var lc := base if not chain_jump else maxi(1, base - 3)
+		var lc := base if not chain_jump else maxi(10, base - 30)
 		return maxi(1, int(round(float(lc) * 1.5))) if lightning_wet(map_rows, defender, frozen) else lc
 	if skill_id in ["asura_field", "musou_blade", "meteor"]: # 高傷害＝普通+6
-		return base + 6
+		return base + 60
 	if skill_id == "fire_spark":
 		# 低火傷害；法師裝火油瓶專精加強傷害+30%（ITEMS.md，非專精裝火油瓶不加強本招）
-		var low := maxi(1, base - 3)
+		var low := maxi(10, base - 30)
 		return maxi(1, int(round(float(low) * 1.3))) if fire_oil_enhanced(attacker) else low
 	if skill_id == "flame_cross":
-		# 中火傷害（原型＝普通傷害，同旋風斬中傷害；單體中傷害才+3）；火油瓶專精加強+30%
+		# 中火傷害（＝普通傷害，同旋風斬中傷害；單體中傷害才+30）；火油瓶專精加強+30%
 		return maxi(1, int(round(float(base) * 1.3))) if fire_oil_enhanced(attacker) else base
 	if skill_id in ["ice_cone", "blizzard"]:
 		# 低冰傷害；法師裝冰凍裝置專精加強傷害+30%（ITEMS.md，非專精裝冰凍裝置不加強本招）
-		var low_ice := maxi(1, base - 3)
+		var low_ice := maxi(10, base - 30)
 		return maxi(1, int(round(float(low_ice) * 1.3))) if freeze_device_enhanced(attacker) else low_ice
 	if skill_id in ["reckless_strike", "armor_break", "swallow_return"]:
-		return base + 3
+		return base + 30
 	if skill_id in ["whirlwind", "grapple_throw", "rain_arrow"]:
 		var mult := grapple_damage_mult(attacker) if skill_id == "grapple_throw" else 1.0
 		return maxi(1, int(round(float(base) * mult)))
-	return maxi(1, base - 3)
+	return maxi(10, base - 30)
 
 static func skill_heal_amount(unit: Dictionary, skill_id: String) -> int:
 	match skill_id:
 		"minor_heal":
-			return 5 + heal_atk(unit) / 3 + (3 if "passive_heal_up" in unit.get("passives", []) else 0)
+			return 50 + heal_atk(unit) / 3 + (30 if "passive_heal_up" in unit.get("passives", []) else 0)
 		"cross_heal":
-			var cross_base := 4 + heal_atk(unit) / 3 + (3 if "passive_heal_up" in unit.get("passives", []) else 0)
+			var cross_base := 40 + heal_atk(unit) / 3 + (30 if "passive_heal_up" in unit.get("passives", []) else 0)
 			# 治療圖騰專精加強（ITEMS.md）：治療師裝備範圍治療回復量+60%
 			return maxi(1, int(round(float(cross_base) * 1.6))) if heal_totem_enhanced(unit) else cross_base
 		"heal", "holy_field":
@@ -2279,11 +2284,11 @@ static func trap_tiles(map_rows: Array, unit: Dictionary, units: Array = [], wal
 static func trap_damage(map_rows: Array, trap: Dictionary, victim: Dictionary, decay_zones: Dictionary = {}, scorched: Dictionary = {}) -> int:
 	var dmg := 0
 	if String(trap.get("kind", "skill")) == "tool":
-		# 工具陷阱：固定傷害（設計120／原型12）減防禦總值、最少1，不吃放置者攻擊
-		dmg = maxi(1, int(trap.get("damage", TOOL_TRAP_DAMAGE)) - defense_total(map_rows, victim, decay_zones, scorched))
+		# 工具陷阱：固定傷害120減防禦總值、最少10，不吃放置者攻擊
+		dmg = maxi(10, int(trap.get("damage", TOOL_TRAP_DAMAGE)) - defense_total(map_rows, victim, decay_zones, scorched))
 	else:
-		var mid := maxi(1, int(trap.get("atk", 0)) - defense_total(map_rows, victim, decay_zones, scorched)) + 3 # 中傷害＝普通+3
-		dmg = maxi(1, int(round(float(mid) * float(trap.get("mult", 1.0)))))
+		var mid := maxi(10, int(trap.get("atk", 0)) - defense_total(map_rows, victim, decay_zones, scorched)) + 30 # 中傷害＝普通+30
+		dmg = maxi(10, int(round(float(mid) * float(trap.get("mult", 1.0)))))
 	if is_marked(victim) and String(victim.get("marked_by_team", "")) == String(trap.get("team", "")):
 		dmg += int(victim.get("marked_amount", 0))
 	return reduce_damage(victim, dmg)
@@ -2339,7 +2344,7 @@ static func tick_traps(traps: Dictionary) -> void:
 ## 工具行動非技能：封魔不擋、不扣 MP；非傷害行動不解除林間隱匿、不算 struck、
 ## 不判暴擊（畫面層比照陷阱技能處理）。解讀待使用者確認：路障設計未寫射程／
 ## 形狀，取相鄰 1 格（弱於土牆 2 格內，符合非專精定位）；工具陷阱固定傷害
-## 設計 120／原型 12 減防禦總值（最少 1），附加緩速移動-2、1 回合（非定身）。
+## 固定傷害120減防禦總值（最少10），附加緩速移動-2、1 回合（非定身）。
 ## 煙霧工具設計只寫「範圍內敵人攻擊下降」，解讀為射程1-3點中心、十字內敵人
 ## 攻擊-2持續2回合（弱於弱化單體-3；隊友十字內不受影響、隱匿者被範圍波及、
 ## 掩護／護盾不擋、城牆擋中心直線土牆不擋、十字無敵人中心不可選、詛咒符不加
@@ -2358,38 +2363,38 @@ static func tick_traps(traps: Dictionary) -> void:
 ## 路障不擋；與燃燒／泥濘／焦土並存互不消除（比照泥濘與燃燒並存）。法師已裝
 ## 火系（火花／烈焰十字）／冰系（冰錐／暴風雪）技能不另開行動、只加強原技能，
 ## 未裝對應系技能給基本效果（只裝火系仍可用冰凍裝置、反之亦然）。強化陷阱
-## 工具比照陷阱工具相鄰佈置2回合，踩上固定傷害設計200／原型20減防禦總值
+## 工具比照陷阱工具相鄰佈置2回合，踩上固定傷害200減防禦總值
 ## （最少1）＋下回合移動歸零（定身1回合）；鉤索比照繩索、拉近3格，射程解讀
 ## 為2-5（設計只寫拉近3格，射程比繩索多1格，待使用者確認），其餘規則同繩索。
 const TOOLS := {
 	"trap_tool": {"name": "陷阱工具", "desc": "相鄰空格佈置陷阱2回合，敵人踩上固定傷害＋緩速（不耗MP）", "jobs": ["遊俠"], "skills": ["trap"]},
-	"smoke_tool": {"name": "煙霧工具", "desc": "射程1-3十字敵人攻擊-2，2回合（不耗MP）", "jobs": ["遊俠"], "skills": ["forest_hide"]},
+	"smoke_tool": {"name": "煙霧工具", "desc": "射程1-3十字敵人攻擊-20，2回合（不耗MP）", "jobs": ["遊俠"], "skills": ["forest_hide"]},
 	"rope": {"name": "繩索", "desc": "射程2-4將一名敵人拉近2格（不耗MP）", "jobs": ["狂戰"], "skills": ["grapple_throw"]},
 	"barricade_tool": {"name": "路障工具", "desc": "相鄰空格放置路障2回合，只擋移動不擋射擊（不耗MP）", "jobs": ["元素法師", "重裝"], "skills": ["earth_wall", "city_wall"]},
 	"fire_oil": {"name": "火油瓶", "desc": "射程1-2點燃一格草地／森林（無立即傷害、不耗MP）", "jobs": ["元素法師"], "skills": ["fire_spark", "flame_cross"]},
 	"freeze_device": {"name": "冰凍裝置", "desc": "射程1-2凍結水面成冰面／凍結地面移動成本+1，3回合（不耗MP）", "jobs": ["元素法師"], "skills": ["ice_cone", "blizzard"]},
-	"heal_totem": {"name": "治療圖騰", "desc": "相鄰空格放置圖騰3回合，3×3內友軍每回合回復5（不耗MP）", "jobs": ["治療師"], "skills": ["cross_heal", "holy_field"]},
+	"heal_totem": {"name": "治療圖騰", "desc": "相鄰空格放置圖騰3回合，3×3內友軍每回合回復50（不耗MP）", "jobs": ["治療師"], "skills": ["cross_heal", "holy_field"]},
 	"heavy_trap_tool": {"name": "強化陷阱工具", "desc": "相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害＋定身（不耗MP）", "jobs": ["遊俠"], "skills": ["trap"]},
 	"grapple_hook": {"name": "鉤索", "desc": "射程2-5將一名敵人拉近3格（不耗MP）", "jobs": ["狂戰"], "skills": ["grapple_throw"]},
 	"dense_fog_device": {"name": "濃霧裝置", "desc": "射程0-3十字濃霧2回合，霧內不可被遠程普通攻擊選為目標（不耗MP）", "jobs": ["遊俠"], "skills": ["forest_hide"]},
 	# 方案A第二批簡單工具急救包：無對應專精技能、不做專精加強，全職業可用（jobs/skills 空）；投石索／木柵板／閃光粉補滿方案移除
 	"first_aid_kit": {"name": "急救包", "desc": "回復相鄰友軍或自己HP（不耗MP）", "jobs": [], "skills": []},
 }
-const SMOKE_ATK_DOWN := 2 # 弱於弱化單體-3（非專精定位，待平衡）
+const SMOKE_ATK_DOWN := 20 # 弱於弱化單體-30（非專精定位，待平衡）
 const SMOKE_TURNS := 2
 const ROPE_PULL := 2
 const ROPE_MIN_RANGE := 2
 const ROPE_MAX_RANGE := 4
-const TOOL_TRAP_DAMAGE := 12 # 設計120／原型12（待平衡）
+const TOOL_TRAP_DAMAGE := 120 # 待平衡
 const TOOL_TRAP_TURNS := 2
 const TOOL_TRAP_SLOW := 2
 const BARRICADE_TURNS := 2
-const TOTEM_HEAL := 5 # 設計每回合回復50／原型5（待平衡）
+const TOTEM_HEAL := 50 # 每回合回復50（待平衡）
 const TOTEM_TURNS := 3 # 設計未寫持續，解讀3回合（待使用者確認）
-const HEAVY_TOOL_TRAP_DAMAGE := 20 # 設計200／原型20（待平衡）
+const HEAVY_TOOL_TRAP_DAMAGE := 200 # 待平衡
 const HOOK_PULL := 3
 const HOOK_MAX_RANGE := 5 # 設計未寫射程，比繩索多1格（解讀待使用者確認）
-const FIRST_AID_HEAL := 4 # 急救包回復（設計40／原型4，弱於治療圖騰每回合5，待平衡）
+const FIRST_AID_HEAL := 40 # 急救包回復40（弱於治療圖騰每回合50，待平衡）
 
 ## 特殊職業視同對應職業（工具專精加強）：劍聖=劍士、聖女=治療師/祝福者、大魔導=元素法師
 static func job_matches(caster: Dictionary, job: String) -> bool:
@@ -2927,7 +2932,7 @@ static func enemy_tool_decide(map_rows: Array, unit: Dictionary, units: Array, w
 	return {}
 
 ## 蘇生（治療師6）：相鄰倒地隊友以低 HP 復活、本回合不可行動（acted=true，
-## 畫面層敵方迴圈亦跳過 acted 者，敵方蘇生同理）。低 HP 原型幅度＝上限25%
+## 畫面層敵方迴圈亦跳過 acted 者，敵方蘇生同理）。低 HP 幅度＝上限25%
 ## （最少1，待平衡）。復活清除全部負面與護盾／守勢／掩護／隱匿（倒地前的
 ## 一次性防護不帶回來），增益（鼓舞等）與血怒／不動如山保留；MP 不變。
 ## 倒地格被存活單位佔著或有牆時不可選（見 skill_targets）；復活在敵方陷阱格
@@ -3201,7 +3206,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			match skill_id:
 				"roar":
 					caster["roar_active"] = true
-					effects.append({"unit": caster, "text": "怒吼！攻+4防-3", "kind": "status"})
+					effects.append({"unit": caster, "text": "怒吼！攻+40防-30", "kind": "status"})
 				"sprint":
 					caster["sprint_active"] = true
 					effects.append({"unit": caster, "text": "疾走！移動+2", "kind": "status"})
@@ -3222,7 +3227,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 			var dmg := skill_damage(map_rows, caster, target, skill_id, walls, decay_zones, scorched)
 			var kb := knockback_result(map_rows, caster["pos"], target, units, walls, frozen)
 			if kb["blocked"] and not bool(kb.get("immune", false)):
-				dmg += 3
+				dmg += 30
 			if is_crit:
 				dmg = crit_damage(dmg)
 			var suffix := " 免疫擊退" if bool(kb.get("immune", false)) else (" 撞牆" if kb["blocked"] else " 擊退")
@@ -3266,7 +3271,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 					var dmg := skill_damage(map_rows, caster, blocker, skill_id, walls, decay_zones, scorched)
 					var kb := knockback_result(map_rows, caster["pos"], blocker, units, walls, frozen)
 					if kb["blocked"] and not bool(kb.get("immune", false)):
-						dmg += 3
+						dmg += 30
 					if is_crit:
 						dmg = crit_damage(dmg)
 					var suffix := " 免疫擊退" if bool(kb.get("immune", false)) else (" 撞牆" if kb["blocked"] else " 擊退")
@@ -3425,7 +3430,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 		"rain_arrow":
 			# 3×3區域內所有單位不分敵我中傷害（設計「所有單位」，同旋風斬／劍氣解讀；
 			# 施放者自己站在區域內也受傷，hover 預覽以紅框警示隊友與自己）。
-			# 區域地形變泥濘2回合：只上可通行非牆格（水域／岩石／城牆格不變泥濘），
+			# 區域地形變泥濘2回合：只上平地／草地非牆格（森林／水域／岩石／城牆格不變泥濘，2026-12-27 已定案），
 			# 與燃燒並存（不滅火），重複施放只刷新持續、不疊加移動成本。
 			effects.append({"unit": caster, "text": "天雨箭！", "kind": "status"})
 			var area := rain_area_tiles(map_rows, target_pos)
@@ -3818,7 +3823,7 @@ static func apply_skill(map_rows: Array, caster: Dictionary, target: Dictionary,
 ## 草地可點燃成燃燒格：站上每回合受傷、持續三回合、重複點燃可疊加（層數增加、持續刷新）。
 ## 森林是活的、不好燒：只燒被命中的那一格、不擴散、只持續一回合、不疊加。
 ## burning: Dictionary[Vector2i, {turns:int, stacks:int}]，由畫面層持有、每回合 tick_burning 結算。
-const BURN_DAMAGE := 3 # 每層每回合傷害（原型尺度，待平衡）
+const BURN_DAMAGE := 30 # 每層每回合傷害（待平衡）
 const GRASS_BURN_TURNS := 3
 const FOREST_BURN_TURNS := 1
 
@@ -3883,16 +3888,16 @@ static func tick_burning(units: Array, burning: Dictionary) -> Dictionary:
 ## 區域地形變泥濘：移動成本+1（move_range 套用，敵我皆受影響），持續2回合，
 ## 重複施放只刷新持續、不疊加成本。muddy: Dictionary[Vector2i, {turns:int}]，
 ## 由畫面層持有（同 burning／walls 模式）、敵方回合結束 tick_muddy 結算。
-## 只上可通行非牆格：水域／岩石本不可通行不變泥濘，城牆格有牆不變泥濘
-## （牆下先有泥濘則照常遞減）；與燃燒並存、互不消除，森林防禦加成不變。
+## 只上平地（.）與草地（G）非牆格（2026-12-27 已定案）：森林／水域／岩石不變泥濘，
+## 城牆格有牆不變泥濘（牆下先有泥濘則照常遞減）；與燃燒並存、互不消除。
 const MUD_TURNS := 2
 
-## 把 hit_tiles 中的可通行非牆格變泥濘，回傳新的 muddy（不改原字典）
+## 把 hit_tiles 中的平地／草地非牆格變泥濘，回傳新的 muddy（不改原字典）
 static func apply_mud(map_rows: Array, hit_tiles: Array, muddy: Dictionary, walls: Dictionary = {}, bonus_turns: int = 0) -> Dictionary:
 	var result := muddy.duplicate(true)
 	for p in hit_tiles:
 		var terr := terrain_at(map_rows, p)
-		if terr.is_empty() or not terr["passable"] or walls.has(p):
+		if terr.is_empty() or String(terr["name"]) not in ["平地", "草地"] or walls.has(p):
 			continue
 		var cur: Dictionary = result.get(p, {"turns": 0})
 		cur["turns"] = maxi(int(cur["turns"]), MUD_TURNS + bonus_turns) # bonus：大地之心+1
@@ -4080,8 +4085,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 				best_revive = u
 		if not best_revive.is_empty():
 			return {"skill": "revive", "target": best_revive, "target_pos": best_revive["pos"]}
-	# 聖光領域：3×3內至少2名我方實際受惠（受傷或有負面）才放（MP58 高；
-	# 治療師基礎 MP40 放不出，同城牆七階尺度問題、需堆 MP）
+	# 聖光領域：3×3內至少2名我方實際受惠（受傷或有負面）才放（MP380）
 	if "holy_field" in skills and can_afford(unit, "holy_field"):
 		var holy_benefit := 0
 		for u in holy_field_units(map_rows, unit, units):
@@ -4122,7 +4126,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 		if not best_shield.is_empty():
 			return {"skill": "sanctuary", "target": best_shield, "target_pos": best_shield["pos"]}
 	# 英雄史詩：我方（不含自己）至少2名實際受惠（增益未達幅度／剩<=1回合／有負面）
-	# 且敵人接近中才放（MP56 高於祝福者基礎36，未堆MP不會觸發，同城牆尺度問題）
+	# 且敵人接近中才放（MP350）
 	if "hero_epic" in skills and can_afford(unit, "hero_epic"):
 		var epic_benefit := 0
 		var epic_foe_near := false
@@ -4184,7 +4188,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 				song_total += mini(song_mp_amount(u), int(u.get("max_mp", 0)) - int(u.get("mp", 0)))
 		if song_beneficiaries >= 2 and song_total >= 8:
 			return {"skill": "mana_song", "target": unit, "target_pos": unit["pos"]}
-	# 鐵壁祝福：射程0-2殘血隊友（HP<=60%、敵人4格內或HP<=40%）防禦+4，
+	# 鐵壁祝福：射程0-2殘血隊友（HP<=60%、敵人4格內或HP<=40%）防禦+40，
 	# 已有防禦增益剩>1回合不重複；選HP比例最低者（比照庇護條件，兩招皆有時先庇護）。
 	if "aegis_blessing" in skills and can_afford(unit, "aegis_blessing"):
 		var best_aegis: Dictionary = {}
@@ -4204,7 +4208,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 				best_aegis = u
 		if not best_aegis.is_empty():
 			return {"skill": "aegis_blessing", "target": best_aegis, "target_pos": best_aegis["pos"]}
-	# 鼓舞：給射程0-2、敵人在6格內（即將交戰）的攻擊最高隊友攻擊+3；
+	# 鼓舞：給射程0-2、敵人在6格內（即將交戰）的攻擊最高隊友攻擊+30；
 	# 不給自己（施放佔行動、自己當回合打不到，價值低），已有攻擊增益剩>1回合不重複。
 	if "inspire" in skills and can_afford(unit, "inspire"):
 		var best_inspire: Dictionary = {}
@@ -4234,11 +4238,11 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 					if d > reach_now and d <= reach_now + SWIFT_MOVE:
 						return {"skill": "swift_blessing", "target": u, "target_pos": u["pos"]}
 	# 命運逆轉：選增益總值最高（幅度總和＋護盾計4）的敵人，總值>=6才放
-	# （MP57 高於詛咒師基礎36，未堆MP不會觸發，同城牆七階尺度問題；
+	# （MP350；
 	# 單一小增益不值得，英雄史詩全套攻3防4速2或護盾＋增益才划算）
 	if "fate_reversal" in skills and can_afford(unit, "fate_reversal"):
 		var best_fate: Dictionary = {}
-		var best_fate_value := 5
+		var best_fate_value := 50
 		for u in skill_targets(map_rows, unit, units, "fate_reversal", walls, frozen, traps):
 			var v := fate_reversal_value(u)
 			if v > best_fate_value:
@@ -4247,7 +4251,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 		if not best_fate.is_empty():
 			return {"skill": "fate_reversal", "target": best_fate, "target_pos": best_fate["pos"]}
 	# 衰弱領域：選3×3內有效對象最多（尚未站在我方衰弱領域、或領域剩<=1回合）
-	# 的中心，至少2名才放（MP36 高，單名不比破甲類划算）；隊友在區域內不受影響。
+	# 的中心，至少2名才放（MP300，單名不比破甲類划算）；隊友在區域內不受影響。
 	if "decay_field" in skills and can_afford(unit, "decay_field"):
 		var best_decay_center := Vector2i(-999, -999)
 		var best_decay_score := 1
@@ -4273,9 +4277,9 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 				continue
 			var nearest_u := confused_target(map_rows, u, units)
 			var friendly_fire: bool = not nearest_u.is_empty() and nearest_u["team"] == u["team"]
-			if not friendly_fire and int(u["atk"]) < 11:
+			if not friendly_fire and int(u["atk"]) < 110:
 				continue
-			var score := int(u["atk"]) * 10 + (100 if friendly_fire else 0)
+			var score := int(u["atk"]) * 10 + (1000 if friendly_fire else 0)
 			if score > best_conf_score:
 				best_conf_score = score
 				best_conf = u
@@ -4323,17 +4327,17 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 					usable += 1
 			if usable == 0:
 				continue
-			var score := usable * 10 + int(u.get("mp", 0)) + (100 if bool(u.get("healer", false)) else 0)
+			var score := usable * 100 + int(u.get("mp", 0)) + (1000 if bool(u.get("healer", false)) else 0)
 			if score > best_silence_score:
 				best_silence_score = score
 				best_silence = u
 		if not best_silence.is_empty():
 			return {"skill": "silence", "target": best_silence, "target_pos": best_silence["pos"]}
-	# 弱化：射程內攻擊最高（>=9）且未弱化（或剩<=1回合）的敵人攻擊-3；
+	# 弱化：射程內攻擊最高（>=9）且未弱化（或剩<=1回合）的敵人攻擊-30；
 	# 低攻目標不值得佔行動，留 MP 普通攻擊。
 	if "weaken" in skills and can_afford(unit, "weaken"):
 		var best_weaken: Dictionary = {}
-		var best_weaken_atk := 8
+		var best_weaken_atk := 80
 		for u in skill_targets(map_rows, unit, units, "weaken", walls, frozen, traps):
 			if atk_down_amount(u) >= WEAKEN_ATK_DOWN and int(u.get("atk_down_turns", 0)) > 1:
 				continue
@@ -4343,7 +4347,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 		if not best_weaken.is_empty():
 			return {"skill": "weaken", "target": best_weaken, "target_pos": best_weaken["pos"]}
 	# 無想劍：相鄰敵人能擊殺（普通攻擊殺不掉）時使用，擊殺觸發回滿MP＋再行動（每場一次）；
-	# 觸發已用過仍可作斬殺技（MP39，原型劍士基礎30放不出，同城牆尺度問題）。
+	# 觸發已用過仍可作斬殺技（MP300）。
 	# 掩護攔截時傷害打在掩護者身上、目標不死不觸發，AI 只對無掩護目標施放。
 	if "musou_blade" in skills and can_afford(unit, "musou_blade"):
 		for u in skill_targets(map_rows, unit, units, "musou_blade", walls):
@@ -4379,7 +4383,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 					best_dest = dest
 		if best_dest.x > -900:
 			return {"skill": "leap_strike", "target": unit, "target_pos": best_dest}
-	# 城牆：前方4格內敵人>=2、朝最近敵人方向能築牆時使用（MP38，原型敵方基礎MP不足時不會觸發）
+	# 城牆：前方4格內敵人>=2、朝最近敵人方向能築牆時使用（MP270）
 	if "city_wall" in skills and can_afford(unit, "city_wall"):
 		var nearest: Dictionary = {}
 		var nd := 9999
@@ -4399,7 +4403,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 			if wall_placement_valid(map_rows, unit, center, units, walls):
 				return {"skill": "city_wall", "target": unit, "target_pos": center}
 	# 修羅場：十字2內敵人>=2或能擊殺、不打死隊友、淨收益明顯大於自己HP降至1的代價，
-	# 且存活敵人的反擊不會當場打死只剩1HP的自己時才用（MP40，原型基礎MP不足時不會觸發）
+	# 且存活敵人的反擊不會當場打死只剩1HP的自己時才用（MP280）
 	if "asura_field" in skills and can_afford(unit, "asura_field"):
 		var foe_dmg := 0
 		var ally_dmg := 0
@@ -4424,7 +4428,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 				if dmg >= int(eff["hp"]):
 					ally_kill = true
 		var self_cost := maxi(0, int(unit["hp"]) - 1)
-		if (foe_n >= 2 or kills >= 1) and not ally_kill and not counter_death and foe_dmg + kills * 12 > ally_dmg * 2 + self_cost + 6:
+		if (foe_n >= 2 or kills >= 1) and not ally_kill and not counter_death and foe_dmg + kills * 120 > ally_dmg * 2 + self_cost + 60:
 			return {"skill": "asura_field", "target": unit, "target_pos": unit["pos"]}
 	# 破甲斬：相鄰高防敵人（防禦總值>=7）存活吃破甲、或能斬殺（普通攻擊殺不掉）時優先於普通攻擊；
 	# 目標已破甲且剩餘>1回合不重複浪費（剩1回合可刷新）
@@ -4436,7 +4440,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 			var dmg := skill_damage(map_rows, unit, eff, "armor_break", walls, decay_zones, scorched)
 			if dmg >= int(eff["hp"]):
 				return {"skill": "armor_break", "target": u, "target_pos": u["pos"]}
-			if defense_total(map_rows, u, decay_zones) >= 7 and int(u.get("def_down_turns", 0)) <= 1 and int(u["hp"]) > dmg:
+			if defense_total(map_rows, u, decay_zones) >= 70 and int(u.get("def_down_turns", 0)) <= 1 and int(u["hp"]) > dmg:
 				return {"skill": "armor_break", "target": u, "target_pos": u["pos"]}
 	# 燕返：能斬殺（普通攻擊殺不掉）時用；或交換後位置有利——把治療／遠攻目標拉到自己原位、
 	# 自己站上其位置且周圍敵人<=1、自己HP過半，不亂換位送死。不動如山免疫交換時只考慮斬殺。
@@ -4484,7 +4488,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 						score += mini(dmg, cur_hp)
 						if dmg >= cur_hp:
 							kills += 1
-							score += 12
+							score += 120
 						sim_hp[eff] = cur_hp - dmg
 					hit_foes = sim_hp.size()
 					if (kills >= 1 or hit_foes >= 2) and score > best_combo_score:
@@ -4518,7 +4522,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 						ally_dmg += dmg
 						if dmg >= int(eff["hp"]):
 							ally_kill = true
-				var score := foe_dmg + kills * 12 - ally_dmg * 2
+				var score := foe_dmg + kills * 120 - ally_dmg * 2
 				if (foe_n >= 2 or kills >= 1) and not ally_kill and foe_dmg > ally_dmg * 2 and score > best_wave_score:
 					best_wave_score = score
 					best_wave = {"skill": line_id, "target": unit, "target_pos": unit["pos"] + dir}
@@ -4544,7 +4548,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 					score += mini(dmg, int(eff["hp"]))
 					if dmg >= int(eff["hp"]):
 						kills += 1
-						score += 12
+						score += 120
 			if (foe_n >= 2 or kills >= 1) and score > best_blast_score:
 				best_blast_score = score
 				best_blast = {"skill": "blast_arrow", "target": unit, "target_pos": center}
@@ -4552,7 +4556,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 			return best_blast
 	# 天雨箭：選3×3波及敵人淨收益最高的中心；至少兩名敵人或能擊殺、不打死隊友（含自己）、
 	# 敵方傷害明顯大於己方時使用（不分敵我，泥濘價值不計分，AI 不為地形單獨施放；
-	# MP32 高於弓手基礎24，原型敵方弓手未堆MP時不會觸發，同城牆尺度問題）
+	# MP260）
 	if "rain_arrow" in skills and can_afford(unit, "rain_arrow"):
 		var best_rain: Dictionary = {}
 		var best_rain_score := 0
@@ -4578,7 +4582,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 						ally_dmg += mini(dmg, int(eff["hp"]))
 						if dmg >= int(eff["hp"]):
 							ally_kill = true
-			var score := foe_dmg + kills * 12 - ally_dmg * 2
+			var score := foe_dmg + kills * 120 - ally_dmg * 2
 			if (foe_n >= 2 or kills >= 1) and not ally_kill and foe_dmg > ally_dmg * 2 and score > best_rain_score:
 				best_rain_score = score
 				best_rain = {"skill": "rain_arrow", "target": unit, "target_pos": center}
@@ -4603,7 +4607,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 				score += mini(dmg, int(eff["hp"]))
 				if dmg >= int(eff["hp"]) and not has_shield(eff):
 					kills += 1
-					score += 12
+					score += 120
 			if (foe_n >= 2 or kills >= 1) and score > best_meteor_score:
 				best_meteor_score = score
 				best_meteor = {"skill": "meteor", "target": unit, "target_pos": center}
@@ -4690,14 +4694,14 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 					score += mini(dmg, int(eff["hp"]))
 					if dmg >= int(eff["hp"]):
 						kills += 1
-						score += 12
+						score += 120
 			if (foe_n >= 2 or kills >= 1) and score > best_flame_score:
 				best_flame_score = score
 				best_flame = {"skill": "flame_cross", "target": unit, "target_pos": center}
 		if not best_flame.is_empty():
 			return best_flame
 	# 暴風雪：環形2-4敵人>=2或能擊殺時使用（緩速近戰敵人加權；純凍結水面不單獨施放；
-	# MP38，法師基礎40放得出一次）
+	# MP320）
 	if "blizzard" in skills and can_afford(unit, "blizzard"):
 		var bliz_foes := skill_targets(map_rows, unit, units, "blizzard", walls)
 		var bliz_kills := 0
@@ -4710,9 +4714,9 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 			bliz_score += mini(dmg, int(eff["hp"]))
 			if dmg >= int(eff["hp"]):
 				bliz_kills += 1
-				bliz_score += 12
+				bliz_score += 1200
 			elif int(u["max_range"]) <= 1 and slow_amount(u) < ICE_SLOW:
-				bliz_score += 4 # 緩速拖住近戰敵人
+				bliz_score += 400 # 緩速拖住近戰敵人
 		if (bliz_foes.size() >= 2 or bliz_kills >= 1) and bliz_score > 0:
 			return {"skill": "blizzard", "target": unit, "target_pos": unit["pos"]}
 	# 牽制射擊：選十字波及敵人總收益最高的中心；至少兩名敵人或能擊殺才用
@@ -4735,9 +4739,9 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 					score += mini(dmg, int(eff["hp"]))
 					if dmg >= int(eff["hp"]):
 						kills += 1
-						score += 12
+						score += 120
 					elif int(u["max_range"]) <= 1 and slow_amount(u) < SUPPRESSION_SLOW:
-						score += 4 # 緩速拖住近戰敵人
+						score += 40 # 緩速拖住近戰敵人
 			if (foe_n >= 2 or kills >= 1) and score > best_sup_score:
 				best_sup_score = score
 				best_sup = {"skill": "suppression_shot", "target": unit, "target_pos": center}
@@ -4761,7 +4765,7 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 							min_dist = mini(min_dist, manhattan(dest, e["pos"]))
 					if min_dist <= nearest_foe_dist:
 						continue # 退了沒有更安全不用
-					var score := min_dist * 10 + int(terrain_at(map_rows, dest).get("def", 0)) * 2 + mini(skill_damage(map_rows, unit, tgt, "retreat_shot", walls, decay_zones, scorched), int(tgt["hp"]))
+					var score := min_dist * 100 + int(terrain_at(map_rows, dest).get("def", 0)) * 2 + mini(skill_damage(map_rows, unit, tgt, "retreat_shot", walls, decay_zones, scorched), int(tgt["hp"]))
 					if score > best_retreat_score:
 						best_retreat_score = score
 						best_retreat = {"skill": "retreat_shot", "target": tgt, "target_pos": dest}
@@ -4858,14 +4862,14 @@ static func enemy_skill_decide(map_rows: Array, unit: Dictionary, units: Array, 
 			if eff.is_empty():
 				eff = u
 			var dmg := skill_damage(map_rows, unit, eff, "lightning_chain", walls, decay_zones, scorched, frozen)
-			var score := mini(dmg, int(eff["hp"])) + (12 if dmg >= int(eff["hp"]) and not has_shield(eff) else 0)
+			var score := mini(dmg, int(eff["hp"])) + (120 if dmg >= int(eff["hp"]) and not has_shield(eff) else 0)
 			var chain_u := lightning_chain_target(unit, u, units)
 			if not chain_u.is_empty():
 				var ceff := coverer_of(chain_u)
 				if ceff.is_empty():
 					ceff = chain_u
 				var cdmg := skill_damage(map_rows, unit, ceff, "lightning_chain", walls, decay_zones, scorched, frozen, true)
-				score += mini(cdmg, int(ceff["hp"])) + (12 if cdmg >= int(ceff["hp"]) and not has_shield(ceff) else 0)
+				score += mini(cdmg, int(ceff["hp"])) + (120 if cdmg >= int(ceff["hp"]) and not has_shield(ceff) else 0)
 			if (not chain_u.is_empty() or lightning_wet(map_rows, u, frozen) or dmg >= int(eff["hp"])) and score > best_lc_score:
 				best_lc_score = score
 				best_lc = u

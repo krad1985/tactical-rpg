@@ -32,16 +32,16 @@ func _process(_delta: float) -> bool:
 		healer["skills"] = ["purify", "sanctuary", "heal"]
 		healer["items"] = ["purify_talisman", "cloth"]
 		healer["pos"] = Vector2i(2, 3)
-		healer["hp"] = 20
-		healer["max_hp"] = 20
-		healer["mp"] = 40
-		healer["max_mp"] = 40
+		healer["hp"] = 200
+		healer["max_hp"] = 200
+		healer["mp"] = 400
+		healer["max_mp"] = 400
 		healer["acted"] = false
 		# 負面隊友：定身＋緩速＋標記（淨化目標紅框）
 		var debuffed: Dictionary = scene.units[0]
 		debuffed["name"] = "洛恩"
 		debuffed["pos"] = Vector2i(3, 3)
-		debuffed["hp"] = 14
+		debuffed["hp"] = 140
 		debuffed["rooted_turns"] = 1
 		debuffed["rooted_fresh"] = false
 		debuffed["slow"] = 2
@@ -50,7 +50,7 @@ func _process(_delta: float) -> bool:
 		var shielded: Dictionary = scene.units[1]
 		shielded["name"] = "巴爾特"
 		shielded["pos"] = Vector2i(2, 5)
-		shielded["hp"] = 12
+		shielded["hp"] = 120
 		shielded["shield_turns"] = 2
 		scene.units[2]["pos"] = Vector2i(0, 7)
 		for i in range(4, scene.units.size()):

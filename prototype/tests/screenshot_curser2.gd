@@ -34,17 +34,17 @@ func _process(_delta: float) -> bool:
 		curser["skills"] = ["silence", "decay_field"]
 		curser["items"] = ["curse_talisman", "cloth"]
 		curser["pos"] = Vector2i(2, 3)
-		curser["hp"] = 20
-		curser["max_hp"] = 20
-		curser["mp"] = 80
-		curser["max_mp"] = 80
+		curser["hp"] = 200
+		curser["max_hp"] = 200
+		curser["mp"] = 800
+		curser["max_mp"] = 800
 		curser["acted"] = false
 		# 衰弱中心 (5,3)：敵人在中心與上格、隊友在左格（不受影響）
 		foe = scene.units[4]
 		foe["name"] = "敵治療"
 		foe["pos"] = Vector2i(5, 3)
-		foe["hp"] = 24
-		foe["max_hp"] = 30
+		foe["hp"] = 240
+		foe["max_hp"] = 300
 		scene.units[5]["pos"] = Vector2i(5, 2)
 		scene.units[0]["pos"] = Vector2i(4, 3)
 		scene.units[1]["pos"] = Vector2i(1, 5)

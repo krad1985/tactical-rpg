@@ -19,8 +19,8 @@ func _process(_delta: float) -> bool:
 		swd["name"] = "劍士"
 		swd["skills"] = ["gale_combo", "sword_wave"]
 		swd["pos"] = Vector2i(3, 4)
-		swd["mp"] = 30
-		swd["max_mp"] = 30
+		swd["mp"] = 300
+		swd["max_mp"] = 300
 		scene.units[1]["pos"] = Vector2i(5, 4) # 劍氣東2（隊友紅框警示）
 		scene.units[2]["pos"] = Vector2i(1, 1)
 		scene.units[3]["pos"] = Vector2i(1, 7)
@@ -43,8 +43,8 @@ func _process(_delta: float) -> bool:
 		arc["name"] = "弓手"
 		arc["skills"] = ["double_arrow"]
 		arc["pos"] = Vector2i(2, 4)
-		arc["mp"] = 24
-		arc["max_mp"] = 24
+		arc["mp"] = 240
+		arc["max_mp"] = 240
 		arc["min_range"] = 2
 		arc["max_range"] = 3
 		scene.units[0]["pos"] = Vector2i(1, 1)

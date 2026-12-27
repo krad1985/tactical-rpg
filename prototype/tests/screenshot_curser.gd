@@ -34,17 +34,17 @@ func _process(_delta: float) -> bool:
 		curser["skills"] = ["weaken", "slow_curse", "poison_fog"]
 		curser["items"] = ["curse_talisman", "cloth"]
 		curser["pos"] = Vector2i(2, 3)
-		curser["hp"] = 20
-		curser["max_hp"] = 20
-		curser["mp"] = 36
-		curser["max_mp"] = 36
+		curser["hp"] = 200
+		curser["max_hp"] = 200
+		curser["mp"] = 360
+		curser["max_mp"] = 360
 		curser["acted"] = false
 		# 十字中心 (4,3)：敵人在中心與上臂、隊友在左臂（不受影響）、斜格敵人不波及
 		foe = scene.units[4]
 		foe["name"] = "敵劍士"
 		foe["pos"] = Vector2i(4, 3)
-		foe["hp"] = 24
-		foe["max_hp"] = 30
+		foe["hp"] = 240
+		foe["max_hp"] = 300
 		scene.units[5]["pos"] = Vector2i(4, 2)
 		scene.units[0]["pos"] = Vector2i(3, 3)
 		scene.units[6]["pos"] = Vector2i(5, 2)

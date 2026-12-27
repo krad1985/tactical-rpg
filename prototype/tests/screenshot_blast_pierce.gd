@@ -19,8 +19,8 @@ func _process(_delta: float) -> bool:
 		arc["name"] = "弓手"
 		arc["skills"] = ["blast_arrow", "pierce_arrow"]
 		arc["pos"] = Vector2i(2, 4)
-		arc["mp"] = 24
-		arc["max_mp"] = 24
+		arc["mp"] = 240
+		arc["max_mp"] = 240
 		arc["min_range"] = 2
 		arc["max_range"] = 3
 		scene.units[1]["pos"] = Vector2i(3, 4) # 十字臂上的隊友（不受爆傷）

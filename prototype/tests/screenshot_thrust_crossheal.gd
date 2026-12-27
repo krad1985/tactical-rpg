@@ -12,11 +12,11 @@ func _process(_delta: float) -> bool:
 		scene._start_battle("tutorial")
 		scene.map_rows = ["............","............","............","............","............","............","............","............","............"]
 		var lorn: Dictionary = scene.units[0]
-		lorn["pos"] = Vector2i(3, 4); lorn["skills"] = ["thrust"]; lorn["mp"] = 30; lorn["acted"] = false
+		lorn["pos"] = Vector2i(3, 4); lorn["skills"] = ["thrust"]; lorn["mp"] = 300; lorn["acted"] = false
 		scene.units[1]["pos"] = Vector2i(0, 8)
 		scene.units[2]["pos"] = Vector2i(1, 8)
 		var healer: Dictionary = scene.units[3]
-		healer["pos"] = Vector2i(3, 7); healer["hp"] = 10
+		healer["pos"] = Vector2i(3, 7); healer["hp"] = 100
 		for i in range(4, scene.units.size()):
 			scene.units[i]["pos"] = Vector2i(5 + i, 4) if i < 6 else Vector2i(3, 2)
 		scene._select(lorn)
@@ -26,8 +26,8 @@ func _process(_delta: float) -> bool:
 	if frames == 20:
 		_save("thrust-single-dir-v1.png")
 		var healer2: Dictionary = scene.units[3]
-		healer2["skills"] = ["cross_heal"]; healer2["mp"] = 40; healer2["acted"] = false
-		scene.units[0]["hp"] = 10
+		healer2["skills"] = ["cross_heal"]; healer2["mp"] = 400; healer2["acted"] = false
+		scene.units[0]["hp"] = 100
 		scene._select(healer2)
 		scene._on_skill_chosen("cross_heal")
 		scene.hover_tile = Vector2i(3, 5)

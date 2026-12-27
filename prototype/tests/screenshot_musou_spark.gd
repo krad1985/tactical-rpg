@@ -23,17 +23,17 @@ func _process(_delta: float) -> bool:
 		swd["job"] = "劍士"
 		swd["skills"] = ["musou_blade"]
 		swd["pos"] = Vector2i(1, 4)
-		swd["atk"] = 11
-		swd["def"] = 5
-		swd["mp"] = 45
-		swd["max_mp"] = 45
+		swd["atk"] = 110
+		swd["def"] = 50
+		swd["mp"] = 450
+		swd["max_mp"] = 450
 		scene.units[1]["pos"] = Vector2i(1, 7)
 		scene.units[2]["pos"] = Vector2i(0, 7)
 		scene.units[3]["pos"] = Vector2i(0, 8)
 		var foe: Dictionary = scene.units[4]
 		foe["pos"] = Vector2i(2, 4)
-		foe["hp"] = 13
-		foe["def"] = 4
+		foe["hp"] = 130
+		foe["def"] = 40
 		for i in range(5, scene.units.size()):
 			scene.units[i]["pos"] = Vector2i(10, i - 4)
 		scene._select(swd)
@@ -55,18 +55,18 @@ func _process(_delta: float) -> bool:
 		mage["skills"] = ["fire_spark"]
 		mage["items"] = ["fire_oil"]
 		mage["pos"] = Vector2i(1, 2)
-		mage["atk"] = 12
-		mage["def"] = 2
-		mage["mp"] = 40
-		mage["max_mp"] = 40
+		mage["atk"] = 120
+		mage["def"] = 20
+		mage["mp"] = 400
+		mage["max_mp"] = 400
 		mage["min_range"] = 1
 		mage["max_range"] = 2
 		mage["acted"] = false
 		var foe2: Dictionary = scene.units[5]
 		foe2["pos"] = Vector2i(3, 2)
-		foe2["hp"] = 20
-		foe2["max_hp"] = 20
-		foe2["def"] = 4
+		foe2["hp"] = 200
+		foe2["max_hp"] = 200
+		foe2["def"] = 40
 		scene.floaters = []
 		scene._select(mage)
 		scene._on_skill_chosen("fire_spark")

@@ -34,17 +34,17 @@ func _process(_delta: float) -> bool:
 		curser["skills"] = ["fate_reversal"]
 		curser["items"] = []
 		curser["pos"] = Vector2i(3, 4)
-		curser["hp"] = 20
-		curser["max_hp"] = 20
-		curser["mp"] = 100
-		curser["max_mp"] = 100
+		curser["hp"] = 200
+		curser["max_hp"] = 200
+		curser["mp"] = 1000
+		curser["max_mp"] = 1000
 		curser["acted"] = false
 		# 受英雄史詩全套增益＋護盾的敵人（射程內4格）
 		foe = scene.units[4]
 		foe["name"] = "敵甲"
 		foe["pos"] = Vector2i(6, 4)
-		foe["hp"] = 26
-		foe["max_hp"] = 30
+		foe["hp"] = 260
+		foe["max_hp"] = 300
 		Rules.apply_buff(foe, "atk", Rules.EPIC_ATK, 2)
 		Rules.apply_buff(foe, "def", Rules.EPIC_DEF, 2)
 		Rules.apply_buff(foe, "move", Rules.EPIC_MOVE, 2)

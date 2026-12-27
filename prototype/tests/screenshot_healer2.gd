@@ -33,20 +33,20 @@ func _process(_delta: float) -> bool:
 		healer["skills"] = ["revive", "holy_field"]
 		healer["items"] = ["heal_totem", "cloth"]
 		healer["pos"] = Vector2i(2, 3)
-		healer["hp"] = 12
-		healer["max_hp"] = 20
-		healer["mp"] = 80
-		healer["max_mp"] = 80
+		healer["hp"] = 120
+		healer["max_hp"] = 200
+		healer["mp"] = 800
+		healer["max_mp"] = 800
 		healer["acted"] = false
 		# 相鄰倒地隊友（蘇生目標）＋受傷隊友（聖光受惠）＋倒地敵人（不可選）
 		downed = scene.units[0]
 		downed["pos"] = Vector2i(3, 3)
 		downed["hp"] = 0
 		scene.units[1]["pos"] = Vector2i(2, 4)
-		scene.units[1]["hp"] = 10
+		scene.units[1]["hp"] = 100
 		scene.units[2]["pos"] = Vector2i(1, 5)
 		scene.units[4]["pos"] = Vector2i(5, 3)
-		scene.units[4]["hp"] = 22
+		scene.units[4]["hp"] = 220
 		scene.units[5]["pos"] = Vector2i(2, 2)
 		scene.units[5]["hp"] = 0
 		for i in range(6, scene.units.size()):
@@ -65,7 +65,7 @@ func _process(_delta: float) -> bool:
 		var res := Rules.apply_skill(scene.map_rows, healer, healer, scene.units, "holy_field", scene.rng, 0, Vector2i(-999, -999), scene.walls, scene.burning, scene.muddy, scene.frozen, scene.traps, scene.holy_zones)
 		scene.holy_zones = res["holy_zones"]
 		print("HOLY zones=", scene.holy_zones.size(), " healer_hp=", healer["hp"], " ally_hp=", scene.units[1]["hp"], " poisoned=", Rules.is_poisoned(scene.units[1]))
-		healer["mp"] = 80 # 截圖用：補滿 MP 顯示聖光選取狀態
+		healer["mp"] = 800 # 截圖用：補滿 MP 顯示聖光選取狀態
 		scene._on_skill_chosen("holy_field")
 		scene._refresh_info(healer)
 		scene.floaters = []

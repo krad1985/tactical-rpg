@@ -34,12 +34,12 @@ func _process(_delta: float) -> bool:
 		hero["skills"] = ["thrust"]
 		hero["items"] = ["heal_totem"]
 		hero["pos"] = Vector2i(3, 4)
-		hero["hp"] = 14
+		hero["hp"] = 140
 		hero["acted"] = false
 		scene.units[1]["pos"] = Vector2i(2, 3)
-		scene.units[1]["hp"] = 10
+		scene.units[1]["hp"] = 100
 		scene.units[2]["pos"] = Vector2i(2, 5)
-		scene.units[2]["hp"] = 12
+		scene.units[2]["hp"] = 120
 		scene.units[3]["pos"] = Vector2i(0, 2)
 		scene.units[4]["pos"] = Vector2i(6, 2)
 		scene.units[5]["pos"] = Vector2i(7, 4)

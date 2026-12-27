@@ -1,8 +1,8 @@
 class_name Data
 extends RefCounted
 ## 資料層：職業／技能目錄（63）／道具目錄（99）／整裝與城鎮規則。純邏輯可測試。
-## 數值方向依 DESIGN/SKILLS/ITEMS（HP 極致1500、MP 法師極致1000、MP每回合回復10%），
-## 原型戰鬥數值等比縮小（技能 MP 約原值/10、道具加成約/10），規則不縮水。
+## 數值依 DESIGN/SKILLS/ITEMS（2026-12-27 尺度統一：全遊戲一套數字；
+## 目前可達 HP 約1530／MP 約1070，非上限；MP每回合回復10%）。
 
 const BRANCHES := ["近戰", "遠攻", "輔助"]
 
@@ -11,22 +11,78 @@ const BRANCHES := ["近戰", "遠攻", "輔助"]
 # 平均練6人者第四章城鎮一兩次訓練達16級開七階，可整裝並外出試招；專練3人決賽前約19級
 const EXP_TUTORIAL := 1625
 
-# 職業：技能格/道具格合計10（特殊職業12）；stats 為原型戰鬥尺度
+# 職業：技能格/道具格合計10（特殊職業12）
 const JOBS := {
-	"重裝": {"branch": "近戰", "skill_slots": 4, "item_slots": 6, "hp": 34, "atk": 9, "def": 9, "move": 4, "rmin": 1, "rmax": 1, "mp": 24, "healer": false, "color": Color(0.20, 0.65, 0.75)},
-	"狂戰": {"branch": "近戰", "skill_slots": 6, "item_slots": 4, "hp": 28, "atk": 13, "def": 4, "move": 5, "rmin": 1, "rmax": 1, "mp": 24, "healer": false, "color": Color(0.85, 0.45, 0.20)},
-	"劍士": {"branch": "近戰", "skill_slots": 5, "item_slots": 5, "hp": 26, "atk": 11, "def": 5, "move": 5, "rmin": 1, "rmax": 1, "mp": 30, "healer": false, "color": Color(0.25, 0.45, 0.95)},
-	"弓手": {"branch": "遠攻", "skill_slots": 3, "item_slots": 7, "hp": 20, "atk": 10, "def": 3, "move": 5, "rmin": 2, "rmax": 3, "mp": 24, "healer": false, "color": Color(0.35, 0.75, 0.40)},
-	"元素法師": {"branch": "遠攻", "skill_slots": 7, "item_slots": 3, "hp": 18, "atk": 12, "def": 2, "move": 4, "rmin": 1, "rmax": 2, "mp": 40, "healer": false, "color": Color(0.60, 0.35, 0.90)},
-	"遊俠": {"branch": "遠攻", "skill_slots": 7, "item_slots": 3, "hp": 20, "atk": 10, "def": 3, "move": 6, "rmin": 2, "rmax": 3, "mp": 30, "healer": false, "color": Color(0.30, 0.70, 0.55)},
-	"治療師": {"branch": "輔助", "skill_slots": 6, "item_slots": 4, "hp": 20, "atk": 8, "def": 3, "move": 5, "rmin": 1, "rmax": 2, "mp": 40, "healer": true, "color": Color(0.95, 0.85, 0.35)},
-	"祝福者": {"branch": "輔助", "skill_slots": 7, "item_slots": 3, "hp": 20, "atk": 7, "def": 3, "move": 5, "rmin": 1, "rmax": 2, "mp": 36, "healer": false, "color": Color(0.95, 0.65, 0.30)},
-	"詛咒師": {"branch": "輔助", "skill_slots": 7, "item_slots": 3, "hp": 20, "atk": 9, "def": 3, "move": 5, "rmin": 1, "rmax": 3, "mp": 36, "healer": false, "color": Color(0.45, 0.30, 0.60)},
+	"重裝": {"branch": "近戰", "skill_slots": 4, "item_slots": 6, "hp": 340, "atk": 90, "def": 90, "move": 4, "rmin": 1, "rmax": 1, "mp": 240, "healer": false, "color": Color(0.20, 0.65, 0.75)},
+	"狂戰": {"branch": "近戰", "skill_slots": 6, "item_slots": 4, "hp": 280, "atk": 130, "def": 40, "move": 5, "rmin": 1, "rmax": 1, "mp": 240, "healer": false, "color": Color(0.85, 0.45, 0.20)},
+	"劍士": {"branch": "近戰", "skill_slots": 5, "item_slots": 5, "hp": 260, "atk": 110, "def": 50, "move": 5, "rmin": 1, "rmax": 1, "mp": 300, "healer": false, "color": Color(0.25, 0.45, 0.95)},
+	"弓手": {"branch": "遠攻", "skill_slots": 3, "item_slots": 7, "hp": 200, "atk": 100, "def": 30, "move": 5, "rmin": 2, "rmax": 3, "mp": 240, "healer": false, "color": Color(0.35, 0.75, 0.40)},
+	"元素法師": {"branch": "遠攻", "skill_slots": 7, "item_slots": 3, "hp": 180, "atk": 120, "def": 20, "move": 4, "rmin": 1, "rmax": 2, "mp": 400, "healer": false, "color": Color(0.60, 0.35, 0.90)},
+	"遊俠": {"branch": "遠攻", "skill_slots": 7, "item_slots": 3, "hp": 200, "atk": 100, "def": 30, "move": 6, "rmin": 2, "rmax": 3, "mp": 300, "healer": false, "color": Color(0.30, 0.70, 0.55)},
+	"治療師": {"branch": "輔助", "skill_slots": 6, "item_slots": 4, "hp": 200, "atk": 80, "def": 30, "move": 5, "rmin": 1, "rmax": 2, "mp": 400, "healer": true, "color": Color(0.95, 0.85, 0.35)},
+	"祝福者": {"branch": "輔助", "skill_slots": 7, "item_slots": 3, "hp": 200, "atk": 70, "def": 30, "move": 5, "rmin": 1, "rmax": 2, "mp": 360, "healer": false, "color": Color(0.95, 0.65, 0.30)},
+	"詛咒師": {"branch": "輔助", "skill_slots": 7, "item_slots": 3, "hp": 200, "atk": 90, "def": 30, "move": 5, "rmin": 1, "rmax": 3, "mp": 360, "healer": false, "color": Color(0.45, 0.30, 0.60)},
 	# 特殊職業（特殊人才專屬，12格；技能樹沿用對應職業，見 SPECIAL_SKILL_JOBS）
-	"劍聖": {"branch": "近戰", "skill_slots": 6, "item_slots": 6, "hp": 28, "atk": 12, "def": 6, "move": 5, "rmin": 1, "rmax": 1, "mp": 34, "healer": false, "color": Color(0.35, 0.55, 0.45)},
-	"聖女": {"branch": "輔助", "skill_slots": 8, "item_slots": 4, "hp": 22, "atk": 9, "def": 4, "move": 5, "rmin": 1, "rmax": 2, "mp": 44, "healer": true, "color": Color(0.98, 0.92, 0.70)},
-	"大魔導": {"branch": "遠攻", "skill_slots": 8, "item_slots": 4, "hp": 20, "atk": 13, "def": 3, "move": 4, "rmin": 1, "rmax": 2, "mp": 46, "healer": false, "color": Color(0.50, 0.40, 0.70)},
+	"劍聖": {"branch": "近戰", "skill_slots": 6, "item_slots": 6, "hp": 280, "atk": 120, "def": 60, "move": 5, "rmin": 1, "rmax": 1, "mp": 340, "healer": false, "color": Color(0.35, 0.55, 0.45)},
+	"聖女": {"branch": "輔助", "skill_slots": 8, "item_slots": 4, "hp": 220, "atk": 90, "def": 40, "move": 5, "rmin": 1, "rmax": 2, "mp": 440, "healer": true, "color": Color(0.98, 0.92, 0.70)},
+	"大魔導": {"branch": "遠攻", "skill_slots": 8, "item_slots": 4, "hp": 200, "atk": 130, "def": 30, "move": 4, "rmin": 1, "rmax": 2, "mp": 460, "healer": false, "color": Color(0.50, 0.40, 0.70)},
 }
+
+# 職業成長率（2026-12-27 使用者定案，設計尺度/級：HP/MP/攻擊/防禦）
+# 升級當下依當前職業累積進 member["growth"]（float）；轉職保留舊累積、之後用新職業成長率。
+# 支援三職 HP+10 脆皮定位（站後排）。敵方不套此表（維持 hp_scale/atk_bonus 與 MP 成長）。
+const GROWTH := {
+	"重裝": {"hp": 30.0, "mp": 8.0, "atk": 4.0, "def": 1.5},
+	"狂戰": {"hp": 25.0, "mp": 9.0, "atk": 7.0, "def": 0.5},
+	"劍士": {"hp": 20.0, "mp": 10.0, "atk": 6.0, "def": 1.0},
+	"弓手": {"hp": 15.0, "mp": 9.0, "atk": 6.0, "def": 0.5},
+	"元素法師": {"hp": 12.0, "mp": 16.0, "atk": 7.0, "def": 0.0},
+	"遊俠": {"hp": 15.0, "mp": 11.0, "atk": 5.0, "def": 0.5},
+	"治療師": {"hp": 10.0, "mp": 14.0, "atk": 4.0, "def": 0.5},
+	"祝福者": {"hp": 10.0, "mp": 12.0, "atk": 3.0, "def": 1.0},
+	"詛咒師": {"hp": 10.0, "mp": 12.0, "atk": 5.0, "def": 0.5},
+	"劍聖": {"hp": 25.0, "mp": 11.0, "atk": 7.0, "def": 1.0},
+	"聖女": {"hp": 12.0, "mp": 16.0, "atk": 5.0, "def": 1.0},
+	"大魔導": {"hp": 15.0, "mp": 18.0, "atk": 8.0, "def": 0.5},
+}
+const GROWTH_KEYS := ["hp", "mp", "atk", "def"]
+
+static func zero_growth() -> Dictionary:
+	return {"hp": 0.0, "mp": 0.0, "atk": 0.0, "def": 0.0}
+
+## 某職業成長率 × levels 級的累積值
+static func growth_for_levels(job: String, levels: int) -> Dictionary:
+	var rate: Dictionary = GROWTH.get(job, {})
+	var out := zero_growth()
+	for k in GROWTH_KEYS:
+		out[k] = float(rate.get(k, 0.0)) * float(maxi(0, levels))
+	return out
+
+## 確保 member 有 growth 累積字典；缺欄位（舊存檔）以當前職業成長率 × (等級-1) 回推補上。
+## base_level 預設取 member 目前等級；升級路徑傳入升級前等級，避免回推多算。
+static func ensure_growth(member: Dictionary, base_level: int = -1) -> Dictionary:
+	var lv := int(member.get("level", 1)) if base_level < 0 else base_level
+	if not (member.get("growth") is Dictionary):
+		member["growth"] = growth_for_levels(String(member.get("job", "")), lv - 1)
+	else:
+		var backfill := growth_for_levels(String(member.get("job", "")), lv - 1)
+		for k in GROWTH_KEYS:
+			if not member["growth"].has(k):
+				member["growth"][k] = backfill[k]
+			else:
+				member["growth"][k] = float(member["growth"][k])
+	return member["growth"]
+
+## 升級累積：from_level→to_level 每升一級依 member 當下職業成長率累積（轉職後自然用新職業）。
+## 所有等級提升路徑（戰鬥/訓練/分支客座走 gain_exp、神殿走 temple_transfer）集中呼叫此函式。
+static func apply_growth(member: Dictionary, from_level: int, to_level: int) -> void:
+	if to_level <= from_level:
+		ensure_growth(member, from_level)
+		return
+	var g := ensure_growth(member, from_level)
+	var add := growth_for_levels(String(member.get("job", "")), to_level - from_level)
+	for k in GROWTH_KEYS:
+		g[k] = float(g[k]) + float(add[k])
 
 # 特殊職業可裝的專精技能樹：劍聖沿用劍士、聖女治療＋祝福兼備、大魔導沿用元素法師
 const SPECIAL_SKILL_JOBS := {"劍聖": ["劍士"], "聖女": ["治療師", "祝福者"], "大魔導": ["元素法師"]}
@@ -42,17 +98,17 @@ static func skill_jobs_for(job: String) -> Array:
 static func total_slots(job: String) -> int:
 	return int(JOBS[job]["skill_slots"]) + int(JOBS[job]["item_slots"])
 
-# 每職業七階技能 [名稱, MP(原尺度)]，依 SKILLS.md；1階全職業、2階同系、3-7階本職業
+# 每職業七階技能 [名稱, MP]，依 SKILLS.md；1階全職業、2階同系、3-7階本職業
 const JOB_SKILLS := {
-	"重裝": [["盾擊", 40], ["守勢", 60], ["挑釁", 90], ["掩護", 120], ["鐵壁推進", 170], ["不動如山", 240], ["城牆", 380]],
-	"狂戰": [["怒吼", 40], ["捨身擊", 70], ["跳劈", 110], ["旋風斬", 150], ["血怒", 200], ["擒抱投擲", 260], ["修羅場", 400]],
-	"劍士": [["突刺", 45], ["側步", 65], ["破甲斬", 100], ["燕返", 140], ["疾風連斬", 190], ["劍氣", 260], ["無想劍", 390]],
-	"弓手": [["瞄準", 40], ["拋射", 60], ["釘足箭", 80], ["連珠箭", 110], ["爆裂箭", 150], ["貫穿箭", 210], ["天雨箭", 320]],
-	"元素法師": [["火花", 50], ["冰錐", 80], ["雷鏈", 130], ["土牆", 180], ["烈焰十字", 260], ["暴風雪", 380], ["隕石", 620]],
-	"遊俠": [["疾走", 40], ["標記", 60], ["退射", 90], ["陷阱", 130], ["林間隱匿", 180], ["牽制射擊", 260], ["獵場", 420]],
-	"治療師": [["初階治療", 50], ["淨化", 70], ["治療", 120], ["庇護", 170], ["範圍治療", 250], ["蘇生", 360], ["聖光領域", 580]],
-	"祝福者": [["鼓舞", 45], ["疾風祝福", 70], ["鐵壁祝福", 110], ["連鎖祝福", 170], ["回魔之歌", 220], ["再行動", 340], ["英雄史詩", 560]],
-	"詛咒師": [["弱化", 50], ["緩速咒", 75], ["毒霧", 130], ["封魔", 180], ["混亂", 260], ["衰弱領域", 360], ["命運逆轉", 570]],
+	"重裝": [["盾擊", 40], ["守勢", 60], ["挑釁", 90], ["掩護", 120], ["鐵壁推進", 170], ["不動如山", 240], ["城牆", 270]],
+	"狂戰": [["怒吼", 40], ["捨身擊", 70], ["跳劈", 110], ["旋風斬", 150], ["血怒", 200], ["擒抱投擲", 260], ["修羅場", 280]],
+	"劍士": [["突刺", 45], ["側步", 65], ["破甲斬", 100], ["燕返", 140], ["疾風連斬", 190], ["劍氣", 260], ["無想劍", 300]],
+	"弓手": [["瞄準", 40], ["拋射", 60], ["釘足箭", 80], ["連珠箭", 110], ["爆裂箭", 150], ["貫穿箭", 210], ["天雨箭", 260]],
+	"元素法師": [["火花", 50], ["冰錐", 80], ["雷鏈", 130], ["土牆", 180], ["烈焰十字", 260], ["暴風雪", 320], ["隕石", 380]],
+	"遊俠": [["疾走", 40], ["標記", 60], ["退射", 90], ["陷阱", 130], ["林間隱匿", 180], ["牽制射擊", 260], ["獵場", 300]],
+	"治療師": [["初階治療", 50], ["淨化", 70], ["治療", 120], ["庇護", 170], ["範圍治療", 250], ["蘇生", 320], ["聖光領域", 380]],
+	"祝福者": [["鼓舞", 45], ["疾風祝福", 70], ["鐵壁祝福", 110], ["連鎖祝福", 170], ["回魔之歌", 220], ["再行動", 300], ["英雄史詩", 350]],
+	"詛咒師": [["弱化", 50], ["緩速咒", 75], ["毒霧", 130], ["封魔", 180], ["混亂", 260], ["衰弱領域", 300], ["命運逆轉", 350]],
 }
 # 已實作技能 id 對照（63/63 全部實作，2026-12-20 雷鏈／混亂完成）
 const IMPLEMENTED := {
@@ -86,7 +142,7 @@ static func skill_catalog() -> Array:
 		for i in range(7):
 			var e: Array = JOB_SKILLS[job][i]
 			var id := skill_id(job, i + 1)
-			out.append({"id": id, "name": e[0], "job": job, "tier": i + 1, "mp_full": e[1], "mp": maxi(2, int(round(e[1] / 10.0))), "implemented": IMPLEMENTED.get(id, "")})
+			out.append({"id": id, "name": e[0], "job": job, "tier": i + 1, "mp": e[1], "implemented": IMPLEMENTED.get(id, "")})
 	return out
 
 static func skill_by_id(id: String) -> Dictionary:
@@ -98,22 +154,22 @@ static func skill_by_id(id: String) -> Dictionary:
 # 被動技能池【已定】：獨立於9系以外，共18種（數值/地形/觸發各6），四類：通用6（全職業可裝）＋近戰/遠攻/輔助專用各4（2026-12-25）
 # 解鎖只降不升（堅韌意志/祝福擴散1級、全能修練/詛咒汲取7級）；裝技能格，上限=技能格一半無條件進位
 # 輔助專用2026-12-25替換：岩壁掩護→祝福擴散、逆境回復→詛咒汲取、燃燒耐性→治療餘韻（沿用原ID，舊存檔不卸下）
-# fx 為原型尺度（設計尺度約x10，移動不放大）；攻擊被動+4≈設計+40，與武器同尺度
+# fx 與 desc 同尺度；攻擊被動+40，與武器同尺度
 const PASSIVES := [
-	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "branch": "通用", "unlock": 1, "fx": {"atk": 4}, "desc": "攻擊+40。"},
-	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "branch": "通用", "unlock": 1, "fx": {"hp": 8}, "desc": "HP上限+80。"},
+	{"id": "passive_atk", "name": "攻擊強化", "cat": "數值", "branch": "通用", "unlock": 1, "fx": {"atk": 40}, "desc": "攻擊+40。"},
+	{"id": "passive_hp", "name": "體魄鍛鍊", "cat": "數值", "branch": "通用", "unlock": 1, "fx": {"hp": 80}, "desc": "HP上限+80。"},
 	{"id": "passive_forest_walk", "name": "林間行者", "cat": "地形", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "森林格移動成本視為1。"},
 	{"id": "passive_grass_wind", "name": "草原之風", "cat": "地形", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "站草地格攻擊+20。"},
 	{"id": "passive_kill_mp", "name": "擊殺回魔", "cat": "觸發", "branch": "遠攻", "unlock": 1, "fx": {}, "desc": "擊殺敵人回復MP上限10%。"},
 	{"id": "passive_heal_up", "name": "治療增幅", "cat": "觸發", "branch": "輔助", "unlock": 1, "fx": {}, "desc": "治療量+30。"},
-	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"mp": 8}, "desc": "MP上限+80。"},
-	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "branch": "近戰", "unlock": 1, "fx": {"def": 3}, "desc": "防禦+30。"},
+	{"id": "passive_mp", "name": "魔力充盈", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"mp": 80}, "desc": "MP上限+80。"},
+	{"id": "passive_def", "name": "堅韌意志", "cat": "數值", "branch": "近戰", "unlock": 1, "fx": {"def": 30}, "desc": "防禦+30。"},
 	{"id": "passive_water", "name": "水畔親和", "cat": "地形", "branch": "遠攻", "unlock": 7, "fx": {}, "desc": "相鄰有水域攻擊+30。"},
 	{"id": "passive_rock", "name": "祝福擴散", "cat": "觸發", "branch": "輔助", "unlock": 1, "fx": {}, "desc": "單體增益時，目標相鄰隊友也獲得半幅增益，1回合。"},
 	{"id": "passive_counter", "name": "受擊反擊", "cat": "觸發", "branch": "近戰", "unlock": 7, "fx": {}, "desc": "受擊且攻擊者在射程內時，反擊30%傷害。"},
 	{"id": "passive_lowhp", "name": "低血奮戰", "cat": "觸發", "branch": "近戰", "unlock": 7, "fx": {}, "desc": "HP低於30%攻擊+40。"},
 	{"id": "passive_move", "name": "疾行", "cat": "數值", "branch": "通用", "unlock": 13, "fx": {"move": 1}, "desc": "移動+1。"},
-	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"atk": 2, "hp": 5, "mp": 5}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
+	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"atk": 20, "hp": 50, "mp": 50}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
 	{"id": "passive_burn_resist", "name": "治療餘韻", "cat": "觸發", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "單體治療溢出量50%轉給目標相鄰HP比例最低的隊友。"},
 	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "branch": "通用", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響。"},
 	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "branch": "近戰", "unlock": 13, "fx": {}, "desc": "每場第一次攻擊傷害+40、暴擊率+20%。"},
@@ -174,13 +230,13 @@ static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String
 # 技能一句話說明（依 SKILLS.md，整裝浮窗用）
 const SKILL_DESC := {
 	"重裝": ["低傷害，擊退1格；撞牆／撞單位追加傷害", "防禦提升、移動歸零，受擊反擊50%傷害，1回合", "環形2格內敵人下回合優先攻擊自己", "與相鄰隊友交換位置，替其承受下一次攻擊", "向前推進2格，沿途敵人受低傷害並被擊退", "自身與相鄰隊友防禦大升、免疫擊退／拉近，2回合", "相鄰格築直向／橫向3格城牆，2回合；擋移動與直線射擊，牆後友軍遠程傷害減半"],
-	"狂戰": ["攻擊+4、防禦-3，1回合", "中傷害，自身受少量反傷", "跳到2格內空地，相鄰敵人受低傷害", "周圍所有單位受中傷害（不分敵我）", "HP越低攻擊越高（最高+6），3回合；期間治療減半", "投擲相鄰敵人至3格內空地，落點與相鄰單位受中傷害（不分敵我；繩索／鉤索加強）", "十字2格內所有單位受高傷害（不分敵我），自己HP降至1"],
+	"狂戰": ["攻擊+40、防禦-30，1回合", "中傷害，自身受少量反傷", "跳到2格內空地，相鄰敵人受低傷害", "周圍所有單位受中傷害（不分敵我）", "HP越低攻擊越高（最高+60），3回合；期間治療減半", "投擲相鄰敵人至3格內空地，落點與相鄰單位受中傷害（不分敵我；繩索／鉤索加強）", "十字2格內所有單位受高傷害（不分敵我），自己HP降至1"],
 	"劍士": ["直線2格低傷害，可打隔一格目標", "本回合攻擊後可再移動2格", "中傷害，目標防禦下降，2回合", "中傷害，攻擊後與目標交換位置", "連擊兩次，各低傷害；第二擊可換相鄰目標", "直線4格穿透所有單位，距離越遠傷害越低", "高傷害；擊殺回復全部MP並再行動（每場1次）"],
-	"弓手": ["本回合下一次攻擊最大射程+1（普攻／單體技能）", "環形3-4格低傷害，越過障礙與單位", "低傷害，目標移動-2，1回合", "射兩箭，各低傷害；可同目標或分射兩名", "十字低傷害並點燃草地；森林只燒命中格，1回合", "直線5格穿透所有單位，中傷害，距離越遠越低", "指定3×3（射程4）中傷害（不分敵我），地形變泥濘2回合（移動成本+1）"],
+	"弓手": ["本回合下一次攻擊最大射程+1（普攻／單體技能）", "環形3-4格低傷害，越過障礙與單位", "低傷害，目標移動-2，1回合", "射兩箭，各低傷害；可同目標或分射兩名", "十字低傷害並點燃草地；森林只燒命中格，1回合", "直線5格穿透所有單位，中傷害，距離越遠越低", "指定3×3（射程4）中傷害（不分敵我），平地／草地變泥濘2回合（移動成本+1）"],
 	"元素法師": ["射程1-2低火傷害並點燃目標格（可點空草地／森林）；火油瓶加強：傷害+30%、燃燒+1回合", "射程1-2低冰傷害，目標移動-2，1回合（可點空水面凍成冰面3回合）；冰凍裝置加強：傷害+30%、凍結+1回合", "射程1-3中雷傷害，跳至相鄰另一敵人低傷害（只跳1次）；目標站水面／冰面傷害+50%", "2格內空格築1格土牆，2回合；只擋移動；路障工具加強：持續+1回合", "射程1-3十字中火傷害，點燃草地並沿草地擴散（森林只燒十字內，1回合）；火油瓶加強：傷害+30%、燃燒+1回合", "環形2-4低冰傷害，敵人移動-2，1回合；環內水面凍結3回合；冰凍裝置加強：傷害+30%、凍結+1回合", "指定3×3（射程4）高傷害，地形變焦土3回合（防禦加成消失）"],
-	"遊俠": ["本回合移動+2（移動前施放）", "射程2-4標記敵人2回合，我方對其傷害+3", "射程2-3低傷害，攻擊後退至2格內更遠離目標的空地", "相鄰空格放陷阱2回合，敵人踩上受中傷害＋定身1回合（我方可見；陷阱工具加強）", "在森林格不可被選為目標（範圍仍波及），至攻擊為止；煙霧／濃霧加強：不限森林", "射程2-4十字低傷害，敵人移動-2，1回合（只傷敵人）", "標記所有敵人2回合（我方傷害+3），我方移動不受地形成本影響，1回合"],
+	"遊俠": ["本回合移動+2（移動前施放）", "射程2-4標記敵人2回合，我方對其傷害+30", "射程2-3低傷害，攻擊後退至2格內更遠離目標的空地", "相鄰空格放陷阱2回合，敵人踩上受中傷害＋定身1回合（我方可見；陷阱工具加強）", "在森林格不可被選為目標（範圍仍波及），至攻擊為止；煙霧／濃霧加強：不限森林", "射程2-4十字低傷害，敵人移動-2，1回合（只傷敵人）", "標記所有敵人2回合（我方傷害+30），我方移動不受地形成本影響，1回合"],
 	"治療師": ["射程0-2（含自己）單體低回復", "射程0-2解除1個負面狀態（依優先序；淨化符多解1個）", "射程0-2（含自己）單體中回復", "射程0-2隊友護盾吸收1次傷害，2回合（不可重複）", "射程0-2選中心，十字內我方低回復", "相鄰倒地隊友以25% HP復活，本回合不可行動", "自身3×3我方中回復＋解除負面，區域2回合"],
-	"祝福者": ["射程0-2隊友攻擊+3，2回合（祝福符+1回合）", "射程0-2隊友移動+2，2回合（祝福符+1回合）", "射程0-2隊友防禦+4，2回合（祝福符+1回合）", "射程0-3選中心，十字內我方攻擊+2、防禦+2，2回合（祝福符+1回合）", "周圍2格內我方回復MP上限15%（含自己）", "射程0-2已行動隊友再行動（同回合不可連續對同一人）", "全場我方攻擊+3、防禦+4、移動+2，2回合，並解除全部負面（祝福符+1回合）"],
+	"祝福者": ["射程0-2隊友攻擊+30，2回合（祝福符+1回合）", "射程0-2隊友移動+2，2回合（祝福符+1回合）", "射程0-2隊友防禦+40，2回合（祝福符+1回合）", "射程0-3選中心，十字內我方攻擊+20、防禦+20，2回合（祝福符+1回合）", "周圍2格內我方回復MP上限15%（含自己）", "射程0-2已行動隊友再行動（同回合不可連續對同一人）", "全場我方攻擊+30、防禦+40、移動+2，2回合，並解除全部負面（祝福符+1回合）"],
 	"詛咒師": ["射程1-3目標攻擊下降，2回合（詛咒符+1回合）", "射程1-3目標移動下降，2回合（詛咒符+1回合）", "射程1-3十字中毒，每回合低傷害，3回合（詛咒符+1回合）", "射程1-3目標不可用技能，2回合（詛咒符+1回合）", "射程1-3目標下回合攻擊最近單位（不分敵我，只用普攻；詛咒符+1回合）", "指定3×3（射程3）敵人防禦下降，2回合，離開失效（詛咒符+1回合）", "射程1-4目標攻／防／移動增益轉為等量減益，護盾消除（詛咒符+1回合）"],
 }
 
@@ -243,6 +299,7 @@ static func outside_exp(round_idx: int) -> int:
 	return int(round(main_exp(round_idx) * 0.52))
 
 static func battle_exp(kind: String, round_idx: int = 0) -> int:
+	# 分支招募戰（branch）經驗比照同輪外出戰
 	return EXP_TUTORIAL if kind == "tutorial" else (main_exp(round_idx) if kind == "main" else outside_exp(round_idx))
 
 ## 新周回跳過教學戰【已定】：設定預設開；僅第2周回起（ng_cycle>=1）生效，第一周回不受影響。
@@ -315,80 +372,80 @@ static func allowed_jobs(member: Dictionary) -> Array:
 			out.append(job)
 	return out
 
-# 道具目錄 99 種（原60＋方案A第二批36＋補滿方案加6去3）：[id, 名稱, kind(weapon/armor/special/tool), 限制支線(全=不限), 掉落池階, 效果(原型尺度)]
+# 道具目錄 99 種（原60＋方案A第二批36＋補滿方案加6去3）：[id, 名稱, kind(weapon/armor/special/tool), 限制支線(全=不限), 掉落池階, 效果]
 # 掉落池階 0=不進掉落池（低階基礎裝備與低階基礎飾品起始／招募自帶）；1=低階權重最高…5=高階權重最低
 # 設計原則【使用者拍板】：一開始有很多可以裝、只是比較弱；特殊品以數值型小飾品為主、不強調特殊作用
 const ITEMS := [
-	["iron_sword", "鐵劍", "weapon", "近戰", 0, {"atk": 3}],
-	["steel_sword", "鋼劍", "weapon", "近戰", 2, {"atk": 6}],
-	["mithril_sword", "秘銀劍", "weapon", "近戰", 4, {"atk": 11}],
-	["battle_axe", "戰斧", "weapon", "近戰", 2, {"atk": 8, "move": -1}],
-	["wood_shield", "木盾", "weapon", "近戰", 0, {"def": 3}],
-	["iron_shield", "鐵盾", "weapon", "近戰", 3, {"def": 6}],
-	["short_sword", "短劍", "weapon", "近戰", 1, {"atk": 2, "crit": 5}],
-	["long_spear", "長槍", "weapon", "近戰", 2, {"atk": 5, "rmax": 1}],
-	["war_hammer", "重錘", "weapon", "近戰", 3, {"atk": 10, "move": -1}],
-	["tower_shield", "塔盾", "weapon", "近戰", 4, {"def": 8, "move": -1}],
-	["knight_sword", "騎士劍", "weapon", "近戰", 3, {"atk": 8, "def": 2}], # 補滿方案：攻防型，介於鋼劍與秘銀劍之間
-	["hunting_bow", "獵弓", "weapon", "遠攻", 0, {"atk": 3}],
-	["long_bow", "長弓", "weapon", "遠攻", 3, {"atk": 6}],
-	["elf_bow", "精靈弓", "weapon", "遠攻", 4, {"atk": 9, "rmax": 1}],
-	["apprentice_staff", "學徒法杖", "weapon", "遠攻", 0, {"atk": 3}],
-	["element_staff", "元素法杖", "weapon", "遠攻", 3, {"atk": 8}],
-	["star_staff", "星辰法杖", "weapon", "遠攻", 5, {"atk": 12, "mp": 15}],
-	["short_bow", "短弓", "weapon", "遠攻", 1, {"atk": 2, "crit": 5}],
-	["guardian_staff", "守護法杖", "weapon", "遠攻", 2, {"atk": 4, "def": 2}],
-	["heavy_crossbow", "重弩", "weapon", "遠攻", 3, {"atk": 10, "move": -1}],
-	["hawk_bow", "鷹羽弓", "weapon", "遠攻", 4, {"atk": 7, "crit": 10}],
-	["element_book", "元素法書", "weapon", "遠攻", 3, {"atk": 6, "mp": 10}], # 補滿方案：MP型法師取向
-	["apprentice_heal_staff", "學徒治療杖", "weapon", "輔助", 0, {"atk": 3}],
-	["holy_heal_staff", "聖光治療杖", "weapon", "輔助", 3, {"atk": 8}],
-	["life_staff", "生命之杖", "weapon", "輔助", 5, {"atk": 12, "mp": 10}],
-	["bless_talisman", "祝福符", "weapon", "輔助", 2, {"atk": 2}],
-	["curse_talisman", "詛咒符", "weapon", "輔助", 2, {"atk": 2}],
-	["purify_talisman", "淨化符", "weapon", "輔助", 4, {"atk": 2}],
-	["wooden_heal_staff", "木治療杖", "weapon", "輔助", 1, {"atk": 2, "hp": 4}],
-	["guardian_emblem", "守護聖徽", "weapon", "輔助", 2, {"atk": 2, "def": 3}],
-	["battle_tome", "戰鬥聖典", "weapon", "輔助", 3, {"atk": 7, "crit": 5}],
-	["far_heal_staff", "遠距治療杖", "weapon", "輔助", 4, {"atk": 6, "rmax": 1}],
-	["prayer_book", "祈禱書", "weapon", "輔助", 2, {"atk": 4, "mp": 8}], # 補滿方案：MP型，治療量隨攻擊
-	["cloth", "布衣", "armor", "全", 0, {"hp": 6}],
-	["silk_robe", "絲綢長袍", "armor", "全", 2, {"hp": 9, "mp": 8}],
-	["leather", "皮甲", "armor", "全", 0, {"hp": 9}],
-	["hard_leather", "硬皮甲", "armor", "全", 3, {"hp": 14, "def": 2}],
-	["travel_cloak", "旅行斗篷", "armor", "全", 2, {"hp": 12}],
-	["amulet", "護身符", "armor", "全", 2, {"hp": 8, "mp": 8}],
-	["royal_badge", "王家徽章", "armor", "全", 5, {"hp": 18, "def": 2, "mp": 8}],
-	["shadow_cloth", "影行衣", "armor", "全", 4, {"hp": 9}],
-	["coarse_cloth", "粗布衣", "armor", "全", 1, {"hp": 4, "mp": 3}],
-	["padded_armor", "棉甲", "armor", "全", 1, {"hp": 7, "def": 1}],
-	["patrol_leather", "巡邏皮衣", "armor", "全", 2, {"hp": 10, "def": 1, "mp": 4}],
-	["swift_leather", "疾行輕甲", "armor", "全", 3, {"hp": 8, "move": 1}],
-	["mage_robe", "法師長袍", "armor", "全", 3, {"hp": 6, "mp": 8, "def": 2}],
-	["chainmail", "鎖子甲", "armor", "近戰", 2, {"hp": 15, "def": 2}],
-	["scale_mail", "鱗甲", "armor", "近戰", 3, {"hp": 20, "def": 3}],
-	["plate", "板甲", "armor", "近戰", 4, {"hp": 26, "def": 3, "move": -1}],
-	["knight_armor", "騎士鎧", "armor", "近戰", 5, {"hp": 35, "def": 5, "move": -1}],
-	["bronze_armor", "青銅甲", "armor", "近戰", 1, {"hp": 12, "def": 2}],
-	["cavalry_armor", "騎兵甲", "armor", "近戰", 4, {"hp": 24, "def": 2}],
-	["heavy_plate", "重型板甲", "armor", "近戰", 5, {"hp": 28, "def": 7, "move": -1}],
-	["hunter_cloak", "獵手斗篷", "armor", "遠攻", 3, {"hp": 11, "crit": 5}], # 補滿方案：遠攻專屬防具
-	["priest_robe", "祭司長袍", "armor", "輔助", 3, {"hp": 10, "mp": 12, "def": 1}], # 補滿方案：輔助專屬防具
-	["magic_spring", "神奇泉水", "special", "全", 2, {"hp": 7}],
-	["mana_stone", "魔力石", "special", "全", 2, {"mp": 7}],
-	["poison_arrow", "毒箭", "special", "遠攻", 2, {"atk": 1}],
-	["pierce_arrow", "破甲箭", "special", "遠攻", 3, {"atk": 2}],
-	["fire_arrow", "火焰箭", "special", "遠攻", 4, {"atk": 2}],
+	["iron_sword", "鐵劍", "weapon", "近戰", 0, {"atk": 30}],
+	["steel_sword", "鋼劍", "weapon", "近戰", 2, {"atk": 60}],
+	["mithril_sword", "秘銀劍", "weapon", "近戰", 4, {"atk": 110}],
+	["battle_axe", "戰斧", "weapon", "近戰", 2, {"atk": 80, "move": -1}],
+	["wood_shield", "木盾", "weapon", "近戰", 0, {"def": 30}],
+	["iron_shield", "鐵盾", "weapon", "近戰", 3, {"def": 60}],
+	["short_sword", "短劍", "weapon", "近戰", 1, {"atk": 20, "crit": 5}],
+	["long_spear", "長槍", "weapon", "近戰", 2, {"atk": 50, "rmax": 1}],
+	["war_hammer", "重錘", "weapon", "近戰", 3, {"atk": 100, "move": -1}],
+	["tower_shield", "塔盾", "weapon", "近戰", 4, {"def": 80, "move": -1}],
+	["knight_sword", "騎士劍", "weapon", "近戰", 3, {"atk": 80, "def": 20}], # 補滿方案：攻防型，介於鋼劍與秘銀劍之間
+	["hunting_bow", "獵弓", "weapon", "遠攻", 0, {"atk": 30}],
+	["long_bow", "長弓", "weapon", "遠攻", 3, {"atk": 60}],
+	["elf_bow", "精靈弓", "weapon", "遠攻", 4, {"atk": 90, "rmax": 1}],
+	["apprentice_staff", "學徒法杖", "weapon", "遠攻", 0, {"atk": 30}],
+	["element_staff", "元素法杖", "weapon", "遠攻", 3, {"atk": 80}],
+	["star_staff", "星辰法杖", "weapon", "遠攻", 5, {"atk": 120, "mp": 150}],
+	["short_bow", "短弓", "weapon", "遠攻", 1, {"atk": 20, "crit": 5}],
+	["guardian_staff", "守護法杖", "weapon", "遠攻", 2, {"atk": 40, "def": 20}],
+	["heavy_crossbow", "重弩", "weapon", "遠攻", 3, {"atk": 100, "move": -1}],
+	["hawk_bow", "鷹羽弓", "weapon", "遠攻", 4, {"atk": 70, "crit": 10}],
+	["element_book", "元素法書", "weapon", "遠攻", 3, {"atk": 60, "mp": 100}], # 補滿方案：MP型法師取向
+	["apprentice_heal_staff", "學徒治療杖", "weapon", "輔助", 0, {"atk": 30}],
+	["holy_heal_staff", "聖光治療杖", "weapon", "輔助", 3, {"atk": 80}],
+	["life_staff", "生命之杖", "weapon", "輔助", 5, {"atk": 120, "mp": 100}],
+	["bless_talisman", "祝福符", "weapon", "輔助", 2, {"atk": 20}],
+	["curse_talisman", "詛咒符", "weapon", "輔助", 2, {"atk": 20}],
+	["purify_talisman", "淨化符", "weapon", "輔助", 4, {"atk": 20}],
+	["wooden_heal_staff", "木治療杖", "weapon", "輔助", 1, {"atk": 20, "hp": 40}],
+	["guardian_emblem", "守護聖徽", "weapon", "輔助", 2, {"atk": 20, "def": 30}],
+	["battle_tome", "戰鬥聖典", "weapon", "輔助", 3, {"atk": 70, "crit": 5}],
+	["far_heal_staff", "遠距治療杖", "weapon", "輔助", 4, {"atk": 60, "rmax": 1}],
+	["prayer_book", "祈禱書", "weapon", "輔助", 2, {"atk": 40, "mp": 80}], # 補滿方案：MP型，治療量隨攻擊
+	["cloth", "布衣", "armor", "全", 0, {"hp": 60}],
+	["silk_robe", "絲綢長袍", "armor", "全", 2, {"hp": 90, "mp": 80}],
+	["leather", "皮甲", "armor", "全", 0, {"hp": 90}],
+	["hard_leather", "硬皮甲", "armor", "全", 3, {"hp": 140, "def": 20}],
+	["travel_cloak", "旅行斗篷", "armor", "全", 2, {"hp": 120}],
+	["amulet", "護身符", "armor", "全", 2, {"hp": 80, "mp": 80}],
+	["royal_badge", "王家徽章", "armor", "全", 5, {"hp": 180, "def": 20, "mp": 80}],
+	["shadow_cloth", "影行衣", "armor", "全", 4, {"hp": 90}],
+	["coarse_cloth", "粗布衣", "armor", "全", 1, {"hp": 40, "mp": 30}],
+	["padded_armor", "棉甲", "armor", "全", 1, {"hp": 70, "def": 10}],
+	["patrol_leather", "巡邏皮衣", "armor", "全", 2, {"hp": 100, "def": 10, "mp": 40}],
+	["swift_leather", "疾行輕甲", "armor", "全", 3, {"hp": 80, "move": 1}],
+	["mage_robe", "法師長袍", "armor", "全", 3, {"hp": 60, "mp": 80, "def": 20}],
+	["chainmail", "鎖子甲", "armor", "近戰", 2, {"hp": 150, "def": 20}],
+	["scale_mail", "鱗甲", "armor", "近戰", 3, {"hp": 200, "def": 30}],
+	["plate", "板甲", "armor", "近戰", 4, {"hp": 260, "def": 30, "move": -1}],
+	["knight_armor", "騎士鎧", "armor", "近戰", 5, {"hp": 350, "def": 50, "move": -1}],
+	["bronze_armor", "青銅甲", "armor", "近戰", 1, {"hp": 120, "def": 20}],
+	["cavalry_armor", "騎兵甲", "armor", "近戰", 4, {"hp": 240, "def": 20}],
+	["heavy_plate", "重型板甲", "armor", "近戰", 5, {"hp": 280, "def": 70, "move": -1}],
+	["hunter_cloak", "獵手斗篷", "armor", "遠攻", 3, {"hp": 110, "crit": 5}], # 補滿方案：遠攻專屬防具
+	["priest_robe", "祭司長袍", "armor", "輔助", 3, {"hp": 100, "mp": 120, "def": 10}], # 補滿方案：輔助專屬防具
+	["magic_spring", "神奇泉水", "special", "全", 2, {"hp": 70}],
+	["mana_stone", "魔力石", "special", "全", 2, {"mp": 70}],
+	["poison_arrow", "毒箭", "special", "遠攻", 2, {"atk": 10}],
+	["pierce_arrow", "破甲箭", "special", "遠攻", 3, {"atk": 20}],
+	["fire_arrow", "火焰箭", "special", "遠攻", 4, {"atk": 20}],
 	["wind_boots", "疾風靴", "special", "全", 2, {"move": 1}],
-	["thorn_armor", "荊棘甲", "special", "全", 3, {"hp": 8}],
-	["vampire_fang", "吸血鬼牙", "special", "全", 4, {"atk": 1}],
+	["thorn_armor", "荊棘甲", "special", "全", 3, {"hp": 80}],
+	["vampire_fang", "吸血鬼牙", "special", "全", 4, {"atk": 10}],
 	["calm_heart", "殺意之心", "special", "全", 4, {"crit": 15}],
-	["phoenix_feather", "鳳凰羽毛", "special", "全", 5, {"hp": 5}],
-	["clear_spring", "清泉瓶", "special", "全", 1, {"hp": 4}],
-	["dim_mana_stone", "微光魔石", "special", "全", 1, {"mp": 4}],
-	["far_sight_lens", "遠望鏡", "special", "全", 2, {"atk": 1, "crit": 10}],
-	["scope", "瞄準鏡", "special", "遠攻", 3, {"atk": 3, "rmax": 1}],
-	["earth_heart", "大地之心", "special", "全", 4, {"hp": 6}],
+	["phoenix_feather", "鳳凰羽毛", "special", "全", 5, {"hp": 50}],
+	["clear_spring", "清泉瓶", "special", "全", 1, {"hp": 40}],
+	["dim_mana_stone", "微光魔石", "special", "全", 1, {"mp": 40}],
+	["far_sight_lens", "遠望鏡", "special", "全", 2, {"atk": 10, "crit": 10}],
+	["scope", "瞄準鏡", "special", "遠攻", 3, {"atk": 30, "rmax": 1}],
+	["earth_heart", "大地之心", "special", "全", 4, {"hp": 60}],
 	["wind_wings", "風行羽翼", "special", "全", 5, {"move": 1}],
 	["trap_tool", "陷阱工具", "tool", "全", 1, {}],
 	["smoke_tool", "煙霧工具", "tool", "全", 2, {}],
@@ -398,26 +455,26 @@ const ITEMS := [
 	["freeze_device", "冰凍裝置", "tool", "全", 4, {}],
 	["heal_totem", "治療圖騰", "tool", "全", 4, {}],
 	["hourglass", "時之沙漏", "special", "全", 5, {"move": 1}],
-	["resonance_stone", "共鳴石", "special", "全", 2, {"mp": 5}],
-	["hunter_badge", "獵人徽章", "special", "全", 2, {"atk": 2}],
+	["resonance_stone", "共鳴石", "special", "全", 2, {"mp": 50}],
+	["hunter_badge", "獵人徽章", "special", "全", 2, {"atk": 20}],
 	["heavy_trap_tool", "強化陷阱工具", "tool", "全", 4, {}],
 	["dense_fog_device", "濃霧裝置", "tool", "全", 4, {}],
 	["grapple_hook", "鉤索", "tool", "全", 4, {}],
 	["lucky_dice", "決鬥手套", "special", "全", 5, {}],
 	# 方案A第二批特殊品：數值型小飾品（純 fx、無新機制）；前8件低階基礎飾品（BASIC_ACCESSORIES，池階0不進掉落池，招募自帶供給）
-	["power_bracer", "力量護腕", "special", "全", 0, {"atk": 1}],
-	["stamina_belt", "耐力腰帶", "special", "全", 0, {"hp": 3}],
-	["mana_earring", "魔力耳環", "special", "全", 0, {"mp": 3}],
-	["defense_brooch", "防禦胸針", "special", "全", 0, {"def": 1}],
+	["power_bracer", "力量護腕", "special", "全", 0, {"atk": 10}],
+	["stamina_belt", "耐力腰帶", "special", "全", 0, {"hp": 30}],
+	["mana_earring", "魔力耳環", "special", "全", 0, {"mp": 30}],
+	["defense_brooch", "防禦胸針", "special", "全", 0, {"def": 10}],
 	["focus_headband", "專注頭巾", "special", "全", 0, {"crit": 5}],
-	["heal_gloves", "治療手套", "special", "全", 0, {"atk": 1}],
-	["apprentice_badge", "學徒徽章", "special", "全", 0, {"hp": 2, "mp": 2}],
-	["old_talisman", "舊護符", "special", "全", 0, {"hp": 2, "def": 1}],
-	["element_ring", "元素戒指", "special", "全", 2, {"atk": 2, "mp": 3}],
-	["archer_finger_guard", "弓手護指", "special", "遠攻", 2, {"atk": 2, "crit": 5}],
-	["tough_necklace", "堅韌項鍊", "special", "全", 2, {"hp": 5, "def": 1}],
-	["lucky_coin", "幸運銅幣", "special", "全", 2, {"crit": 8, "hp": 2}],
-	["guardian_pendant", "守護吊墜", "special", "全", 2, {"def": 2, "mp": 3}], # 補滿方案：數值型，補特殊品最後1格
+	["heal_gloves", "治療手套", "special", "全", 0, {"atk": 10}],
+	["apprentice_badge", "學徒徽章", "special", "全", 0, {"hp": 20, "mp": 20}],
+	["old_talisman", "舊護符", "special", "全", 0, {"hp": 20, "def": 10}],
+	["element_ring", "元素戒指", "special", "全", 2, {"atk": 20, "mp": 30}],
+	["archer_finger_guard", "弓手護指", "special", "遠攻", 2, {"atk": 20, "crit": 5}],
+	["tough_necklace", "堅韌項鍊", "special", "全", 2, {"hp": 50, "def": 10}],
+	["lucky_coin", "幸運銅幣", "special", "全", 2, {"crit": 8, "hp": 20}],
+	["guardian_pendant", "守護吊墜", "special", "全", 2, {"def": 20, "mp": 30}], # 補滿方案：數值型，補特殊品最後1格
 	# 方案A第二批工具急救包（效果已實作接上，見 Rules.TOOLS）；投石索／木柵板／閃光粉於補滿方案移除（未推送、無存檔問題）
 	["first_aid_kit", "急救包", "tool", "全", 2, {}],
 ]
@@ -441,18 +498,18 @@ const GUILD_SUPPLY_PICKS := 4
 ## 道具與技能效果重複原則【已定】：非專精者裝備得類似效果使用權；
 ## 專精職業裝備時改為加強效果（不另開行動），大幅加強原技能（幅度草案待平衡，見 ITEMS.md）
 const ITEM_NOTES := {
-	"trap_tool": "工具（不耗MP）：相鄰空格佈置陷阱2回合，敵人踩上固定傷害12（減防禦）＋緩速移動-2一回合。遊俠職業裝備時改為加強效果：陷阱傷害+50%、定身2回合",
-	"heavy_trap_tool": "工具（不耗MP）：相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害20（減防禦）＋定身1回合。遊俠職業裝備時改為加強效果：陷阱傷害+100%、定身2回合、持續+1回合",
+	"trap_tool": "工具（不耗MP）：相鄰空格佈置陷阱2回合，敵人踩上固定傷害120（減防禦）＋緩速移動-2一回合。遊俠職業裝備時改為加強效果：陷阱傷害+50%、定身2回合",
+	"heavy_trap_tool": "工具（不耗MP）：相鄰空格佈置強化陷阱2回合，敵人踩上固定傷害200（減防禦）＋定身1回合。遊俠職業裝備時改為加強效果：陷阱傷害+100%、定身2回合、持續+1回合",
 	"poison_arrow": "攻擊附毒（每回合40傷、3回合）；弓手／遊俠職業裝備時改為加強效果：60傷、4回合",
-	"heal_totem": "工具（不耗MP）：相鄰空格放置圖騰3回合，3×3內友軍每回合回復5。治療師職業裝備時改為加強效果：範圍治療+60%、聖光領域持續+1回合",
+	"heal_totem": "工具（不耗MP）：相鄰空格放置圖騰3回合，3×3內友軍每回合回復50。治療師職業裝備時改為加強效果：範圍治療+60%、聖光領域持續+1回合",
 	"barricade_tool": "工具（不耗MP）：相鄰空格放置1格路障2回合，只擋移動不擋射擊。元素法師／重裝職業裝備時改為加強效果：土牆／城牆持續+1回合、城牆寬度3→5格",
 	"fire_oil": "工具（不耗MP）：射程1-2點燃一格草地（燃燒3回合可疊加；森林只燒命中格1回合），無立即傷害。元素法師職業裝備時改為加強效果：火系傷害+30%、燃燒持續+1回合",
 	"freeze_device": "工具（不耗MP）：射程1-2凍結水面成可走冰面／凍結一格地面（移動成本+1），3回合。元素法師職業裝備時改為加強效果：冰系傷害+30%、凍結+1回合",
 	"rope": "工具（不耗MP）：射程2-4將一名敵人拉近2格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→4格、傷害+50%",
 	"grapple_hook": "工具（不耗MP）：射程2-5將一名敵人拉近3格（不動如山免疫）。狂戰職業裝備時改為加強效果：擒抱投擲距離3→5格、傷害+100%",
-	"smoke_tool": "工具（不耗MP）：射程1-3十字敵人攻擊-2，2回合。遊俠職業裝備時改為加強效果：林間隱匿不限森林格",
+	"smoke_tool": "工具（不耗MP）：射程1-3十字敵人攻擊-20，2回合。遊俠職業裝備時改為加強效果：林間隱匿不限森林格",
 	"dense_fog_device": "工具（不耗MP）：射程0-3十字濃霧2回合，霧內單位不可被遠程普通攻擊選為目標（遠望鏡看穿）。遊俠職業裝備時改為加強效果：林間隱匿不限森林格、被打破可再觸發一次",
-	"first_aid_kit": "工具（不耗MP）：回復相鄰友軍或自己HP 4",
+	"first_aid_kit": "工具（不耗MP）：回復相鄰友軍或自己HP 40",
 }
 
 # 道具風味說明（99 種各一句，奇幻輕鬆；顯示於掉落卡名稱下與整裝 hover）
@@ -586,15 +643,13 @@ const ITEM_DESC := {
 	"life_staff": "每回合回復自身HP 30",
 }
 
-## 道具數值實際影響（設計尺度：原型加成×10；移動／射程／暴擊率不放大）
+## 道具數值實際影響（移動／射程／暴擊率為格數與百分比）
 static func item_fx_text(item: Dictionary) -> String:
 	var names := {"atk": "攻擊", "def": "防禦", "hp": "HP上限", "mp": "MP上限", "move": "移動", "rmax": "最大射程", "crit": "暴擊率"}
 	var parts: Array = []
 	for k in ["atk", "def", "hp", "mp", "move", "rmax", "crit"]:
 		if item["fx"].has(k):
 			var v := int(item["fx"][k])
-			if k not in ["move", "rmax", "crit"]:
-				v *= 10
 			parts.append(("%s%+d%%" if k == "crit" else "%s%+d") % [names[k], v])
 	return "、".join(parts)
 
@@ -643,7 +698,7 @@ static func item_by_id(id: String) -> Dictionary:
 ## 再依數值分數低到高、最後名稱穩定排序。成就道具不走此排序（順序不動）。
 static func item_table_ids(kind: String, limit: String = "") -> Array:
 	var group_order := {"全": 0, "近戰": 1, "遠攻": 2, "輔助": 3}
-	var weights := {"atk": 10.0, "def": 8.0, "hp": 1.0, "mp": 0.5, "move": 15.0, "rmax": 15.0, "crit": 1.0}
+	var weights := {"atk": 1.0, "def": 0.8, "hp": 0.1, "mp": 0.05, "move": 15.0, "rmax": 15.0, "crit": 1.0}
 	var rows: Array = []
 	for e in ITEMS:
 		if e[2] == kind and (limit == "" or e[3] == limit):
@@ -835,18 +890,26 @@ static func cleanup_loadout(member: Dictionary) -> Array:
 	return removed
 
 ## 神殿經驗轉移：目標得來源80%、損失上限約一級需求（加在自身經驗上），來源回初始（exp0/1級）
+## 成長暫行規則（2026-12-27，待使用者另外討論新人/神殿設計）：來源 growth 歸零；
+## 接收者獲得的等級依其當下職業成長率累積。
 static func temple_transfer(source: Dictionary, target: Dictionary) -> int:
 	var gain := temple_gain(int(source["exp"]))
+	var target_before: int = int(target["level"])
+	ensure_growth(target, target_before)
 	target["exp"] = int(target["exp"]) + gain
 	target["level"] = level_from_exp(int(target["exp"]))
+	apply_growth(target, target_before, int(target["level"]))
 	source["exp"] = 0
 	source["level"] = 1
+	source["growth"] = zero_growth()
 	return gain
 
 static func gain_exp(member: Dictionary, amount: int) -> bool:
 	var before: int = member["level"]
+	ensure_growth(member, before)
 	member["exp"] = int(member["exp"]) + amount
 	member["level"] = level_from_exp(int(member["exp"]))
+	apply_growth(member, before, int(member["level"]))
 	return int(member["level"]) > before
 
 ## 掉落規格（方案A第三批）：教學戰／主戰鬥／外出勝利全部8選4；萬寶囊裝備中候選+1（9選4）
@@ -968,9 +1031,9 @@ static func fill_basic_accessories(members: Array, inventory: Dictionary, party:
 ##   近戰重攻擊／防禦／HP，遠攻重攻擊／暴擊／射程，輔助重攻擊(治療量)／MP。
 ##   移動負值（如重甲 move-1）會扣分，數值總和仍最高才會被選。
 const AUTO_EQUIP_WEIGHTS := {
-	"近戰": {"atk": 10.0, "def": 8.0, "hp": 1.0, "mp": 0.3, "move": 15.0, "rmax": 10.0, "crit": 0.8},
-	"遠攻": {"atk": 12.0, "def": 4.0, "hp": 0.8, "mp": 1.0, "move": 12.0, "rmax": 20.0, "crit": 1.2},
-	"輔助": {"atk": 8.0, "def": 5.0, "hp": 0.8, "mp": 1.5, "move": 12.0, "rmax": 15.0, "crit": 0.3},
+	"近戰": {"atk": 1.0, "def": 0.8, "hp": 0.1, "mp": 0.03, "move": 15.0, "rmax": 10.0, "crit": 0.8},
+	"遠攻": {"atk": 1.2, "def": 0.4, "hp": 0.08, "mp": 0.1, "move": 12.0, "rmax": 20.0, "crit": 1.2},
+	"輔助": {"atk": 0.8, "def": 0.5, "hp": 0.08, "mp": 0.15, "move": 12.0, "rmax": 15.0, "crit": 0.3},
 }
 
 ## 是否機制型道具（有特殊效果說明、非純數值）
@@ -1063,17 +1126,27 @@ static func draw_recruit(rng: RandomNumberGenerator, branch: String, party_names
 ## 建立隊員（持久資料）：等級/經驗/技能/道具/目前HP。
 ## is_recruit=true（開頭／城鎮招募、特殊人才）另自帶1件依系別基礎飾品並自動裝備；
 ## 原團隊起始特殊品在 main 另行給，不重複自帶。
-static func make_member(base: Dictionary, is_recruit: bool = false) -> Dictionary:
-	var m := {"name": base["name"], "branch": base["branch"], "job": base["job"], "bg": base["bg"], "level": 1, "exp": 0, "skills": [], "items": [], "cur_hp": -1}
+## 特殊人才加入經驗：原定 join_exp 為底；拖延招募時加入等級至少隊伍平均-1，避免拖延懲罰。
+## party 為空（測試／無隊伍脈絡）回原定值。
+static func talent_join_exp(base: Dictionary, party: Array = []) -> int:
+	var join_exp := int(base.get("join_exp", 0))
+	if party.is_empty():
+		return join_exp
+	var target_level := maxi(level_from_exp(join_exp), int(round(party_avg_level(party))) - 1)
+	return maxi(join_exp, total_exp_for_level(maxi(1, target_level)))
+
+static func make_member(base: Dictionary, is_recruit: bool = false, party: Array = []) -> Dictionary:
+	var m := {"name": base["name"], "branch": base["branch"], "job": base["job"], "bg": base["bg"], "level": 1, "exp": 0, "skills": [], "items": [], "cur_hp": -1, "growth": zero_growth()}
 	# 起始技能：本職業1、2階（通用）；原團隊代表技能在 main 另行覆寫
 	# 特殊人才：沿用對應技能樹（聖女治療＋祝福各1階起手），加入經驗依解鎖輪次給（join_exp）
 	if is_special_job(base["job"]):
 		var trees: Array = skill_jobs_for(base["job"])
 		m["skills"] = [skill_id(trees[0], 1), skill_id(trees[1], 1)] if trees.size() > 1 else [skill_id(trees[0], 1), skill_id(trees[0], 2)]
-		m["exp"] = int(base.get("join_exp", 0))
+		m["exp"] = talent_join_exp(base, party)
 		m["level"] = level_from_exp(int(m["exp"]))
-		if int(m["level"]) >= tier_unlock_level(3):
-			m["skills"].append(skill_id(trees[0], 3))
+		m["growth"] = growth_for_levels(base["job"], int(m["level"]) - 1) # 加入等級照自己職業成長（含延遲加入）
+		for tier in range(3, unlocked_tier(int(m["level"])) + 1):
+			m["skills"].append(skill_id(trees[0], tier))
 	else:
 		m["skills"] = [skill_id(base["job"], 1), skill_id(base["job"], 2)]
 	# 起始道具：依支線基礎武器＋防具（低階不計持有上限）；招募者再自帶依系別基礎飾品
@@ -1088,10 +1161,12 @@ static func make_member(base: Dictionary, is_recruit: bool = false) -> Dictionar
 		m["items"].append(recruit_accessory(base["branch"]))
 	return m
 
-## 隊員戰鬥數值（職業基礎＋等級＋道具加成）
+## 隊員戰鬥數值（當前職業基礎＋累積成長＋被動＋道具；成長 float 累積、加總四捨五入）
+## 轉職只換職業基礎，累積成長保留；舊存檔無 growth 欄位在此回推補上（ensure_growth）。
 static func member_stats(member: Dictionary) -> Dictionary:
 	var j: Dictionary = JOBS[member["job"]]
-	var st := {"hp": int(j["hp"]) + (int(member["level"]) - 1) * 2, "atk": int(j["atk"]) + (int(member["level"]) - 1) / 2, "def": int(j["def"]), "move": int(j["move"]), "rmin": int(j["rmin"]), "rmax": int(j["rmax"]), "mp": int(j["mp"]), "crit": 10, "healer": j["healer"], "color": j["color"]} # crit 基礎暴擊率10%【已定】，道具再往上加
+	var g := ensure_growth(member)
+	var st := {"hp": int(round(float(j["hp"]) + float(g["hp"]))), "atk": int(round(float(j["atk"]) + float(g["atk"]))), "def": int(round(float(j["def"]) + float(g["def"]))), "move": int(j["move"]), "rmin": int(j["rmin"]), "rmax": int(j["rmax"]), "mp": int(round(float(j["mp"]) + float(g["mp"]))), "crit": 10, "healer": j["healer"], "color": j["color"]} # crit 基礎暴擊率10%【已定】，道具再往上加
 	for sid in member["skills"]:
 		if is_passive(sid):
 			var pfx: Dictionary = passive_by_id(sid).get("fx", {})

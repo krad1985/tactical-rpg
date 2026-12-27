@@ -19,8 +19,8 @@ func _process(_delta: float) -> bool:
 		arc["name"] = "弓手"
 		arc["skills"] = ["rain_arrow"]
 		arc["pos"] = Vector2i(1, 4)
-		arc["mp"] = 40
-		arc["max_mp"] = 40
+		arc["mp"] = 400
+		arc["max_mp"] = 400
 		arc["min_range"] = 2
 		arc["max_range"] = 3
 		scene.units[1]["pos"] = Vector2i(2, 4) # 3×3區域內的隊友（紅框加粗警示）

@@ -149,6 +149,8 @@ func _map_theme() -> String:
 		return "plains"
 	if battle_kind == "outside_cave":
 		return "cave"
+	if battle_kind == "branch":
+		return String(Flow.branch_battle_def(branch_talent_id, branch_stage).get("map", "plains"))
 	if battle_kind == "main" and round_idx < schedule.size():
 		match String(schedule[round_idx].get("venue", "")):
 			"森林":
@@ -240,7 +242,7 @@ func _unit_texture(unit_name: String, team: String = "", job: String = "") -> Te
 	var path := ""
 	if unit_name in UNIT_PATHS:
 		path = String(UNIT_PATHS[unit_name])
-	elif team == "enemy" and job in JOB_UNIT_PATHS:
+	elif job in JOB_UNIT_PATHS: # 無名單位依職業通用圖（敵人與保護 NPC 共用）
 		path = String(JOB_UNIT_PATHS[job])
 	else:
 		return null
@@ -547,6 +549,9 @@ var round_idx := 0
 var side_done := false  # 舊存檔相容（奧蘭多完成旗標）；三位特殊人才以 side_done_map 為準
 var side_done_map: Dictionary = {}  # 特殊人才 id -> true（進存檔）
 var side_talent_id := ""  # 地點拜訪邀請畫面目前的人才（決定背景：酒館／洞窟）
+var side_progress: Dictionary = {}  # 分支招募戰進度 talent_id->{stage:下一場場次, guest:客座隊員資料}（進存檔，中途接續）
+var branch_talent_id := ""  # 目前分支戰人才 id
+var branch_stage := 0  # 目前分支戰場次（1 起算）
 var deployed: Array = []
 var pre_battle: Dictionary = {}
 var boss_pres_skip := false
@@ -659,7 +664,7 @@ func _deployed_members() -> Array:
 				out.append(m)
 	return out
 
-## MP 上限草案（待平衡）：依職業給值；每回合自然回復 Rules.MP_REGEN（+4）。
+## MP 上限（待平衡）：依職業給值；每回合自然回復上限10%。
 func _unit(nm: String, job: String, team: String, x: int, y: int, hp: int, atk: int, dfn: int, mv: int, rmin: int, rmax: int, healer: bool, color: Color, max_mp: int, skills: Array) -> Dictionary:
 	return {"name": nm, "job": job, "team": team, "pos": Vector2i(x, y), "hp": hp, "max_hp": hp, "mp": max_mp, "max_mp": max_mp, "atk": atk, "def": dfn, "move": mv, "min_range": rmin, "max_range": rmax, "healer": healer, "acted": false, "color": color, "skills": skills, "passives": [], "items": [], "stance": false, "struck": false, "slow": 0, "slow_turns": 0, "slow_fresh": false, "atk_down_amount": 0, "atk_down_turns": 0, "atk_down_fresh": false, "poison_amount": 0, "poison_turns": 0, "poison_fresh": false, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0, "def_down_turns": 0, "def_down_amount": 0, "musou_used": false, "marked_turns": 0, "marked_amount": 0, "marked_by_team": "", "rooted_turns": 0, "rooted_fresh": false, "hidden": false, "hidden_anywhere": false, "hidden_retrigger": false, "shield_turns": 0, "atk_up_amount": 0, "atk_up_turns": 0, "move_up_amount": 0, "move_up_turns": 0, "def_up_amount": 0, "def_up_turns": 0, "reaction_blessed": false, "holy_healed": false, "silence_turns": 0, "silence_fresh": false, "confused_turns": 0, "self_buff_used": false, "roar_active": false, "sprint_active": false, "aim_pending": false, "sidestep_pending": false, "revived_this_turn": false, "phoenix_used": false, "hourglass_used": false}
 
@@ -674,6 +679,10 @@ func _ally_unit(member: Dictionary, x: int, y: int) -> Dictionary:
 	if int(member["cur_hp"]) >= 0:
 		u["hp"] = clampi(int(member["cur_hp"]), 1, int(st["hp"]))
 	u["member_name"] = member["name"]
+	u["guest"] = false  # 分支戰客座（未正式加入）
+	u["ai_controlled"] = false  # 友軍 AI（分支戰第一場特殊人才）
+	u["ai_mode"] = ""  # support=只治療／祝福不攻擊（艾莉絲）
+	u["protect_npc"] = false  # 保護目標（倒地判負，分支戰艾莉絲戰1送貨大哥）
 	u["items"] = member["items"].duplicate()
 	u["passives"] = member["skills"].filter(func(sid: String) -> bool: return Data.is_passive(sid))
 	return u
@@ -685,7 +694,12 @@ func _enemy_unit(nm: String, job: String, x: int, y: int, hp_scale: float = 1.0,
 		var cat := Data.skill_by_id(Data.skill_id(job, int(t)))
 		if cat.get("implemented", "") != "":
 			impl.append(cat["implemented"])
-	var u := _unit(nm, job, "enemy", x, y, int(int(j["hp"]) * hp_scale), int(j["atk"]) - 1 + atk_bonus, int(j["def"]), int(j["move"]), int(j["rmin"]), int(j["rmax"]), bool(j["healer"]), Color(0.85, 0.30, 0.30).lerp(j["color"], 0.35), int(j["mp"]), impl)
+	# 敵方 MP 成長（2026-12-27）：基礎 + (最高技能階解鎖等級-1)*10，解鎖等級 [1,1,4,7,10,13,16]；敵方不套玩家職業成長表
+	var max_tier := 1
+	for t in skill_tiers:
+		max_tier = maxi(max_tier, int(t))
+	var enemy_mp := int(j["mp"]) + (Data.tier_unlock_level(max_tier) - 1) * 10
+	var u := _unit(nm, job, "enemy", x, y, int(int(j["hp"]) * hp_scale), int(j["atk"]) - 10 + atk_bonus * 10, int(j["def"]), int(j["move"]), int(j["rmin"]), int(j["rmax"]), bool(j["healer"]), Color(0.85, 0.30, 0.30).lerp(j["color"], 0.35), enemy_mp, impl)
 	u["member_name"] = ""
 	u["boss"] = false
 	u["signature"] = ""
@@ -696,7 +710,16 @@ func _make_units() -> void:
 	units = []
 	var ally_pos := [Vector2i(1, 4), Vector2i(1, 2), Vector2i(0, 6), Vector2i(0, 3), Vector2i(1, 6), Vector2i(0, 1)]
 	var roster: Array = []
-	if battle_kind == "tutorial" or deployed.size() != 6:
+	if battle_kind == "branch":
+		# 出戰 6 人照 deployed（不合法時取前 6），客座為第 7 人不佔名額
+		if Flow.valid_deployment(deployed, _party_names()):
+			for nm in deployed:
+				for m in party:
+					if m["name"] == nm:
+						roster.append(m)
+		else:
+			roster = party.slice(0, mini(6, party.size()))
+	elif battle_kind == "tutorial" or deployed.size() != 6:
 		roster = party.slice(0, mini(6, party.size()))
 	else:
 		for nm in deployed:
@@ -705,6 +728,29 @@ func _make_units() -> void:
 					roster.append(m)
 	for i in range(roster.size()):
 		units.append(_ally_unit(roster[i], ally_pos[i].x, ally_pos[i].y))
+	if battle_kind == "branch":
+		var def := Flow.branch_battle_def(branch_talent_id, branch_stage)
+		var guest_member: Dictionary = side_progress.get(branch_talent_id, {}).get("guest", {})
+		if not guest_member.is_empty():
+			var gu := _ally_unit(guest_member, 2, 4)
+			gu["guest"] = true
+			gu["ai_controlled"] = bool(def.get("guest_ai", false))
+			gu["ai_mode"] = String(def.get("guest_ai_mode", ""))
+			if gu["ai_controlled"]:
+				gu["move"] = maxi(2, int(gu["move"]) + int(def.get("guest_move_delta", 0)))  # 奧蘭多自述跑不快：友軍 AI 移動-1
+			units.append(gu)
+		# 保護 NPC（艾莉絲戰1送貨大哥）：受傷坐著不移動不行動，通用重裝圖，倒地判負
+		var npc_def: Dictionary = def.get("protect_npc", {})
+		if not npc_def.is_empty():
+			var nj: Dictionary = Data.JOBS[String(npc_def.get("job", "重裝"))]
+			var npc := _unit(String(npc_def["name"]), String(npc_def.get("job", "重裝")), "ally", int(npc_def["x"]), int(npc_def["y"]), int(npc_def["hp"]), 0, int(npc_def.get("def", 20)), 0, 1, 1, false, nj["color"], 0, [])
+			npc["member_name"] = ""
+			npc["guest"] = false
+			npc["ai_controlled"] = true # 玩家不可選、友軍 AI 階段跳過（不移動不行動）
+			npc["ai_mode"] = ""
+			npc["protect_npc"] = true
+			npc["acted"] = true
+			units.append(npc)
 	if battle_kind == "tutorial":
 		units.append(_enemy_unit("雷蒙", "劍士", 10, 4, 0.8))
 		units.append(_enemy_unit("教官・重裝", "重裝", 10, 2, 0.85))
@@ -720,6 +766,11 @@ func _make_units() -> void:
 			eu["boss"] = bool(foes[i]["captain"])
 			eu["signature"] = foes[i]["signature"]
 			units.append(eu)
+	elif battle_kind == "branch":
+		var bdef := Flow.branch_battle_def(branch_talent_id, branch_stage)
+		var delay := maxi(0, round_idx - int(Flow.talent_by_id(branch_talent_id).get("unlock_round", round_idx)))
+		for e in bdef.get("enemies", []):
+			units.append(_enemy_unit(String(e[0]), String(e[1]), int(e[2]), int(e[3]), float(e[4]) + 0.08 * delay, delay, e[5]))
 	elif battle_kind == "outside_plains":
 		units.append(_enemy_unit("野狼群首領", "狂戰", 10, 4, 0.9))
 		units.append(_enemy_unit("盜匪弓手", "弓手", 11, 2, 0.85))
@@ -765,7 +816,7 @@ func _make_ui() -> void:
 	help_panel.z_index = 50
 	add_child(help_panel)
 	var help := Label.new()
-	help.text = "點我方單位→藍格移動，或右側選單選行動。\n紅格=攻擊／技能範圍，紫格=與移動重疊。\n點紅框目標施放，右鍵或 Esc 取消。\n技能耗 MP，每回合回復上限10%。\n草地可點燃（燃燒3回合）；森林移動成本2、防禦+2。\n岩石／水域不可通行。弓手射程2–3，治療0–2。\n城牆阻擋移動與直線射擊，牆後友軍遠程傷害減半。\n旋風斬／擒抱／修羅場／劍氣／貫穿箭不分敵我；修羅場自己HP降至1。\n疾風連斬／連珠箭選兩次目標，第二擊可同目標。\n爆裂箭點命中格十字傷敵點燃；天雨箭指定3×3不分敵我、泥濘移動+1。\n無想劍擊殺再行動；火花點燃；冰錐緩速／凍水面；土牆只擋移動。\n林間隱匿森林不可選目標（範圍波及）；牽制射擊十字傷敵緩速。\n鼓舞攻+3／疾風移動+2／鐵壁防+4；連鎖攻防+2；回魔周圍回MP；再行動。\n弱化攻-3／緩速咒移動-2（2回合）；毒霧十字中毒每回合3傷（3回合）。\n封魔2回合不可用技能；混亂下回合攻擊最近單位（不分敵我、只用普攻）。\n雷鏈跳躍相鄰另一敵人（只跳一次），水面／冰面目標傷害+50%。\n衰弱領域3×3防-4、離開失效。\n獵場全場標記＋地形自由；隕石3×3高傷焦土；英雄史詩全體增益解負面。\n命運逆轉射程1-4：敵人攻／防／移動增益轉等量減益、護盾消除。\n青藍色技能不佔行動；疾走移動前施放、側步攻擊後再移動2格。"
+	help.text = "點我方單位→藍格移動，或右側選單選行動。\n紅格=攻擊／技能範圍，紫格=與移動重疊。\n點紅框目標施放，右鍵或 Esc 取消。\n技能耗 MP，每回合回復上限10%。\n草地可點燃（燃燒3回合）；森林移動成本2、防禦+20。\n岩石／水域不可通行。弓手射程2–3，治療0–2。\n城牆阻擋移動與直線射擊，牆後友軍遠程傷害減半。\n旋風斬／擒抱／修羅場／劍氣／貫穿箭不分敵我；修羅場自己HP降至1。\n疾風連斬／連珠箭選兩次目標，第二擊可同目標。\n爆裂箭點命中格十字傷敵點燃；天雨箭指定3×3不分敵我、平地／草地泥濘移動+1。\n無想劍擊殺再行動；火花點燃；冰錐緩速／凍水面；土牆只擋移動。\n林間隱匿森林不可選目標（範圍波及）；牽制射擊十字傷敵緩速。\n鼓舞攻+30／疾風移動+2／鐵壁防+40；連鎖攻防+20；回魔周圍回MP；再行動。\n弱化攻-30／緩速咒移動-2（2回合）；毒霧十字中毒每回合30傷（3回合）。\n封魔2回合不可用技能；混亂下回合攻擊最近單位（不分敵我、只用普攻）。\n雷鏈跳躍相鄰另一敵人（只跳一次），水面／冰面目標傷害+50%。\n衰弱領域3×3防-40、離開失效。\n獵場全場標記＋地形自由；隕石3×3高傷焦土；英雄史詩全體增益解負面。\n命運逆轉射程1-4：敵人攻／防／移動增益轉等量減益、護盾消除。\n青藍色技能不佔行動；疾走移動前施放、側步攻擊後再移動2格。"
 	help.position = Vector2(10, 6)
 	help.size = Vector2(410, 204)
 	help.add_theme_font_size_override("font_size", 13)
@@ -907,7 +958,7 @@ func _refresh_info(u: Dictionary) -> void:
 	if Rules.buff_amount(u, "def") > 0:
 		status += "　防禦+%d（%d回合）" % [Rules.buff_amount(u, "def"), int(u["def_up_turns"])]
 	if bool(u.get("roar_active", false)):
-		status += "　怒吼攻+4防-3（1回合）"
+		status += "　怒吼攻+40防-30（1回合）"
 	if bool(u.get("sprint_active", false)):
 		status += "　疾走移動+2（本回合）"
 	if Rules.aim_pending(u):
@@ -943,7 +994,7 @@ func _refresh_info(u: Dictionary) -> void:
 		mud_note += "　冰面%d回合（可通行）" % int(frozen[u["pos"]]["turns"]) if String(t["name"]) == "水域" else "　凍結地面%d回合（移動成本+1）" % int(frozen[u["pos"]]["turns"])
 	for wp in walls.keys():
 		if String(walls[wp].get("kind", "")) == "totem" and String(walls[wp].get("team", "")) == String(u["team"]) and absi(u["pos"].x - wp.x) <= 1 and absi(u["pos"].y - wp.y) <= 1:
-			mud_note += "　治療圖騰範圍（回合開始回復5）"
+			mud_note += "　治療圖騰範圍（回合開始回復50）"
 	if traps.has(u["pos"]) and String(traps[u["pos"]]["team"]) == "ally":
 		mud_note += "　我方%s陷阱%d回合" % ["強化工具" if bool(traps[u["pos"]].get("heavy", false)) else ("工具" if String(traps[u["pos"]].get("kind", "skill")) == "tool" else ""), int(traps[u["pos"]]["turns"])]
 	info_label.text = "%s（%s）%s\nHP %d/%d　MP %d/%d\n攻擊 %d　防禦 %d　移動 %d　射程 %d–%d　暴擊 %d%%\n技能：%s%s\n所在格：%s（防禦 +%d）%s" % [u["name"], u["job"], "【我方】" if u["team"] == "ally" else "【敵方】", u["hp"], u["max_hp"], u["mp"], u["max_mp"], u["atk"], u["def"], u["move"], u["min_range"], Rules.effective_max_range(u), Rules.crit_rate(u), "／".join(skill_names) if not skill_names.is_empty() else "（無）", status, t["name"], t["def"], mud_note]
@@ -1030,9 +1081,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state == "select":
 		if not clicked.is_empty():
 			_refresh_info(clicked)
-			if clicked["team"] == "ally" and not clicked["acted"] and Rules.is_confused(clicked):
+			if clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)) and Rules.is_confused(clicked):
 				_run_confused_ally(clicked) # 混亂：點選即自動朝最近單位移動＋普攻（可先用隊友淨化再點）
-			elif clicked["team"] == "ally" and not clicked["acted"]:
+			elif clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)):
 				_select(clicked)
 		elif not downed_at(tile).is_empty():
 			_refresh_info(downed_at(tile)) # 點倒地單位看資訊（蘇生目標位置）
@@ -1043,9 +1094,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_move_selected(tile)
 		elif not clicked.is_empty():
 			_refresh_info(clicked)
-			if clicked["team"] == "ally" and not clicked["acted"] and clicked != selected and Rules.is_confused(clicked):
+			if clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)) and clicked != selected and Rules.is_confused(clicked):
 				_run_confused_ally(clicked)
-			elif clicked["team"] == "ally" and not clicked["acted"] and clicked != selected:
+			elif clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)) and clicked != selected:
 				_select(clicked)
 	elif state == "sidestep":
 		if tile == selected["pos"]:
@@ -1172,7 +1223,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_move_selected(tile)
 		elif not clicked.is_empty():
 			_refresh_info(clicked)
-			if not moved and clicked["team"] == "ally" and not clicked["acted"] and clicked != selected:
+			if not moved and clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)) and clicked != selected:
 				_select(clicked)
 
 func _select(u: Dictionary) -> void:
@@ -1321,7 +1372,7 @@ func _on_skill_chosen(skill_id: String) -> void:
 	elif skill_id == "blast_arrow":
 		hint = "點射程2-3命中格，十字傷敵並點燃草地（滑鼠停留看十字範圍）"
 	elif skill_id == "rain_arrow":
-		hint = "點射程4內中心，3×3不分敵我、泥濘移動+1（停留看範圍）"
+		hint = "點射程4內中心，3×3不分敵我、平地／草地泥濘移動+1（停留看範圍）"
 	elif skill_id == "musou_blade":
 		hint = "點相鄰敵人，擊殺再行動"
 	elif skill_id == "fire_spark":
@@ -1333,7 +1384,7 @@ func _on_skill_chosen(skill_id: String) -> void:
 	elif skill_id == "flame_cross":
 		hint = "點1-3中心，十字傷敵、草地擴散點燃（停留看範圍）"
 	elif skill_id == "mark":
-		hint = "點射程2-4敵人標記（我方傷害+3）"
+		hint = "點射程2-4敵人標記（我方傷害+30）"
 	elif skill_id == "retreat_shot":
 		hint = "先點射程2-3敵人，再點退的落點"
 	elif skill_id == "trap":
@@ -1347,11 +1398,11 @@ func _on_skill_chosen(skill_id: String) -> void:
 	elif skill_id == "sanctuary":
 		hint = "點尚無護盾的隊友（含自己）上護盾"
 	elif skill_id == "inspire":
-		hint = "點隊友（含自己）攻擊+3"
+		hint = "點隊友（含自己）攻擊+30"
 	elif skill_id == "swift_blessing":
 		hint = "點隊友（含自己）移動+2"
 	elif skill_id == "aegis_blessing":
-		hint = "點隊友（含自己）防禦+4"
+		hint = "點隊友（含自己）防禦+40"
 	elif skill_id == "chain_blessing":
 		hint = "點中心（停留看十字）"
 	elif skill_id == "mana_song":
@@ -1417,7 +1468,7 @@ func _tool_hint(tool_id: String) -> String:
 		"heavy_trap_tool":
 			return "點相鄰空格佈置強化陷阱（敵方看不見）"
 		"smoke_tool":
-			return "點射程1-3中心，十字敵人攻擊-2（停留看預覽）"
+			return "點射程1-3中心，十字敵人攻擊-20（停留看預覽）"
 		"rope":
 			return "點射程2-4敵人拉近2格（停留看落點）"
 		"grapple_hook":
@@ -1923,12 +1974,9 @@ func _finish_unit() -> void:
 		_rebuild_menu()
 		return
 	state = "select"
-	var remaining := 0
-	for u in units:
-		if u["team"] == "ally" and u["hp"] > 0 and not u["acted"]:
-			remaining += 1
+	var remaining := _player_units_remaining()
 	if remaining == 0:
-		_enemy_phase()
+		_ally_ai_phase()
 	else:
 		_update_status("我方回合：還有 %d 人可行動" % remaining)
 	_rebuild_menu()
@@ -1949,18 +1997,150 @@ func _on_end_turn() -> void:
 		# 結束回合時未行動的混亂我方先自動行動（下回合攻擊最近單位），再進敵方回合
 		var pending_confused: Array = []
 		for u in units:
-			if u["team"] == "ally" and int(u["hp"]) > 0 and not u["acted"] and Rules.is_confused(u):
+			if u["team"] == "ally" and int(u["hp"]) > 0 and not u["acted"] and not bool(u.get("ai_controlled", false)) and Rules.is_confused(u):
 				pending_confused.append(u)
 		if pending_confused.is_empty():
-			_enemy_phase()
+			_ally_ai_phase()
 		else:
 			state = "enemy" # 鎖輸入，混亂自動行動中
 			for u in pending_confused:
 				if int(u["hp"]) > 0 and not u["acted"] and Rules.is_confused(u) and state != "over":
 					await _confused_activation(u)
 			if state != "over":
-				_enemy_phase()
+				_ally_ai_phase()
 
+
+## 玩家可操作且未行動的我方人數（友軍 AI 不計）
+func _player_units_remaining() -> int:
+	var n := 0
+	for u in units:
+		if u["team"] == "ally" and int(u["hp"]) > 0 and not u["acted"] and not bool(u.get("ai_controlled", false)):
+			n += 1
+	return n
+
+## 友軍 AI 階段（分支戰第一場特殊人才）：玩家單位全行動後、敵方回合前自動行動，
+## 決策共用敵方 AI（team-agnostic，目標為敵方）；無友軍 AI 時直接進敵方回合。
+func _ally_ai_phase() -> void:
+	var ai_units: Array = []
+	for u in units:
+		if u["team"] == "ally" and int(u["hp"]) > 0 and not u["acted"] and bool(u.get("ai_controlled", false)) and not bool(u.get("protect_npc", false)):
+			ai_units.append(u)
+	if ai_units.is_empty() or state == "over":
+		if state != "over":
+			_enemy_phase()
+		return
+	state = "enemy" # 鎖輸入（比照敵方回合）
+	_rebuild_menu()
+	_update_status("友軍行動…")
+	queue_redraw()
+	await get_tree().create_timer(0.4).timeout
+	for u in ai_units:
+		if int(u["hp"]) <= 0 or u["acted"] or state == "over":
+			continue
+		if String(u.get("ai_mode", "")) == "support":
+			await _support_ai_activation(u) # 艾莉絲：只治療／祝福，不攻擊
+			continue
+		var activations := 0
+		while activations < 2 and int(u["hp"]) > 0 and state != "over":
+			activations += 1
+			var outcome: Dictionary = await _enemy_activation(u)
+			var extra: Dictionary = outcome.get("react_target", {})
+			if not extra.is_empty() and int(extra.get("hp", 0)) > 0 and state != "over":
+				if bool(extra.get("ai_controlled", false)):
+					await _enemy_activation(extra)
+				else:
+					extra["acted"] = false # 再行動給玩家單位：等下回合玩家操作（本回合已過）
+			if not bool(outcome.get("react", false)):
+				break
+	if state != "over":
+		_enemy_phase()
+
+## 支援型友軍 AI（艾莉絲戰1）：只治療／祝福、不攻擊。
+## 優先治療射程內 HP 比例最低的受傷隊友（含保護 NPC）；無人受傷則鼓舞攻擊最高且無攻增益者；
+## 都搆不到就朝最需要治療者（或保護 NPC）靠近後再試一次，仍無事可做就待機。
+func _support_ai_activation(u: Dictionary) -> void:
+	u["acted"] = true
+	if Rules.is_confused(u) or Rules.is_silenced(u):
+		_update_status("%s 待機" % u["name"])
+		queue_redraw()
+		await get_tree().create_timer(0.35).timeout
+		_check_end()
+		return
+	for attempt in range(2):
+		var decision := _support_ai_decide(u)
+		if not decision.is_empty():
+			var sres := Rules.apply_skill(map_rows, u, decision["target"], units, String(decision["skill"]), rng, -1, decision["target"]["pos"], walls, burning, muddy, frozen, traps, holy_zones, decay_zones, scorched)
+			for e in sres["effects"]:
+				_add_floater(e["unit"]["pos"], e["text"], Color(0.2, 0.8, 0.3) if e["kind"] == "heal" else Color(0.95, 0.75, 0.2))
+			_update_status(sres["message"])
+			queue_redraw()
+			await get_tree().create_timer(0.55).timeout
+			_check_end()
+			return
+		if attempt == 0:
+			# 朝最需要照顧的隊友靠近（受傷比例最低者，其次保護 NPC）
+			var anchor: Dictionary = {}
+			var worst := 101
+			for a in units:
+				if a["team"] == "ally" and int(a["hp"]) > 0 and a != u:
+					var ratio := int(a["hp"]) * 100 / maxi(1, int(a["max_hp"]))
+					if ratio < worst:
+						worst = ratio
+						anchor = a
+			if anchor.is_empty():
+				break
+			var reach := Rules.move_range(map_rows, u, units, walls, muddy, frozen)
+			var best_pos: Vector2i = u["pos"]
+			var best_score := -9999
+			for pos in reach.keys():
+				var score := -Rules.manhattan(pos, anchor["pos"]) * 10 - int(reach[pos])
+				if score > best_score:
+					best_score = score
+					best_pos = pos
+			if best_pos == u["pos"]:
+				break
+			u["pos"] = best_pos
+			_check_trap_landing(u)
+			_check_holy_entry(u)
+			queue_redraw()
+			await get_tree().create_timer(0.35).timeout
+			if state == "over" or int(u["hp"]) <= 0:
+				_check_end()
+				return
+	_update_status("%s 待機" % u["name"])
+	queue_redraw()
+	await get_tree().create_timer(0.35).timeout
+	_check_end()
+
+## 支援型決策（原地）：治療優先，其次鼓舞；回傳 {skill, target} 或空
+func _support_ai_decide(u: Dictionary) -> Dictionary:
+	var heal_id := ""
+	for sid in ["heal", "minor_heal"]:
+		if sid in u.get("skills", []) and Rules.can_afford(u, sid):
+			heal_id = sid
+			break
+	if heal_id != "":
+		var best: Dictionary = {}
+		var worst := 101
+		for t in Rules.skill_targets(map_rows, u, units, heal_id, walls, frozen, traps):
+			var ratio := int(t["hp"]) * 100 / maxi(1, int(t["max_hp"]))
+			if ratio < worst:
+				worst = ratio
+				best = t
+		if not best.is_empty():
+			return {"skill": heal_id, "target": best}
+	if "inspire" in u.get("skills", []) and Rules.can_afford(u, "inspire"):
+		var best2: Dictionary = {}
+		var best_atk := -1
+		for t in Rules.skill_targets(map_rows, u, units, "inspire", walls, frozen, traps):
+			if t == u or bool(t.get("protect_npc", false)) or Rules.buff_amount(t, "atk") > 0:
+				continue
+			if int(t["atk"]) > best_atk:
+				best_atk = int(t["atk"])
+				best2 = t
+		if not best2.is_empty():
+			return {"skill": "inspire", "target": best2}
+	return {}
 
 func _enemy_phase() -> void:
 	Rules.expire_confusion(units, "ally") # 我方回合結束：混亂遞減
@@ -2069,12 +2249,9 @@ func _run_confused_ally(u: Dictionary) -> void:
 		return
 	selected = {}
 	state = "select"
-	var remaining := 0
-	for x in units:
-		if x["team"] == "ally" and int(x["hp"]) > 0 and not x["acted"]:
-			remaining += 1
+	var remaining := _player_units_remaining()
 	if remaining == 0:
-		_enemy_phase()
+		_ally_ai_phase()
 	else:
 		_update_status("我方回合：還有 %d 人可行動" % remaining)
 		_rebuild_menu()
@@ -2258,7 +2435,11 @@ func _check_end() -> bool:
 	if result == "":
 		return false
 	state = "over"
-	_update_status("勝利！" if result == "win" else "敗北…")
+	var protect_down := false
+	for u in units:
+		if bool(u.get("protect_npc", false)) and int(u["hp"]) <= 0:
+			protect_down = true
+	_update_status("勝利！" if result == "win" else ("保護對象倒下了…敗北" if protect_down else "敗北…"))
 	_show_end_buttons(result == "win")
 	queue_redraw()
 	return true
@@ -2700,7 +2881,7 @@ func _draw() -> void:
 		if Rules.buff_amount(u, "def") > 0:
 			buff_parts.append("防+%d" % Rules.buff_amount(u, "def"))
 		if bool(u.get("roar_active", false)):
-			buff_parts.append("怒吼攻+4防-3")
+			buff_parts.append("怒吼攻+40防-30")
 		if bool(u.get("sprint_active", false)):
 			buff_parts.append("疾走+2")
 		if Rules.aim_pending(u):
@@ -2728,6 +2909,10 @@ func _draw() -> void:
 			draw_string(font, c + Vector2(-24, 6), String(u["name"]).substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 48, 20, Color.WHITE)
 		draw_string_outline(font, c + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, 4, Color(1, 1, 1, 0.85))
 		draw_string(font, c + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, Color(0.1, 0.1, 0.1))
+		if bool(u.get("protect_npc", false)):
+			draw_arc(c, 30, 0, TAU, 32, Color(0.95, 0.75, 0.2), 3.0)
+			draw_string_outline(font, c + Vector2(-32, -52), "保護", HORIZONTAL_ALIGNMENT_CENTER, 64, 15, 4, Color(1, 1, 1, 0.9))
+			draw_string(font, c + Vector2(-32, -52), "保護", HORIZONTAL_ALIGNMENT_CENTER, 64, 15, Color(0.75, 0.45, 0.0))
 		var bar := Rect2(c + Vector2(-24, -45), Vector2(48, 7))
 		draw_rect(bar, Color(0.2, 0.2, 0.2))
 		draw_rect(Rect2(bar.position, Vector2(48.0 * u["hp"] / u["max_hp"], 7)), Color(0.3, 0.85, 0.35))
@@ -3340,6 +3525,9 @@ func _start_new_game(cycle: int = 0) -> void:
 	round_idx = 0
 	side_done = false
 	side_done_map = {}
+	side_progress = {}
+	branch_talent_id = ""
+	branch_stage = 0
 	deployed = []
 	pre_battle = {}
 	town_entered = false
@@ -3490,10 +3678,32 @@ func _show_battle_intro() -> void:
 	_screen_button("開始戰鬥", Vector2(460, 450), func() -> void: _start_battle("tutorial"))
 	queue_redraw()
 
+## 分支招募戰入口：戰前全隊＋客座恢復（重打不卡血）；進度旗標已在 side_progress
+func _start_branch_battle(talent_id: String, stage: int) -> void:
+	branch_talent_id = talent_id
+	branch_stage = stage
+	_recover_party()
+	var prog: Dictionary = side_progress.get(talent_id, {})
+	if prog.has("guest"):
+		prog["guest"]["cur_hp"] = -1
+	_start_battle("branch")
+
 func _start_battle(kind: String) -> void:
 	battle_kind = kind
 	if kind == "tutorial":
 		map_rows = MAP_TUTORIAL
+	elif kind == "branch":
+		match String(Flow.branch_battle_def(branch_talent_id, branch_stage).get("map", "plains")):
+			"forest":
+				map_rows = MAP_FOREST
+			"lake":
+				map_rows = MAP_LAKE
+			"cave":
+				map_rows = MAP_CAVE
+			"mountain":
+				map_rows = MAP_MOUNTAIN
+			_:
+				map_rows = MAP_PLAINS
 	elif kind == "outside_plains":
 		map_rows = MAP_PLAINS
 	elif kind == "main":
@@ -3521,7 +3731,7 @@ func _start_battle(kind: String) -> void:
 	_set_battle_ui_visible(true)
 	_refresh_info({})
 	_rebuild_menu()
-	var title := "教學戰" if kind == "tutorial" else ("外出・平原" if kind == "outside_plains" else ("外出・洞窟" if kind == "outside_cave" else "%s・%s（%s）" % [schedule[round_idx]["venue"], schedule[round_idx]["team"], schedule[round_idx]["style"]]))
+	var title := "教學戰" if kind == "tutorial" else ("外出・平原" if kind == "outside_plains" else ("外出・洞窟" if kind == "outside_cave" else ("分支戰・%s" % String(Flow.branch_battle_def(branch_talent_id, branch_stage).get("title", "")) if kind == "branch" else "%s・%s（%s）" % [schedule[round_idx]["venue"], schedule[round_idx]["team"], schedule[round_idx]["style"]])))
 	(ui_nodes[0] as Label).text = "最強冒險團決定賽 — " + title
 	_update_status("%s：點選我方單位" % title)
 	queue_redraw()
@@ -3537,7 +3747,7 @@ func _resolve_battle(won: bool) -> void:
 	var exp_gain := 0
 	if won:
 		exp_gain = Data.battle_exp(battle_kind, round_idx)
-	var is_outside := battle_kind.begins_with("outside")
+	var is_outside := battle_kind.begins_with("outside") or battle_kind == "branch" # 分支戰經驗比照外出（含追趕加成）
 	if won:
 		drop_kind = battle_kind
 		drop_round = round_idx
@@ -3545,6 +3755,16 @@ func _resolve_battle(won: bool) -> void:
 	var leveled: Array = []
 	for u in units:
 		if u["team"] != "ally":
+			continue
+		if bool(u.get("guest", false)):
+			# 客座經驗比照出戰者結算，寫回進度資料，加入後保留
+			var guest_member: Dictionary = side_progress.get(branch_talent_id, {}).get("guest", {})
+			if not guest_member.is_empty():
+				guest_member["cur_hp"] = maxi(1, int(u["hp"]))
+				if exp_gain > 0:
+					var guest_gain := Data.catchup_amount(guest_member, party, exp_gain)
+					if Data.gain_exp(guest_member, guest_gain):
+						leveled.append(guest_member["name"])
 			continue
 		for m in party:
 			if m["name"] == u["member_name"]:
@@ -3563,6 +3783,12 @@ func _resolve_battle(won: bool) -> void:
 			town_msg += "升級：" + "、".join(leveled)
 	elif battle_kind == "main":
 		town_msg = "主戰鬥敗北，回到戰前狀態。"
+	elif battle_kind == "branch":
+		var protect_down2 := false
+		for u in units:
+			if bool(u.get("protect_npc", false)) and int(u["hp"]) <= 0:
+				protect_down2 = true
+		town_msg = "保護對象倒下了，分支戰敗北，可原地重打（不扣行動）。" if protect_down2 else "分支戰敗北，可原地重打（不扣行動）。"
 	elif battle_kind != "tutorial":
 		town_msg = "外出敗北，傷害保留。"
 	if battle_kind == "main":
@@ -3610,7 +3836,16 @@ func _show_end_buttons(won: bool) -> void:
 	var b := Button.new()
 	if not won:
 		pending_post_dialogue = []
-	if battle_kind == "tutorial" and not won:
+	if battle_kind == "branch" and not won:
+		b.text = "重打這一場"
+		var retry_talent := branch_talent_id
+		var retry_stage := branch_stage
+		b.pressed.connect(func() -> void: _start_branch_battle(retry_talent, retry_stage))
+	elif battle_kind == "branch" and won:
+		pending_post_dialogue = []
+		b.text = "查看掉落"
+		b.pressed.connect(_show_drops)
+	elif battle_kind == "tutorial" and not won:
 		b.text = "重打教學戰"
 		b.pressed.connect(func() -> void: _start_battle("tutorial"))
 	elif battle_kind == "main" and not won:
@@ -3678,12 +3913,21 @@ func _party_names() -> Array:
 
 func _available_talents() -> Array:
 	var out: Array = []
-	if round_idx >= schedule.size():
-		return out
 	for t in Flow.SPECIAL_TALENTS:
-		if Flow.talent_available(t, round_idx, side_done_map, _party_names()):
+		# 分支戰進行中者隨時可回來接續（行動已扣、不再扣），不受輪次與剩餘行動限制
+		if side_progress.has(String(t["id"])) and not bool(side_done_map.get(String(t["id"]), false)):
+			out.append(t)
+		elif round_idx < schedule.size() and Flow.talent_available(t, round_idx, side_done_map, _party_names()):
 			out.append(t)
 	return out
+
+func _side_entry_disabled() -> bool:
+	if actions_left > 0:
+		return false
+	for t in _available_talents():
+		if side_progress.has(String(t["id"])):
+			return false # 接續分支戰不扣行動，行動用完也能進
+	return true
 
 func _show_town() -> void:
 	screen = "town"
@@ -3716,7 +3960,7 @@ func _show_town() -> void:
 		["外出戰鬥（行動 -1）", _show_outside_select, actions_left <= 0],
 	]
 	if _available_talents().size() > 0:
-		menu.append(["地點拜訪（行動 -1）", _show_side_places, actions_left <= 0])
+		menu.append(["地點拜訪（行動 -1）", _show_side_places, _side_entry_disabled()])
 	menu.append(["小酒館", _show_tavern, false])
 	if round_idx >= schedule.size() and not schedule.is_empty():
 		menu.append(["新周回（保留成就道具）", func() -> void: _start_new_game(ng_cycle + 1), false])
@@ -3765,7 +4009,7 @@ func _show_tavern() -> void:
 		if String(t["id"]) == "orlando":
 			orlando_avail = true
 	if orlando_avail:
-		_screen_button("找老闆奧蘭多（地點拜訪・行動 -1）", Vector2(240, 470), func() -> void: _show_side("orlando"), actions_left <= 0, 520)
+		_screen_button("找老闆奧蘭多（地點拜訪・行動 -1）", Vector2(240, 470), func() -> void: _show_side("orlando"), _side_entry_disabled(), 520)
 	_screen_button("回城鎮", Vector2(790, 470), _show_town, false, 260)
 	queue_redraw()
 
@@ -4131,7 +4375,7 @@ func _equipped_by(kind: String, id: String) -> String:
 
 func _skill_tip(s: Dictionary) -> String:
 	var limit := "1階（全職業可裝）" if int(s["tier"]) == 1 else ("2階（限%s職業）" % String(Data.JOBS[s["job"]]["branch"]) if int(s["tier"]) == 2 else "專精（限%s）" % s["job"])
-	return "%s（%s %d階）\nMP %d（設計尺度）\n%s\n限制：%s；%d級解鎖\n已裝備：%s" % [s["name"], s["job"], s["tier"], s["mp_full"], Data.skill_description(s), limit, Data.tier_unlock_level(int(s["tier"])), _equipped_by("skill", s["id"])]
+	return "%s（%s %d階）\nMP %d\n%s\n限制：%s；%d級解鎖\n已裝備：%s" % [s["name"], s["job"], s["tier"], s["mp"], Data.skill_description(s), limit, Data.tier_unlock_level(int(s["tier"])), _equipped_by("skill", s["id"])]
 
 func _passive_tip(pv: Dictionary) -> String:
 	var limit := "全職業可裝" if String(pv.get("branch", "")) == "通用" else "限%s職業" % String(pv.get("branch", ""))
@@ -4259,7 +4503,7 @@ func _show_class_change() -> void:
 				_show_class_change(), jb == m["job"], 330)
 	if pending_job != "":
 		_screen_button("確認", Vector2(140, 492), func() -> void:
-			m["job"] = pending_job
+			m["job"] = pending_job # 轉職只換職業基礎；累積成長保留，之後升級用新職業成長率
 			Data.cleanup_loadout(m)
 			town_msg = "%s 轉職為%s。" % [m["name"], pending_job]
 			pending_job = ""
@@ -4439,7 +4683,7 @@ func _show_drops() -> void:
 	_set_battle_ui_visible(false)
 	var spec := Data.drop_spec(drop_kind, Data.party_has_wanbao(party))
 	drop_picks = int(spec["picks"])
-	drop_next = "schedule" if drop_kind == "tutorial" else "town"
+	drop_next = "schedule" if drop_kind == "tutorial" else ("branch" if drop_kind == "branch" else "town")
 	# 無章節池鎖定：稀有度權重隨輪次提高；抽選優先未持有種類、持有滿2件不掉、基礎不進池
 	drop_choices = Data.draw_drops(rng, inventory, drop_round, int(spec["choices"]))
 	drop_selected = []
@@ -4532,6 +4776,9 @@ func _after_drops() -> void:
 	# 領完掉落才播戰後對話；播前先清空 pending，避免重入或敗北重打時重播／重領
 	var ids := pending_post_dialogue.duplicate()
 	pending_post_dialogue = []
+	if drop_next == "branch":
+		_branch_after_drops()
+		return
 	if drop_next == "schedule":
 		ids.append("14_schedule")
 		_play_dialogue(ids, _show_schedule)
@@ -4582,7 +4829,8 @@ func _show_side_places() -> void:
 	var y := 200
 	for t in _available_talents():
 		var tid := String(t["id"])
-		_screen_button("%s（行動 -1）" % t["place"], Vector2(140, y), func() -> void: _show_side(tid), actions_left <= 0, 480)
+		var in_progress := side_progress.has(tid)
+		_screen_button("%s（%s）" % [t["place"], "接續分支戰" if in_progress else "行動 -1"], Vector2(140, y), func() -> void: _show_side(tid), actions_left <= 0 and not in_progress, 480)
 		y += 64
 	_screen_button("回城鎮", Vector2(140, y + 20), _show_town, false, 320)
 	queue_redraw()
@@ -4591,6 +4839,12 @@ func _show_side(talent_id: String = "orlando") -> void:
 	var t := Flow.talent_by_id(talent_id)
 	if t.is_empty():
 		_show_town()
+		return
+	if side_progress.has(talent_id):
+		# 分支戰接續：行動已扣、不重播對話，直接進下一場（戰前對話已看過會自動跳過）
+		var stage := int(side_progress[talent_id].get("stage", 1))
+		var def := Flow.branch_battle_def(talent_id, stage)
+		_play_dialogue([String(def.get("pre_scene", ""))], func() -> void: _start_branch_battle(talent_id, stage))
 		return
 	_play_dialogue([t["scene_a"]], func() -> void: _show_side_invite(talent_id))
 
@@ -4603,18 +4857,57 @@ func _show_side_invite(talent_id: String = "orlando") -> void:
 	_screen_label(t["place"], Vector2(140, 60), 30)
 	_screen_label(t["intro"], Vector2(140, 120), 20, 980)
 	_screen_label("%s（%s・%s，特殊職業12格）\n自帶：基礎武器＋防具＋%s\n%s" % [t["name"], t["branch"], t["job"], Data.item_by_id(Data.recruit_accessory(t["branch"]))["name"], t["bg"]], Vector2(140, 180), 24, 980)
-	_screen_button("邀請加入", Vector2(140, 460), func() -> void:
-		_spend_town_action("side")
-		side_done_map[talent_id] = true
-		if talent_id == "orlando":
-			side_done = true
-		party.append(Data.make_member(t, true))
-		Data.fill_basic_accessories([party[party.size() - 1]], inventory, party)
-		_recover_party()
-		town_msg = "%s加入隊伍（隊伍 %d 人，自帶%s），全隊恢復。" % [t["name"], party.size(), Data.item_by_id(Data.recruit_accessory(t["branch"]))["name"]]
-		_play_dialogue([t["scene_b"]], _show_town), actions_left <= 0, 480)
+	if Flow.has_branch_battles(talent_id):
+		# 分支招募戰：扣一次行動，兩場戰鬥（友軍AI→可操作客座）後加入
+		_screen_button("一起處理（行動 -1）", Vector2(140, 460), func() -> void: _begin_branch(talent_id), actions_left <= 0, 480)
+	else:
+		_screen_button("邀請加入", Vector2(140, 460), func() -> void:
+			_spend_town_action("side")
+			_join_talent(talent_id)
+			_play_dialogue([t["scene_b"]], _show_town), actions_left <= 0, 480)
 	_screen_button("回城鎮", Vector2(680, 460), _show_town, false, 320)
 	queue_redraw()
+
+## 特殊人才正式加入（一般流程與分支戰共用）：guest_member 非空時沿用客座資料（經驗保留）
+func _join_talent(talent_id: String, guest_member: Dictionary = {}) -> void:
+	var t := Flow.talent_by_id(talent_id)
+	side_done_map[talent_id] = true
+	if talent_id == "orlando":
+		side_done = true
+	side_progress.erase(talent_id)
+	var member := guest_member if not guest_member.is_empty() else Data.make_member(t, true, party)
+	party.append(member)
+	Data.fill_basic_accessories([member], inventory, party)
+	_recover_party()
+	town_msg = "%s加入隊伍（隊伍 %d 人，自帶%s），全隊恢復。" % [t["name"], party.size(), Data.item_by_id(Data.recruit_accessory(t["branch"]))["name"]]
+
+## 開始分支招募戰：扣一次行動、建立客座資料（加入等級含拖延補償）、存旗標、播戰前對話進第一場
+func _begin_branch(talent_id: String) -> void:
+	var t := Flow.talent_by_id(talent_id)
+	_spend_town_action("side")
+	side_progress[talent_id] = {"stage": 1, "guest": Data.make_member(t, true, party)}
+	_save_slot(3) # 中途離開可從城鎮地點拜訪接續
+	var def := Flow.branch_battle_def(talent_id, 1)
+	_play_dialogue([String(def.get("pre_scene", ""))], func() -> void: _start_branch_battle(talent_id, 1))
+
+## 分支戰掉落領完：推進旗標並自動存檔；第一場後播打烊後對話進第二場，
+## 第二場後正式加入、播登記對話回城鎮。
+func _branch_after_drops() -> void:
+	var talent_id := branch_talent_id
+	var stage := branch_stage
+	var def := Flow.branch_battle_def(talent_id, stage)
+	var total: int = Flow.BRANCH_BATTLES.get(talent_id, []).size()
+	if stage < total:
+		side_progress[talent_id]["stage"] = stage + 1
+		_save_slot(3)
+		var next_def := Flow.branch_battle_def(talent_id, stage + 1)
+		_play_dialogue([String(def.get("post_scene", "")), String(next_def.get("pre_scene", ""))],
+			func() -> void: _start_branch_battle(talent_id, stage + 1))
+	else:
+		var guest_member: Dictionary = side_progress.get(talent_id, {}).get("guest", {})
+		_join_talent(talent_id, guest_member)
+		_save_slot(3)
+		_play_dialogue([String(def.get("post_scene", ""))], _show_town)
 
 # ===== 選人出戰＋出發主戰鬥 =====
 
@@ -4655,20 +4948,24 @@ func _state_dict() -> Dictionary:
 	return JSON.parse_string(JSON.stringify({
 		"party": party, "inventory": inventory, "seen_items": seen_items, "schedule": schedule,
 		"round_idx": round_idx, "actions_left": actions_left,
-		"recruit_done": recruit_done, "side_done": side_done, "side_done_map": side_done_map,
+		"recruit_done": recruit_done, "side_done": side_done, "side_done_map": side_done_map, "side_progress": side_progress,
 		"deployed": deployed, "town_entered": town_entered,
 		"achievements_owned": achievements_owned, "run_tracking": run_tracking,
 		"ng_cycle": ng_cycle, "compass_bonus_used": compass_bonus_used,
 		"party_name": party_name, "story_seen": story_seen,
-		"saved_at": Time.get_datetime_string_from_system(),
+		"saved_at": Time.get_datetime_string_from_system(), "scale_version": 2, # 2=2026-12-27 尺度統一後；無此欄位為舊尺度存檔
 	}))
 
 func _apply_state(d: Dictionary) -> void:
+	# 舊尺度存檔遷移（2026-12-27 尺度統一）：存檔只存 cur_hp 一個戰鬥數值
+	# （隊員與分支戰客座；-1=滿血），舊版乘10；其餘數值即時計算無需遷移
+	var hp_scale := 1 if int(d.get("scale_version", 1)) >= 2 else 10
 	party = d.get("party", [])
 	for m in party:
 		m["level"] = int(m["level"])
 		m["exp"] = int(m["exp"])
-		m["cur_hp"] = int(m["cur_hp"])
+		m["cur_hp"] = int(m["cur_hp"]) * hp_scale if int(m["cur_hp"]) >= 0 else -1
+		Data.ensure_growth(m) # 舊存檔無 growth：以當前職業成長率×(等級-1)回推
 	inventory = {}
 	for k in d.get("inventory", {}).keys():
 		if not Data.item_by_id(String(k)).is_empty(): # 已移除道具（如補滿方案去3工具）讀檔清掉防呆
@@ -4699,6 +4996,16 @@ func _apply_state(d: Dictionary) -> void:
 			side_done_map[String(k)] = true
 	if side_done:
 		side_done_map["orlando"] = true
+	side_progress = {}
+	for k in d.get("side_progress", {}).keys():
+		var prog: Dictionary = d["side_progress"][k]
+		if prog.has("guest") and not bool(side_done_map.get(String(k), false)):
+			prog["stage"] = int(prog.get("stage", 1))
+			prog["guest"]["level"] = int(prog["guest"]["level"])
+			prog["guest"]["exp"] = int(prog["guest"]["exp"])
+			prog["guest"]["cur_hp"] = int(prog["guest"].get("cur_hp", -1)) * hp_scale if int(prog["guest"].get("cur_hp", -1)) >= 0 else -1
+			Data.ensure_growth(prog["guest"])
+			side_progress[String(k)] = prog
 	for m in party:  # 已在隊伍的特殊人才視為已完成（舊存檔防重複招募）
 		for t in Flow.SPECIAL_TALENTS:
 			if m["name"] == t["name"]:

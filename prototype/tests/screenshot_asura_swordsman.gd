@@ -19,8 +19,8 @@ func _process(_delta: float) -> bool:
 		ber["name"] = "狂戰"
 		ber["skills"] = ["asura_field"]
 		ber["pos"] = Vector2i(3, 4)
-		ber["mp"] = 50
-		ber["max_mp"] = 50
+		ber["mp"] = 500
+		ber["max_mp"] = 500
 		scene.units[0]["pos"] = Vector2i(1, 4) # 十字西2（隊友紅框警示）
 		scene.units[2]["pos"] = Vector2i(3, 6) # 十字南2
 		scene.units[3]["pos"] = Vector2i(7, 7)
@@ -36,12 +36,12 @@ func _process(_delta: float) -> bool:
 		swd["name"] = "劍士"
 		swd["skills"] = ["armor_break", "swallow_return"]
 		swd["pos"] = Vector2i(3, 4)
-		swd["mp"] = 30
-		swd["max_mp"] = 30
+		swd["mp"] = 300
+		swd["max_mp"] = 300
 		scene.units[1]["pos"] = Vector2i(1, 4)
 		var foe: Dictionary = scene.units[4]
 		foe["pos"] = Vector2i(4, 4)
-		foe["def_down_amount"] = 4
+		foe["def_down_amount"] = 40
 		foe["def_down_turns"] = 2
 		scene._select(swd)
 		scene._on_skill_chosen("armor_break")

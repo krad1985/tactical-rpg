@@ -17,8 +17,8 @@ func _process(_delta: float) -> bool:
 		var bart: Dictionary = scene.units[1]
 		bart["skills"] = ["city_wall", "reckless_strike", "leap_strike"]
 		bart["pos"] = Vector2i(3, 4)
-		bart["mp"] = 60
-		bart["max_mp"] = 60
+		bart["mp"] = 600
+		bart["max_mp"] = 600
 		scene.units[2]["pos"] = Vector2i(3, 3)
 		scene.units[4]["pos"] = Vector2i(8, 4)
 		scene._select(bart)

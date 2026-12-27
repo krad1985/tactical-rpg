@@ -18,10 +18,10 @@ func _process(_delta: float) -> bool:
 		ber["name"] = "狂戰"
 		ber["skills"] = ["whirlwind", "blood_rage", "grapple_throw"]
 		ber["pos"] = Vector2i(4, 4)
-		ber["mp"] = 40
-		ber["max_mp"] = 40
-		ber["hp"] = 13
-		ber["max_hp"] = 28
+		ber["mp"] = 400
+		ber["max_mp"] = 400
+		ber["hp"] = 130
+		ber["max_hp"] = 280
 		ber["blood_rage_turns"] = 3
 		scene.units[0]["pos"] = Vector2i(3, 4)
 		scene.units[2]["pos"] = Vector2i(4, 6)

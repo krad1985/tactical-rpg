@@ -32,10 +32,10 @@ func _process(_delta: float) -> bool:
 		blesser["skills"] = ["inspire", "swift_blessing", "aegis_blessing"]
 		blesser["items"] = ["bless_talisman", "cloth"]
 		blesser["pos"] = Vector2i(2, 3)
-		blesser["hp"] = 20
-		blesser["max_hp"] = 20
-		blesser["mp"] = 36
-		blesser["max_mp"] = 36
+		blesser["hp"] = 200
+		blesser["max_hp"] = 200
+		blesser["mp"] = 360
+		blesser["max_mp"] = 360
 		blesser["acted"] = false
 		# 三種增益隊友：攻+3／速+2／防+4 標籤
 		var inspired: Dictionary = scene.units[0]

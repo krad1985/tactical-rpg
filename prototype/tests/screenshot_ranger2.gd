@@ -33,10 +33,10 @@ func _process(_delta: float) -> bool:
 		ranger["skills"] = ["forest_hide", "suppression_shot"]
 		ranger["items"] = ["dense_fog_device"]
 		ranger["pos"] = Vector2i(2, 3)
-		ranger["atk"] = 10
-		ranger["def"] = 3
-		ranger["mp"] = 30
-		ranger["max_mp"] = 30
+		ranger["atk"] = 100
+		ranger["def"] = 30
+		ranger["mp"] = 300
+		ranger["max_mp"] = 300
 		ranger["min_range"] = 2
 		ranger["max_range"] = 3
 		ranger["acted"] = false
@@ -46,13 +46,13 @@ func _process(_delta: float) -> bool:
 		scene.units[3]["pos"] = Vector2i(0, 8)
 		var foe: Dictionary = scene.units[4]
 		foe["pos"] = Vector2i(5, 3)
-		foe["hp"] = 20
-		foe["max_hp"] = 20
-		foe["def"] = 4
+		foe["hp"] = 200
+		foe["max_hp"] = 200
+		foe["def"] = 40
 		var foe2: Dictionary = scene.units[5]
 		foe2["pos"] = Vector2i(5, 2)
-		foe2["hp"] = 20
-		foe2["max_hp"] = 20
+		foe2["hp"] = 200
+		foe2["max_hp"] = 200
 		for i in range(6, scene.units.size()):
 			scene.units[i]["pos"] = Vector2i(10, i - 5)
 		# 先施放林間隱匿，再進牽制射擊 hover 十字預覽（中心 5,3，隊友在十字下臂）
@@ -61,7 +61,7 @@ func _process(_delta: float) -> bool:
 		scene._finish_presentation()
 		print("HIDE active=", Rules.hidden_active(scene.map_rows, ranger), " mp=", ranger["mp"])
 		ranger["acted"] = false
-		ranger["mp"] = 30
+		ranger["mp"] = 300
 		scene._select(ranger)
 		scene._on_skill_chosen("suppression_shot")
 		scene.hover_tile = Vector2i(5, 3)
@@ -79,20 +79,20 @@ func _process(_delta: float) -> bool:
 		archer["pos"] = Vector2i(2, 3)
 		archer["hidden"] = false
 		archer["acted"] = false
-		archer["mp"] = 24
-		archer["max_mp"] = 24
+		archer["mp"] = 240
+		archer["max_mp"] = 240
 		var hidden_foe: Dictionary = scene.units[4]
 		hidden_foe["name"] = "敵遊俠"
 		hidden_foe["job"] = "遊俠"
 		hidden_foe["pos"] = Vector2i(5, 3)
-		hidden_foe["hp"] = 20
-		hidden_foe["mp"] = 30
-		hidden_foe["max_mp"] = 30
+		hidden_foe["hp"] = 200
+		hidden_foe["mp"] = 300
+		hidden_foe["max_mp"] = 300
 		Rules.apply_hidden(hidden_foe)
 		var visible_foe: Dictionary = scene.units[5]
 		visible_foe["name"] = "敵劍士"
 		visible_foe["pos"] = Vector2i(3, 2)
-		visible_foe["hp"] = 20
+		visible_foe["hp"] = 200
 		scene.units[0]["pos"] = Vector2i(0, 6)
 		scene._select(archer)
 		print("TARGETS=", scene.targets.map(func(u: Dictionary) -> String: return u["name"]), " hidden_active=", Rules.hidden_active(scene.map_rows, hidden_foe))

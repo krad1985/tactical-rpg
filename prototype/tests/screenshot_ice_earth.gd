@@ -23,10 +23,10 @@ func _process(_delta: float) -> bool:
 		mage["skills"] = ["ice_cone", "earth_wall"]
 		mage["items"] = ["freeze_device", "barricade_tool"]
 		mage["pos"] = Vector2i(4, 3)
-		mage["atk"] = 12
-		mage["def"] = 2
-		mage["mp"] = 40
-		mage["max_mp"] = 40
+		mage["atk"] = 120
+		mage["def"] = 20
+		mage["mp"] = 400
+		mage["max_mp"] = 400
 		mage["min_range"] = 1
 		mage["max_range"] = 2
 		mage["acted"] = false
@@ -35,9 +35,9 @@ func _process(_delta: float) -> bool:
 		scene.units[3]["pos"] = Vector2i(0, 8)
 		var foe: Dictionary = scene.units[4]
 		foe["pos"] = Vector2i(4, 2)
-		foe["hp"] = 20
-		foe["max_hp"] = 20
-		foe["def"] = 4
+		foe["hp"] = 200
+		foe["max_hp"] = 200
+		foe["def"] = 40
 		for i in range(5, scene.units.size()):
 			scene.units[i]["pos"] = Vector2i(10, i - 4)
 		scene._select(mage)

@@ -128,6 +128,43 @@ static func talent_by_id(talent_id: String) -> Dictionary:
 static func talent_available(talent: Dictionary, round_idx: int, done_map: Dictionary, party_names: Array) -> bool:
 	return round_idx >= int(talent["unlock_round"]) and round_idx <= 4 and not bool(done_map.get(talent["id"], false)) and talent["name"] not in party_names
 
+## 分支招募戰（2026-12-25 使用者定案模板）：每位特殊人才兩場，合計只扣一次城鎮行動。
+## 第一場特殊人才友軍 AI 露一手、第二場可操作客座（第 7 人，不佔出戰 6 人名額），
+## 兩場皆全滅勝、掉落 8 選 4、經驗比照同輪外出戰；戰敗原地重打不扣行動、不重播對話。
+## 三位皆已照模板實作（奧蘭多驗證流程後複製艾莉絲／薇爾丹蒂）。
+## enemies: [名稱, 職業, x, y, hp倍率, 技能階級]；強度另依拖延輪次在畫面層微幅縮放。
+## guest_ai_mode: "support"=友軍 AI 只治療／祝福不攻擊（艾莉絲）；guest_move_delta 友軍 AI 移動調整。
+## protect_npc: 保護目標（倒地判負），通用機制見 Rules.check_victory。
+const BRANCH_BATTLES := {
+	"orlando": [
+		{"title": "酒館門外", "map": "plains", "guest_ai": true, "guest_move_delta": -1, "pre_scene": "29_pre1", "post_scene": "29_b",
+			"enemies": [["挑戰者・劍士", "劍士", 10, 4, 0.9, [1, 2]], ["挑戰者・狂戰", "狂戰", 10, 2, 0.9, [1, 2]], ["挑戰者・弓手", "弓手", 11, 6, 0.85, [1, 2]], ["挑戰者・劍士", "劍士", 11, 3, 0.85, [1, 2]], ["挑戰者・弓手", "弓手", 10, 6, 0.85, [1, 2]]]},
+		{"title": "休店一天", "map": "forest", "guest_ai": false, "pre_scene": "29_pre2", "post_scene": "29_c",
+			"enemies": [["野狼", "狂戰", 10, 4, 0.95, [1, 2]], ["野狼", "狂戰", 11, 6, 0.95, [1, 2]], ["獵人・弓手", "弓手", 11, 2, 0.95, [1, 2]], ["獵人・遊俠", "遊俠", 10, 6, 1.0, [1, 2]], ["獵人・劍士", "劍士", 11, 3, 1.0, [1, 2, 3]]]},
+	],
+	"alice": [
+		{"title": "後巷", "map": "plains", "guest_ai": true, "guest_ai_mode": "support", "pre_scene": "28_pre1", "post_scene": "28_b",
+			"protect_npc": {"name": "送貨大哥", "job": "重裝", "x": 3, "y": 4, "hp": 180, "def": 20},
+			"enemies": [["混混・劍士", "劍士", 10, 4, 0.9, [1, 2]], ["混混・狂戰", "狂戰", 10, 2, 0.9, [1, 2]], ["混混・弓手", "弓手", 11, 6, 0.85, [1, 2]], ["混混・劍士", "劍士", 11, 3, 0.85, [1, 2]], ["混混・遊俠", "遊俠", 10, 6, 0.9, [1, 2]]]},
+		{"title": "送貨的路", "map": "lake", "guest_ai": false, "pre_scene": "28_pre2", "post_scene": "28_c",
+			"enemies": [["野狼", "狂戰", 10, 4, 0.95, [1, 2]], ["野狼", "狂戰", 11, 6, 0.95, [1, 2]], ["盜匪・弓手", "弓手", 11, 2, 0.95, [1, 2]], ["盜匪・劍士", "劍士", 11, 3, 1.0, [1, 2, 3]], ["盜匪・遊俠", "遊俠", 10, 6, 1.0, [1, 2]]]},
+	],
+	"verdandi": [
+		{"title": "湯還沒好", "map": "cave", "guest_ai": true, "pre_scene": "30_pre1", "post_scene": "30_b",
+			"enemies": [["洞窟野獸", "狂戰", 10, 4, 1.0, [1, 2]], ["洞窟野獸", "狂戰", 11, 6, 1.0, [1, 2]], ["洞窟野獸", "遊俠", 11, 2, 0.95, [1, 2]], ["洞窟野獸", "狂戰", 10, 6, 1.0, [1, 2, 3]], ["洞窟野獸", "遊俠", 11, 3, 0.95, [1, 2]]]},
+		{"title": "走出洞窟", "map": "cave", "guest_ai": false, "pre_scene": "30_pre2", "post_scene": "30_c",
+			"enemies": [["洞窟野獸", "狂戰", 10, 4, 1.1, [1, 2, 3]], ["洞窟野獸", "狂戰", 11, 6, 1.1, [1, 2, 3]], ["洞窟野獸", "遊俠", 11, 2, 1.05, [1, 2, 3]], ["洞窟野獸", "狂戰", 10, 6, 1.1, [1, 2, 3]], ["洞窟精怪", "元素法師", 11, 3, 1.0, [1, 2, 3]], ["洞窟野獸", "遊俠", 10, 1, 1.05, [1, 2]]]},
+	],
+}
+
+static func has_branch_battles(talent_id: String) -> bool:
+	return BRANCH_BATTLES.has(talent_id)
+
+## stage 為 1 起算的場次；超出回傳空
+static func branch_battle_def(talent_id: String, stage: int) -> Dictionary:
+	var defs: Array = BRANCH_BATTLES.get(talent_id, [])
+	return defs[stage - 1] if stage >= 1 and stage <= defs.size() else {}
+
 ## 風格隊生成：隊名/隊長固定，核心職業保證，其餘隨機湊滿6人；技能階級上限依輪次。
 const TEAM_DEFS := {
 	"鐵砧傭兵團": {"captain_job": "重裝", "signature": "鐵壁推進", "core": ["重裝", "重裝"], "pool": ["劍士", "狂戰", "重裝", "治療師", "祝福者", "劍士"]},

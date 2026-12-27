@@ -10,9 +10,9 @@ func check(cond: bool, label: String) -> void:
 		failures += 1
 		printerr("FAIL: ", label)
 
-## 道具測試用單位（原型尺度預設值）
+## 道具測試用單位
 func mk_unit(nm: String, team: String, pos: Vector2i, items: Array) -> Dictionary:
-	return {"name": nm, "team": team, "pos": pos, "hp": 30, "max_hp": 40, "mp": 30, "max_mp": 60, "atk": 12, "def": 4, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "job": "劍士", "skills": [], "passives": [], "items": items, "slow": 0, "taunted_by": null}
+	return {"name": nm, "team": team, "pos": pos, "hp": 300, "max_hp": 400, "mp": 300, "max_mp": 600, "atk": 120, "def": 40, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "job": "劍士", "skills": [], "passives": [], "items": items, "slow": 0, "taunted_by": null}
 
 func _init() -> void:
 	var map := [
@@ -21,8 +21,8 @@ func _init() -> void:
 		".F.R.",
 		".....",
 	]
-	var hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(0, 1), "hp": 26, "atk": 11, "def": 5, "move": 3, "min_range": 1, "max_range": 1}
-	var foe := {"name": "敵", "team": "enemy", "pos": Vector2i(4, 1), "hp": 20, "atk": 10, "def": 4, "move": 3, "min_range": 1, "max_range": 1}
+	var hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(0, 1), "hp": 260, "atk": 110, "def": 50, "move": 3, "min_range": 1, "max_range": 1}
+	var foe := {"name": "敵", "team": "enemy", "pos": Vector2i(4, 1), "hp": 200, "atk": 100, "def": 40, "move": 3, "min_range": 1, "max_range": 1}
 	var units := [hero, foe]
 
 	var reach := Rules.move_range(map, hero, units)
@@ -38,8 +38,8 @@ func _init() -> void:
 	# 森林防禦 +2：11 - 4 - 2 = 5；平地：11 - 4 = 7
 	var foe_forest := foe.duplicate()
 	foe_forest["pos"] = Vector2i(1, 1)
-	check(Rules.damage(map, hero, foe_forest) == 5, "森林防禦修正")
-	check(Rules.damage(map, hero, foe) == 7, "平地傷害公式")
+	check(Rules.damage(map, hero, foe_forest) == 50, "森林防禦修正")
+	check(Rules.damage(map, hero, foe) == 70, "平地傷害公式")
 
 	var decision := Rules.enemy_decide(map, foe, units)
 	check(decision["target"] == null, "打不到時不攻擊")
@@ -52,15 +52,15 @@ func _init() -> void:
 	check(d2["target"] == hero, "AI 在射程內會攻擊")
 
 	# 治療者可治療自己（射程含自身格），滿血時不列入目標
-	var healer := {"name": "希雅", "team": "ally", "pos": Vector2i(0, 3), "hp": 12, "max_hp": 20, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true}
-	var hurt_ally := {"name": "洛恩", "team": "ally", "pos": Vector2i(0, 1), "hp": 10, "max_hp": 26, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false}
+	var healer := {"name": "希雅", "team": "ally", "pos": Vector2i(0, 3), "hp": 120, "max_hp": 200, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true}
+	var hurt_ally := {"name": "洛恩", "team": "ally", "pos": Vector2i(0, 1), "hp": 100, "max_hp": 260, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false}
 	var heal_units := [healer, hurt_ally, foe]
 	check(Rules.effective_min_range(healer) == 0, "治療有效射程下限為0")
 	var heal_targets := Rules.action_targets(healer, heal_units)
 	check(healer in heal_targets, "治療目標包含自己")
 	check(hurt_ally in heal_targets, "治療目標包含射程內隊友")
 	check(foe not in heal_targets, "治療目標不含敵方")
-	healer["hp"] = 20
+	healer["hp"] = 200
 	check(healer not in Rules.action_targets(healer, heal_units), "滿血時自己不列入治療目標")
 	check(Rules.range_tiles(map, healer["pos"], Rules.effective_min_range(healer), 2).has(healer["pos"]), "治療範圍顯示含自身格")
 
@@ -76,10 +76,10 @@ func _init() -> void:
 		".........",
 		".........",
 	]
-	var lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 15, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var e2 := {"name": "敵2", "team": "enemy", "pos": Vector2i(4, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var e_diag := {"name": "敵斜", "team": "enemy", "pos": Vector2i(3, 3), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 150, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var e2 := {"name": "敵2", "team": "enemy", "pos": Vector2i(4, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var e_diag := {"name": "敵斜", "team": "enemy", "pos": Vector2i(3, 3), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
 	var sunits := [lorn, e1, e2, e_diag]
 
 	# 突刺：直線2格穿透，斜格不在範圍；施放同時打中直線兩敵、扣MP
@@ -88,42 +88,42 @@ func _init() -> void:
 	var thrust_targets := Rules.thrust_units(smap, lorn, sunits, Vector2i(3, 2))
 	check(e1 in thrust_targets and e2 in thrust_targets and e_diag not in thrust_targets, "突刺單方向穿透目標")
 	Rules.apply_skill(smap, lorn, e1, sunits, "thrust")
-	check(e1["hp"] < 20 and e2["hp"] < 20 and e_diag["hp"] == 20, "突刺同時傷害直線兩敵")
-	check(lorn["mp"] == 25, "突刺扣 MP 5")
+	check(e1["hp"] < 200 and e2["hp"] < 200 and e_diag["hp"] == 200, "突刺同時傷害直線兩敵")
+	check(lorn["mp"] == 255, "突刺扣 MP 45")
 
 	# 初階治療：通用技能射程0-2含自己（洛恩武器射程1，技能射程以技能為準）
 	check(lorn in Rules.skill_targets(smap, lorn, sunits, "minor_heal"), "初階治療可治療自己")
 	Rules.apply_skill(smap, lorn, lorn, sunits, "minor_heal")
-	check(lorn["hp"] > 15 and lorn["mp"] == 20, "初階治療回復並扣 MP")
+	check(lorn["hp"] > 150 and lorn["mp"] == 205, "初階治療回復並扣 MP")
 
 	# MP 不足不可施放；回復不超過上限
-	lorn["mp"] = 3
+	lorn["mp"] = 30
 	check(not Rules.can_afford(lorn, "thrust"), "MP不足不可選技能")
-	check(Rules.apply_skill(smap, lorn, e1, sunits, "thrust")["effects"].is_empty() and lorn["mp"] == 3, "MP不足施放無效果不扣MP")
+	check(Rules.apply_skill(smap, lorn, e1, sunits, "thrust")["effects"].is_empty() and lorn["mp"] == 30, "MP不足施放無效果不扣MP")
 	Rules.regen_mp(lorn)
-	check(lorn["mp"] == 6, "每回合 MP 回復上限10%")
-	lorn["mp"] = 29
+	check(lorn["mp"] == 60, "每回合 MP 回復上限10%")
+	lorn["mp"] = 290
 	Rules.regen_mp(lorn)
-	check(lorn["mp"] == 30, "MP 回復不超過上限")
+	check(lorn["mp"] == 300, "MP 回復不超過上限")
 
 	# 盾擊擊退；撞牆追加傷害不移動
-	var bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(1, 1), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var e3 := {"name": "敵3", "team": "enemy", "pos": Vector2i(2, 1), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(1, 1), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var e3 := {"name": "敵3", "team": "enemy", "pos": Vector2i(2, 1), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
 	var bunits := [bart, e3]
 	Rules.apply_skill(smap, bart, e3, bunits, "shield_bash")
-	check(e3["pos"] == Vector2i(3, 1) and e3["hp"] < 20, "盾擊擊退1格")
-	var e_wall := {"name": "敵牆", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	check(e3["pos"] == Vector2i(3, 1) and e3["hp"] < 200, "盾擊擊退1格")
+	var e_wall := {"name": "敵牆", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
 	bart["pos"] = Vector2i(2, 2)
 	var hp_before: int = e_wall["hp"]
 	Rules.apply_skill(smap, bart, e_wall, [bart, e_wall], "shield_bash")
-	check(e_wall["pos"] == Vector2i(3, 2) and hp_before - e_wall["hp"] == Rules.skill_damage(smap, bart, e_wall, "shield_bash") + 3, "盾擊撞牆不移動且追加傷害")
+	check(e_wall["pos"] == Vector2i(3, 2) and hp_before - e_wall["hp"] == Rules.skill_damage(smap, bart, e_wall, "shield_bash") + 30, "盾擊撞牆不移動且追加傷害")
 
 	# 挑釁：周圍2格敵人被標記，AI 優先攻擊挑釁者而非更脆的目標
 	bart["pos"] = Vector2i(4, 4)
-	bart["mp"] = 24
-	var e_near := {"name": "敵近", "team": "enemy", "pos": Vector2i(5, 4), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var e_far := {"name": "敵遠", "team": "enemy", "pos": Vector2i(4, 1), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var fragile := {"name": "米菈", "team": "ally", "pos": Vector2i(6, 4), "hp": 5, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "slow": 0, "taunted_by": null}
+	bart["mp"] = 240
+	var e_near := {"name": "敵近", "team": "enemy", "pos": Vector2i(5, 4), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var e_far := {"name": "敵遠", "team": "enemy", "pos": Vector2i(4, 1), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var fragile := {"name": "米菈", "team": "ally", "pos": Vector2i(6, 4), "hp": 50, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "slow": 0, "taunted_by": null}
 	var tunits := [bart, fragile, e_near, e_far]
 	Rules.apply_skill(smap, bart, bart, tunits, "taunt")
 	check(e_near["taunted_by"] == bart and e_far["taunted_by"] == null, "挑釁只影響周圍2格敵人")
@@ -131,10 +131,10 @@ func _init() -> void:
 	check(tdecision["target"] == bart, "被挑釁敵人優先攻擊挑釁者")
 
 	# 釘足箭：傷害＋下回合移動-2；拋射環形3-4
-	var mira := {"name": "米菈", "team": "ally", "pos": Vector2i(0, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "slow": 0, "taunted_by": null}
-	var e4 := {"name": "敵4", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var mira := {"name": "米菈", "team": "ally", "pos": Vector2i(0, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "slow": 0, "taunted_by": null}
+	var e4 := {"name": "敵4", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
 	Rules.apply_skill(smap, mira, e4, [mira, e4], "pin_arrow")
-	check(e4["hp"] < 20 and e4["slow"] == 2, "釘足箭傷害並緩速")
+	check(e4["hp"] < 200 and e4["slow"] == 2, "釘足箭傷害並緩速")
 	check(not Rules.move_range(smap, e4, [mira, e4]).has(Vector2i(3, 2) + Vector2i(0, 4)), "緩速後移動範圍縮小")
 	Rules.clear_debuff_fresh([e4], "enemy")
 	Rules.tick_debuffs([e4], "enemy")
@@ -143,15 +143,15 @@ func _init() -> void:
 	check(Vector2i(3, 2) in lob_tiles and Vector2i(4, 2) in lob_tiles and Vector2i(2, 2) not in lob_tiles, "拋射環形3-4（2格內打不到）")
 
 	# 範圍治療：射程0-2選中心、十字內友軍回復，十字外斜格不在範圍
-	var shia := {"name": "希雅", "team": "ally", "pos": Vector2i(4, 2), "hp": 12, "max_hp": 20, "mp": 40, "max_mp": 40, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "slow": 0, "taunted_by": null}
-	var ally_cross := {"name": "隊友十字", "team": "ally", "pos": Vector2i(4, 4), "hp": 10, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
-	var ally_diag := {"name": "隊友斜", "team": "ally", "pos": Vector2i(5, 4), "hp": 10, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var shia := {"name": "希雅", "team": "ally", "pos": Vector2i(4, 2), "hp": 120, "max_hp": 200, "mp": 400, "max_mp": 400, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "slow": 0, "taunted_by": null}
+	var ally_cross := {"name": "隊友十字", "team": "ally", "pos": Vector2i(4, 4), "hp": 100, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
+	var ally_diag := {"name": "隊友斜", "team": "ally", "pos": Vector2i(5, 4), "hp": 100, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "slow": 0, "taunted_by": null}
 	var hunits := [shia, ally_cross, ally_diag]
 	check(Vector2i(4, 3) in Rules.cross_heal_center_tiles(smap, shia, hunits), "範圍治療射程0-2可選中心格")
 	var cross_targets := Rules.cross_heal_units(smap, shia, hunits, Vector2i(4, 3))
 	check(shia in cross_targets and ally_cross in cross_targets and ally_diag not in cross_targets, "範圍治療中心十字目標")
 	Rules.apply_skill(smap, shia, shia, hunits, "cross_heal", null, -1, Vector2i(4, 3))
-	check(shia["hp"] > 12 and ally_cross["hp"] > 10 and ally_diag["hp"] == 10 and shia["mp"] == 15, "範圍治療同時回復中心十字內我方並扣MP")
+	check(shia["hp"] > 120 and ally_cross["hp"] > 100 and ally_diag["hp"] == 100 and shia["mp"] == 150, "範圍治療同時回復中心十字內我方並扣MP")
 	check(Rules.skill_heal_amount(shia, "heal") > Rules.skill_heal_amount(shia, "minor_heal"), "治療回復量高於初階治療")
 
 	# 小階段一流程：招募抽選與賽程生成
@@ -325,13 +325,13 @@ func _init() -> void:
 	check(Data.can_equip_passive(pmage, Data.passive_by_id("passive_move")) != "", "被動達上限不可再裝")
 	var base_atk: int = Data.member_stats(pmage)["atk"]
 	pmage["skills"] = []
-	check(base_atk - Data.member_stats(pmage)["atk"] == 4, "攻擊被動數值生效")
+	check(base_atk - Data.member_stats(pmage)["atk"] == 40, "攻擊被動數值生效")
 	# 技能格無序集合：主動佔滿時被動不可裝；卸一主動後被動可直接裝（不需位置調整）
 	pmage["skills"] = ["元素法師_1", "元素法師_2", "元素法師_3", "元素法師_4", "元素法師_5", "元素法師_6", "元素法師_7"]
 	check(Data.can_equip_passive(pmage, Data.passive_by_id("passive_atk")) == "技能格已滿", "主動佔滿技能格被動不可裝")
 	pmage["skills"].erase("元素法師_1")
 	check(Data.can_equip_passive(pmage, Data.passive_by_id("passive_atk")) == "", "卸一主動後被動直接可裝（無序集合）")
-	var forest_unit := {"pos": Vector2i(0, 0), "move": 4, "team": "ally", "hp": 10, "passives": ["passive_forest_walk"]}
+	var forest_unit := {"pos": Vector2i(0, 0), "move": 4, "team": "ally", "hp": 100, "passives": ["passive_forest_walk"]}
 	check(Rules.move_range([".FF"], forest_unit, [forest_unit]).has(Vector2i(2, 0)), "林間行者森林成本1")
 	# 洛恩三系、其他人支線內
 	var lorn_m := Data.make_member({"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": ""})
@@ -595,9 +595,9 @@ func _init() -> void:
 	var burn_forest2 := Rules.ignite(gmap, [Vector2i(3, 1)], burn_forest)
 	check(burn_forest2[Vector2i(3, 1)]["stacks"] == 1 and burn_forest2[Vector2i(3, 1)]["turns"] == 1, "森林燃燒不疊加")
 	check(Rules.ignite(gmap, [Vector2i(0, 0)], {}).is_empty(), "平地不可點燃")
-	var burn_unit := {"name": "站火者", "team": "enemy", "pos": Vector2i(1, 1), "hp": 20}
+	var burn_unit := {"name": "站火者", "team": "enemy", "pos": Vector2i(1, 1), "hp": 200}
 	var tick1 := Rules.tick_burning([burn_unit], burn2)
-	check(burn_unit["hp"] == 20 - Rules.BURN_DAMAGE * 2 and tick1["burning"][Vector2i(1, 1)]["turns"] == 2, "燃燒格站上每回合受傷（依層數）")
+	check(burn_unit["hp"] == 200 - Rules.BURN_DAMAGE * 2 and tick1["burning"][Vector2i(1, 1)]["turns"] == 2, "燃燒格站上每回合受傷（依層數）")
 	var tick_forest := Rules.tick_burning([], burn_forest)
 	check(tick_forest["burning"].is_empty(), "森林燃燒1回合後熄滅")
 
@@ -626,53 +626,53 @@ func _init() -> void:
 
 	# ---- 傷害公式與反擊【已定】：攻擊-防禦、保底攻擊10%；基本不反擊 ----
 	var cmap := [".....", ".....", ".....", ".....", "....."]
-	var c_atk := {"name": "攻", "team": "ally", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
-	var c_tank := {"name": "坦", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "atk": 9, "def": 20, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": []}
-	check(Rules.damage(cmap, c_atk, c_tank) == 2, "傷害保底攻擊10%（11攻打20防=2）")
+	var c_atk := {"name": "攻", "team": "ally", "pos": Vector2i(2, 2), "hp": 300, "max_hp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	var c_tank := {"name": "坦", "team": "enemy", "pos": Vector2i(3, 2), "hp": 340, "max_hp": 340, "atk": 90, "def": 200, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	check(Rules.damage(cmap, c_atk, c_tank) == 11, "傷害保底攻擊10%（110攻打200防=11）")
 	check(Rules.counter_rate(c_tank) == 0 and Rules.counter_damage(cmap, c_tank, c_atk) == 0, "基本規則不反擊")
 	var fx0 := Rules.resolve_attack(cmap, c_atk, c_tank, Rules.damage(cmap, c_atk, c_tank))
-	check(c_tank["hp"] == 32 and c_atk["hp"] == 30 and fx0.size() == 1, "無反擊來源時攻擊不被反擊")
+	check(c_tank["hp"] == 329 and c_atk["hp"] == 300 and fx0.size() == 1, "無反擊來源時攻擊不被反擊")
 	# 被動30%：坦攻9打防5=4傷，反擊 round(4*0.3)=1
 	c_tank["passives"] = ["passive_counter"]
-	check(Rules.counter_rate(c_tank) == 30 and Rules.counter_damage(cmap, c_tank, c_atk) == 1, "被動受擊反擊30%")
+	check(Rules.counter_rate(c_tank) == 30 and Rules.counter_damage(cmap, c_tank, c_atk) == 12, "被動受擊反擊30%")
 	# 決鬥手套50%取最高不疊加：round(4*0.5)=2
 	c_tank["items"] = ["lucky_dice"]
-	check(Rules.counter_rate(c_tank) == 50 and Rules.counter_damage(cmap, c_tank, c_atk) == 2, "決鬥手套反擊50%、多來源取最高")
+	check(Rules.counter_rate(c_tank) == 50 and Rules.counter_damage(cmap, c_tank, c_atk) == 20, "決鬥手套反擊50%、多來源取最高")
 	check(Data.item_by_id("lucky_dice")["name"] == "決鬥手套" and Data.item_by_id("lucky_dice")["flavor"] != "", "幸運骰改決鬥手套含風味句")
 	# 射程外不反擊（弓手最小射程2，貼身不反擊）
-	var c_archer := {"name": "弓", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": ["passive_counter"], "items": []}
+	var c_archer := {"name": "弓", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "passives": ["passive_counter"], "items": []}
 	check(Rules.counter_damage(cmap, c_archer, c_atk) == 0, "攻擊者不在反擊射程內不反擊")
 	c_atk["pos"] = Vector2i(0, 2)
 	check(Rules.counter_damage(cmap, c_archer, c_atk) > 0, "射程內才反擊")
 	c_atk["pos"] = Vector2i(2, 2)
 	# 倒地不反擊
-	c_tank["hp"] = 1
-	var fx1 := Rules.resolve_attack(cmap, c_atk, c_tank, 5)
-	check(c_tank["hp"] == 0 and c_atk["hp"] == 30 and fx1.size() == 1, "倒地不反擊")
-	# 荊棘甲反傷50（原型5）與反擊同時發生；反擊不觸發反擊（攻方也有反擊來源也不連鎖）
-	c_tank["hp"] = 34
+	c_tank["hp"] = 10
+	var fx1 := Rules.resolve_attack(cmap, c_atk, c_tank, 50)
+	check(c_tank["hp"] == 0 and c_atk["hp"] == 300 and fx1.size() == 1, "倒地不反擊")
+	# 荊棘甲反傷50與反擊同時發生；反擊不觸發反擊（攻方也有反擊來源也不連鎖）
+	c_tank["hp"] = 340
 	c_tank["items"] = ["lucky_dice", "thorn_armor"]
 	c_atk["passives"] = ["passive_counter"]
-	var fx2 := Rules.resolve_attack(cmap, c_atk, c_tank, 2)
-	check(c_atk["hp"] == 30 - 2 - Rules.THORN_REFLECT and fx2.size() == 3, "反擊與荊棘反傷同時結算、反擊不連鎖")
+	var fx2 := Rules.resolve_attack(cmap, c_atk, c_tank, 20)
+	check(c_atk["hp"] == 300 - 20 - Rules.THORN_REFLECT and fx2.size() == 3, "反擊與荊棘反傷同時結算、反擊不連鎖")
 	# 守勢：施放扣MP、防禦提升、期間反擊50%、敵方回合後清除
-	var c_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
-	var c_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var c_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var c_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 160, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
 	var dmg_before := Rules.damage(cmap, c_foe, c_bart)
 	Rules.apply_skill(cmap, c_bart, c_bart, [c_bart, c_foe], "stance")
-	check(c_bart["mp"] == 18 and bool(c_bart.get("stance", false)), "守勢施放扣MP並進入守勢")
+	check(c_bart["mp"] == 180 and bool(c_bart.get("stance", false)), "守勢施放扣MP並進入守勢")
 	check(Rules.damage(cmap, c_foe, c_bart) == dmg_before - Rules.STANCE_DEF_BONUS, "守勢期間防禦提升")
 	check(Rules.counter_rate(c_bart) == 50, "守勢期間反擊50%")
 	Rules.tick_statuses([c_bart])
 	check(not bool(c_bart.get("stance", false)) and Rules.counter_rate(c_bart) == 0, "守勢於敵方回合後清除")
 	# 傷害技能也觸發反擊（突刺打中帶決鬥手套者）
-	var c_lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
-	var c_e := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": ["lucky_dice"], "slow": 0, "taunted_by": null}
+	var c_lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var c_e := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": ["lucky_dice"], "slow": 0, "taunted_by": null}
 	Rules.apply_skill(cmap, c_lorn, c_e, [c_lorn, c_e], "thrust")
-	check(c_e["hp"] < 20 and c_lorn["hp"] < 26, "傷害技能觸發目標反擊")
+	check(c_e["hp"] < 200 and c_lorn["hp"] < 260, "傷害技能觸發目標反擊")
 
 	# ---- 暴擊【已定】：不做命中率（必中）、基礎暴擊率10%、暴擊傷害1.5倍 ----
-	var k_unit := {"name": "暴", "team": "ally", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	var k_unit := {"name": "暴", "team": "ally", "pos": Vector2i(2, 2), "hp": 300, "max_hp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
 	check(Rules.crit_rate(k_unit) == 10, "基礎暴擊率10%")
 	k_unit["items"] = ["far_sight_lens"]
 	check(Rules.crit_rate(k_unit) == 20, "遠望鏡暴擊率+10%")
@@ -685,7 +685,7 @@ func _init() -> void:
 	check(Rules.crit_rate(k_unit) == 30, "首擊鋒芒第一次攻擊暴擊率+20%")
 	k_unit["struck"] = true
 	check(Rules.crit_rate(k_unit) == 10, "首擊鋒芒用過後暴擊率回基礎")
-	check(Rules.crit_damage(10) == 15 and Rules.crit_damage(3) == 5 and Rules.crit_damage(1) == 2, "暴擊傷害1.5倍四捨五入")
+	check(Rules.crit_damage(100) == 150 and Rules.crit_damage(30) == 45 and Rules.crit_damage(10) == 15, "暴擊傷害1.5倍四捨五入")
 	# 判定：暴擊率100必暴、0不暴（crit_bonus 供測試／未來來源）
 	var k_rng := RandomNumberGenerator.new()
 	k_rng.seed = 42
@@ -696,53 +696,53 @@ func _init() -> void:
 	check(not Rules.roll_crit(k_rng, k_unit), "暴擊率0%不暴擊")
 	check(not Rules.roll_crit(null, k_unit), "無rng不暴擊（測試確定性）")
 	# 普通攻擊暴擊飄字；反擊可暴擊（反擊者暴擊率100%）
-	var k_atk := {"name": "攻", "team": "ally", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
-	var k_def := {"name": "守", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "atk": 9, "def": 4, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": ["lucky_dice"], "crit_bonus": 90}
+	var k_atk := {"name": "攻", "team": "ally", "pos": Vector2i(2, 2), "hp": 300, "max_hp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": []}
+	var k_def := {"name": "守", "team": "enemy", "pos": Vector2i(3, 2), "hp": 340, "max_hp": 340, "atk": 90, "def": 40, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": ["lucky_dice"], "crit_bonus": 90}
 	# 反擊傷害：守攻9打防5=4，50%反擊=2，暴擊1.5倍=3
 	var k_fx := Rules.resolve_attack(cmap, k_atk, k_def, Rules.crit_damage(7), k_rng, true)
-	check(k_def["hp"] == 34 - 11 and k_fx[0]["kind"] == "crit" and k_fx[0]["text"].contains("暴擊"), "普通攻擊暴擊結算與飄字")
-	check(k_atk["hp"] == 27 and k_fx[1]["text"].contains("暴擊") and k_fx[1]["text"].contains("反擊"), "反擊可暴擊")
+	check(k_def["hp"] == 340 - 11 and k_fx[0]["kind"] == "crit" and k_fx[0]["text"].contains("暴擊"), "普通攻擊暴擊結算與飄字")
+	check(k_atk["hp"] == 270 and k_fx[1]["text"].contains("暴擊") and k_fx[1]["text"].contains("反擊"), "反擊可暴擊")
 	# 傷害技能暴擊（crit_override強制，多目標同判）；治療不暴擊
-	var k_lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
-	var k_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
-	var k_e2 := {"name": "敵2", "team": "enemy", "pos": Vector2i(4, 2), "hp": 20, "max_hp": 20, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var k_lorn := {"name": "洛恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var k_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var k_e2 := {"name": "敵2", "team": "enemy", "pos": Vector2i(4, 2), "hp": 200, "max_hp": 200, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
 	# 突刺普通傷害 max(1, 11-4-3)=4，暴擊=6，兩目標同判
 	var k_res := Rules.apply_skill(cmap, k_lorn, k_e1, [k_lorn, k_e1, k_e2], "thrust", k_rng, 1)
-	check(bool(k_res["crit"]) and k_e1["hp"] == 14 and k_e2["hp"] == 14, "傷害技能暴擊、多目標同判")
+	check(bool(k_res["crit"]) and k_e1["hp"] == 140 and k_e2["hp"] == 140, "傷害技能暴擊、多目標同判")
 	var k_heal := Rules.apply_skill(cmap, k_lorn, k_lorn, [k_lorn], "minor_heal", k_rng, 1)
 	check(not bool(k_heal["crit"]), "治療不暴擊")
 
 	# ---- 重裝4-6階：掩護／鐵壁推進／不動如山 ----
 	var hmap := [".......", ".......", ".......", ".......", "......."]
-	var h_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var h_mira := {"name": "米菈", "team": "ally", "pos": Vector2i(3, 2), "hp": 8, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var h_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(4, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var h_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var h_mira := {"name": "米菈", "team": "ally", "pos": Vector2i(3, 2), "hp": 80, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var h_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(4, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 160, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var hunits2 := [h_bart, h_mira, h_foe]
 	check(h_mira in Rules.skill_targets(hmap, h_bart, hunits2, "cover") and h_foe not in Rules.skill_targets(hmap, h_bart, hunits2, "cover"), "掩護目標限相鄰隊友")
 	var cover_bad := Rules.apply_skill(hmap, h_bart, h_foe, hunits2, "cover")
-	check(cover_bad["effects"].is_empty() and h_bart["mp"] == 24, "掩護選敵人不合法、不扣MP")
+	check(cover_bad["effects"].is_empty() and h_bart["mp"] == 240, "掩護選敵人不合法、不扣MP")
 	Rules.apply_skill(hmap, h_bart, h_mira, hunits2, "cover")
-	check(h_bart["pos"] == Vector2i(3, 2) and h_mira["pos"] == Vector2i(2, 2) and h_bart["mp"] == 12, "掩護交換位置並扣MP12")
+	check(h_bart["pos"] == Vector2i(3, 2) and h_mira["pos"] == Vector2i(2, 2) and h_bart["mp"] == 120, "掩護交換位置並扣MP120")
 	check(Rules.coverer_of(h_mira) == h_bart, "掩護關係建立")
 	# 敵普通攻擊米菈：傷害改打巴爾特、掩護消耗；下一次攻擊照常打米菈
-	Rules.resolve_attack(hmap, h_foe, h_mira, 7)
-	check(h_mira["hp"] == 8 and h_bart["hp"] == 27 and Rules.coverer_of(h_mira).is_empty(), "掩護承受下一次攻擊傷害並消耗")
-	Rules.resolve_attack(hmap, h_foe, h_mira, 7)
-	check(h_mira["hp"] == 1, "掩護消耗後攻擊照常命中原目標")
+	Rules.resolve_attack(hmap, h_foe, h_mira, 70)
+	check(h_mira["hp"] == 80 and h_bart["hp"] == 270 and Rules.coverer_of(h_mira).is_empty(), "掩護承受下一次攻擊傷害並消耗")
+	Rules.resolve_attack(hmap, h_foe, h_mira, 70)
+	check(h_mira["hp"] == 10, "掩護消耗後攻擊照常命中原目標")
 	# 技能傷害也攔截（突刺打米菈、巴爾特承受），附加效果仍在原目標另測釘足
-	h_bart["mp"] = 24
+	h_bart["mp"] = 240
 	h_mira["pos"] = Vector2i(3, 2)
 	h_bart["pos"] = Vector2i(2, 2)
 	Rules.apply_skill(hmap, h_bart, h_mira, hunits2, "cover")
 	var bart_hp_before: int = h_bart["hp"]
 	Rules.apply_skill(hmap, h_foe, h_mira, hunits2, "pin_arrow")
-	check(h_mira["hp"] == 1 and h_bart["hp"] < bart_hp_before and h_mira["slow"] == 2, "掩護攔截技能傷害、緩速仍作用原目標")
+	check(h_mira["hp"] == 10 and h_bart["hp"] < bart_hp_before and h_mira["slow"] == 2, "掩護攔截技能傷害、緩速仍作用原目標")
 
 	# 不動如山：自身+相鄰隊友防禦大升、免疫擊退、2回合後消失；斜格隊友不受
-	var i_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var i_ally := {"name": "相鄰", "team": "ally", "pos": Vector2i(2, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var i_diag := {"name": "斜格", "team": "ally", "pos": Vector2i(3, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var i_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 2), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_ally := {"name": "相鄰", "team": "ally", "pos": Vector2i(2, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_diag := {"name": "斜格", "team": "ally", "pos": Vector2i(3, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var i_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 160, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var iunits := [i_bart, i_ally, i_diag, i_foe]
 	var def_before := Rules.defense_total(hmap, i_ally)
 	Rules.apply_skill(hmap, i_bart, i_bart, iunits, "immovable")
@@ -757,33 +757,33 @@ func _init() -> void:
 	check(not Rules.is_immovable(i_bart), "不動如山2回合後消失")
 
 	# 鐵壁推進：推進2格、沿途敵人擊退+低傷害；撞牆擋住並追加；隊友擋路停下
-	var p_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(1, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var p_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var p_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(1, 2), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var p_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	check(Vector2i(3, 2) in Rules.skill_tiles(hmap, p_bart, "iron_push") and Vector2i(2, 3) not in Rules.skill_tiles(hmap, p_bart, "iron_push"), "鐵壁推進直線2格範圍")
 	Rules.apply_skill(hmap, p_bart, p_bart, [p_bart, p_e1], "iron_push", null, -1, Vector2i(3, 2))
-	check(p_bart["pos"] == Vector2i(3, 2) and p_e1["pos"] == Vector2i(4, 2) and p_e1["hp"] < 20 and p_bart["mp"] == 7, "鐵壁推進2格並擊退沿途敵人")
+	check(p_bart["pos"] == Vector2i(3, 2) and p_e1["pos"] == Vector2i(4, 2) and p_e1["hp"] < 200 and p_bart["mp"] == 70, "鐵壁推進2格並擊退沿途敵人")
 	var wmap := [".....", ".....", "....R", ".....", "....."]
 	p_bart["pos"] = Vector2i(1, 2)
-	p_bart["mp"] = 24
+	p_bart["mp"] = 240
 	p_e1["pos"] = Vector2i(3, 2)
-	p_e1["hp"] = 20
+	p_e1["hp"] = 200
 	Rules.apply_skill(wmap, p_bart, p_bart, [p_bart, p_e1], "iron_push", null, -1, Vector2i(3, 2))
 	check(p_bart["pos"] == Vector2i(2, 2) and p_e1["pos"] == Vector2i(3, 2), "鐵壁推進敵人撞牆擋住推進")
-	check(20 - p_e1["hp"] == Rules.skill_damage(wmap, p_bart, p_e1, "iron_push") + 3, "鐵壁推進撞牆追加傷害")
-	var p_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	check(200 - p_e1["hp"] == Rules.skill_damage(wmap, p_bart, p_e1, "iron_push") + 30, "鐵壁推進撞牆追加傷害")
+	var p_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	p_bart["pos"] = Vector2i(1, 2)
-	p_bart["mp"] = 24
+	p_bart["mp"] = 240
 	Rules.apply_skill(hmap, p_bart, p_bart, [p_bart, p_ally], "iron_push", null, -1, Vector2i(3, 2))
-	check(p_bart["pos"] == Vector2i(1, 2) and p_ally["hp"] == 20, "鐵壁推進被隊友擋路停下、不傷隊友")
+	check(p_bart["pos"] == Vector2i(1, 2) and p_ally["hp"] == 200, "鐵壁推進被隊友擋路停下、不傷隊友")
 	var push_bad := Rules.apply_skill(hmap, p_bart, p_bart, [p_bart], "iron_push", null, -1, Vector2i(2, 3))
-	check(push_bad["effects"].is_empty() and p_bart["mp"] == 7, "鐵壁推進斜向不合法、不扣MP")
+	check(push_bad["effects"].is_empty() and p_bart["mp"] == 70, "鐵壁推進斜向不合法、不扣MP")
 
 	# 敵方AI：殘血相鄰隊友用掩護、被圍用不動如山、隔格敵人用鐵壁推進、可擊殺優先普通攻擊
-	var a_tank := {"name": "敵重裝", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["cover", "iron_push", "immovable"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var a_hurt := {"name": "敵殘血", "team": "enemy", "pos": Vector2i(3, 3), "hp": 5, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var a_hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(5, 3), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var a_tank := {"name": "敵重裝", "team": "enemy", "pos": Vector2i(3, 2), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["cover", "iron_push", "immovable"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var a_hurt := {"name": "敵殘血", "team": "enemy", "pos": Vector2i(3, 3), "hp": 50, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var a_hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(5, 3), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero]).get("skill", "") == "cover", "敵AI掩護殘血相鄰隊友")
-	a_hurt["hp"] = 20
+	a_hurt["hp"] = 200
 	var a_hero2 := a_hero.duplicate()
 	a_hero2["pos"] = Vector2i(3, 0)
 	a_hero["pos"] = Vector2i(5, 2)
@@ -792,28 +792,28 @@ func _init() -> void:
 	a_hero2["pos"] = Vector2i(0, 4)
 	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero, a_hero2]).get("skill", "") == "iron_push", "敵AI隔一格用鐵壁推進")
 	a_hero["pos"] = Vector2i(4, 2)
-	a_hero["hp"] = 1
+	a_hero["hp"] = 10
 	check(Rules.enemy_skill_decide(hmap, a_tank, [a_tank, a_hurt, a_hero]).is_empty(), "敵AI可擊殺時優先普通攻擊不放技能")
 	check(Data.skill_by_id("重裝_4")["implemented"] == "cover" and Data.skill_by_id("重裝_5")["implemented"] == "iron_push" and Data.skill_by_id("重裝_6")["implemented"] == "immovable", "重裝4-6階已接整裝實作對照")
 
 	# ---- 城牆（重裝7）／捨身擊（狂戰2）／跳劈（狂戰3）----
 	var wmap2 := [".........", ".........", ".........", ".........", ".........", ".........", "........."]
-	var w_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 3), "hp": 34, "max_hp": 34, "mp": 60, "max_mp": 60, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var w_mira := {"name": "米菈", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var w_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(6, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 16, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var w_bart := {"name": "巴爾特", "team": "ally", "pos": Vector2i(2, 3), "hp": 340, "max_hp": 340, "mp": 600, "max_mp": 600, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var w_mira := {"name": "米菈", "team": "ally", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var w_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(6, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 160, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var wunits := [w_bart, w_mira, w_foe]
 	var walls: Dictionary = {}
 	check(Vector2i(3, 3) in Rules.skill_tiles(wmap2, w_bart, "city_wall", wunits, walls) and Vector2i(4, 3) not in Rules.skill_tiles(wmap2, w_bart, "city_wall", wunits, walls), "城牆可點相鄰中心格")
 	var wall_bad := Rules.apply_skill(wmap2, w_bart, w_bart, wunits, "city_wall", null, -1, Vector2i(4, 3), walls)
-	check(wall_bad["effects"].is_empty() and w_bart["mp"] == 60 and walls.is_empty(), "城牆選非相鄰格不合法、不扣MP")
+	check(wall_bad["effects"].is_empty() and w_bart["mp"] == 600 and walls.is_empty(), "城牆選非相鄰格不合法、不扣MP")
 	w_foe["pos"] = Vector2i(3, 2)
 	check(not Rules.wall_placement_valid(wmap2, w_bart, Vector2i(3, 3), wunits, walls), "城牆牆身有單位不可築")
 	w_foe["pos"] = Vector2i(6, 3)
 	Rules.apply_skill(wmap2, w_bart, w_bart, wunits, "city_wall", null, -1, Vector2i(3, 3), walls)
-	check(walls.size() == 3 and walls.has(Vector2i(3, 2)) and walls.has(Vector2i(3, 4)) and int(walls[Vector2i(3, 3)]["turns"]) == 2 and w_bart["mp"] == 22, "城牆生成直向3格2回合、扣MP38")
+	check(walls.size() == 3 and walls.has(Vector2i(3, 2)) and walls.has(Vector2i(3, 4)) and int(walls[Vector2i(3, 3)]["turns"]) == 2 and w_bart["mp"] == 330, "城牆生成直向3格2回合、扣MP270")
 	check(not Rules.move_range(wmap2, w_foe, wunits, walls).has(Vector2i(3, 3)) and Rules.move_range(wmap2, w_foe, wunits, walls).has(Vector2i(4, 3)), "城牆阻擋移動")
 	check(Rules.line_blocked_by_wall(Vector2i(6, 3), Vector2i(2, 3), walls) and not Rules.line_blocked_by_wall(Vector2i(6, 1), Vector2i(2, 3), walls), "城牆阻擋直線射擊、斜線不擋")
-	var w_shooter := {"name": "敵弓", "team": "enemy", "pos": Vector2i(5, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 14, "def": 3, "move": 0, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var w_shooter := {"name": "敵弓", "team": "enemy", "pos": Vector2i(5, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 140, "def": 30, "move": 0, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var w_ally_shooter := w_shooter.duplicate()
 	w_ally_shooter["team"] = "ally"
 	var w_behind := w_foe.duplicate()
@@ -821,14 +821,14 @@ func _init() -> void:
 	check(w_behind not in Rules.action_targets(w_ally_shooter, [w_ally_shooter, w_behind], walls) and w_behind in Rules.action_targets(w_ally_shooter, [w_ally_shooter, w_behind]), "城牆後直線目標不可選為普通攻擊目標")
 	check(Rules.enemy_decide(wmap2, w_shooter, [w_shooter, w_bart], walls)["target"] == null, "敵AI不隔牆直線射擊")
 	# 掩護：米菈(2,2)相鄰牆格(3,2)，斜射手(5,0)攻13打防3=10，掩護減半=5；近戰與敵方牆不減半
-	var w_diag := {"name": "斜射手", "team": "enemy", "pos": Vector2i(5, 0), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 13, "def": 3, "move": 5, "min_range": 2, "max_range": 4, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	check(Rules.damage(wmap2, w_diag, w_mira) == 10 and Rules.damage(wmap2, w_diag, w_mira, walls) == 5, "城牆後方友軍遠程傷害減半")
+	var w_diag := {"name": "斜射手", "team": "enemy", "pos": Vector2i(5, 0), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 130, "def": 30, "move": 5, "min_range": 2, "max_range": 4, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	check(Rules.damage(wmap2, w_diag, w_mira) == 100 and Rules.damage(wmap2, w_diag, w_mira, walls) == 50, "城牆後方友軍遠程傷害減半")
 	var w_melee := w_diag.duplicate()
 	w_melee["pos"] = Vector2i(2, 1)
-	check(Rules.damage(wmap2, w_melee, w_mira, walls) == 10, "城牆掩護不減近戰傷害")
+	check(Rules.damage(wmap2, w_melee, w_mira, walls) == 100, "城牆掩護不減近戰傷害")
 	var enemy_walls := {Vector2i(3, 2): {"team": "enemy", "turns": 2}}
-	check(Rules.damage(wmap2, w_diag, w_mira, enemy_walls) == 10, "敵方城牆不掩護我方")
-	check(Rules.skill_damage(wmap2, w_diag, w_mira, "pin_arrow", walls) == 2 and Rules.skill_damage(wmap2, w_diag, w_mira, "lob", walls) == 7, "釘足箭吃城牆掩護、拋射越過障礙不吃")
+	check(Rules.damage(wmap2, w_diag, w_mira, enemy_walls) == 100, "敵方城牆不掩護我方")
+	check(Rules.skill_damage(wmap2, w_diag, w_mira, "pin_arrow", walls) == 20 and Rules.skill_damage(wmap2, w_diag, w_mira, "lob", walls) == 70, "釘足箭吃城牆掩護、拋射越過障礙不吃")
 	var w_pin := w_diag.duplicate()
 	w_pin["pos"] = Vector2i(5, 2)
 	check(w_mira not in Rules.skill_targets(wmap2, w_pin, [w_pin, w_mira], "pin_arrow", walls), "釘足箭直線被城牆阻擋")
@@ -836,9 +836,9 @@ func _init() -> void:
 	w_lob["pos"] = Vector2i(6, 2)
 	check(w_mira in Rules.skill_targets(wmap2, w_lob, [w_lob, w_mira], "lob", walls), "拋射可越牆攻擊")
 	check(bool(Rules.knockback_result(wmap2, Vector2i(1, 2), w_mira, wunits, walls)["blocked"]), "擊退撞城牆被擋（追加傷害）")
-	var w_thrust := {"name": "劍士", "team": "ally", "pos": Vector2i(4, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
+	var w_thrust := {"name": "劍士", "team": "ally", "pos": Vector2i(4, 2), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null}
 	check(Vector2i(2, 2) not in Rules.skill_tiles(wmap2, w_thrust, "thrust", [], walls) and Vector2i(3, 2) not in Rules.skill_tiles(wmap2, w_thrust, "thrust", [], walls), "突刺直線被城牆阻擋")
-	var w_counter := {"name": "反擊弓", "team": "enemy", "pos": Vector2i(5, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 14, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": ["passive_counter"], "items": [], "slow": 0, "taunted_by": null}
+	var w_counter := {"name": "反擊弓", "team": "enemy", "pos": Vector2i(5, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 140, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "passives": ["passive_counter"], "items": [], "slow": 0, "taunted_by": null}
 	check(Rules.counter_damage(wmap2, w_counter, w_mira, walls) == 0 and Rules.counter_damage(wmap2, w_counter, w_mira) > 0, "遠程反擊直線被城牆阻擋")
 	Rules.tick_walls(walls)
 	check(walls.size() == 3 and int(walls[Vector2i(3, 3)]["turns"]) == 1, "城牆第1回合後仍在")
@@ -847,28 +847,28 @@ func _init() -> void:
 	# 路障工具專精加強：寬度3→5、持續2→3
 	var w_tool := w_bart.duplicate()
 	w_tool["items"] = ["barricade_tool"]
-	w_tool["mp"] = 60
+	w_tool["mp"] = 600
 	var walls5: Dictionary = {}
 	Rules.apply_skill(wmap2, w_tool, w_tool, [w_tool], "city_wall", null, -1, Vector2i(3, 3), walls5)
 	check(walls5.size() == 5 and int(walls5[Vector2i(3, 3)]["turns"]) == 3, "路障工具加強城牆5格3回合")
-	# 捨身擊：中傷害=普通+3、反傷3、扣MP7
-	var r_ber := {"name": "賽恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 28, "max_hp": 28, "mp": 24, "max_mp": 24, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var r_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	# 捨身擊：中傷害=普通+3、反傷3、扣MP70
+	var r_ber := {"name": "賽恩", "team": "ally", "pos": Vector2i(2, 2), "hp": 280, "max_hp": 280, "mp": 240, "max_mp": 240, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var r_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(3, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var r_ally := r_foe.duplicate()
 	r_ally["team"] = "ally"
 	r_ally["pos"] = Vector2i(2, 3)
 	var reckless_bad := Rules.apply_skill(wmap2, r_ber, r_ally, [r_ber, r_foe, r_ally], "reckless_strike")
-	check(reckless_bad["effects"].is_empty() and r_ber["mp"] == 24, "捨身擊選隊友不合法、不扣MP")
+	check(reckless_bad["effects"].is_empty() and r_ber["mp"] == 240, "捨身擊選隊友不合法、不扣MP")
 	Rules.apply_skill(wmap2, r_ber, r_foe, [r_ber, r_foe, r_ally], "reckless_strike")
-	check(r_foe["hp"] == 8 and r_ber["hp"] == 25 and r_ber["mp"] == 17, "捨身擊中傷害12、反傷3、扣MP7")
-	r_ber["hp"] = 3
-	r_ber["mp"] = 24
-	r_foe["hp"] = 20
+	check(r_foe["hp"] == 80 and r_ber["hp"] == 250 and r_ber["mp"] == 170, "捨身擊中傷害12、反傷3、扣MP70")
+	r_ber["hp"] = 30
+	r_ber["mp"] = 240
+	r_foe["hp"] = 200
 	Rules.apply_skill(wmap2, r_ber, r_foe, [r_ber, r_foe], "reckless_strike")
 	check(r_ber["hp"] == 0, "捨身擊反傷可致死")
-	# 跳劈：落點相鄰敵人低傷害、隊友不受、扣MP11；可越牆、不可落佔據格
-	var l_ber := {"name": "尤金", "team": "ally", "pos": Vector2i(2, 2), "hp": 28, "max_hp": 28, "mp": 24, "max_mp": 24, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var l_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(4, 1), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	# 跳劈：落點相鄰敵人低傷害、隊友不受、扣MP110；可越牆、不可落佔據格
+	var l_ber := {"name": "尤金", "team": "ally", "pos": Vector2i(2, 2), "hp": 280, "max_hp": 280, "mp": 240, "max_mp": 240, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var l_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(4, 1), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var l_e2 := l_e1.duplicate()
 	l_e2["pos"] = Vector2i(4, 3)
 	var l_ally := l_e1.duplicate()
@@ -878,113 +878,113 @@ func _init() -> void:
 	var leap_tiles := Rules.skill_tiles(wmap2, l_ber, "leap_strike", lunits, {Vector2i(3, 2): {"team": "enemy", "turns": 2}})
 	check(Vector2i(4, 2) in leap_tiles and Vector2i(3, 2) not in leap_tiles and Vector2i(5, 2) not in leap_tiles and Vector2i(2, 2) not in leap_tiles, "跳劈落點2格內空地、可越牆")
 	var leap_bad := Rules.apply_skill(wmap2, l_ber, l_ber, lunits, "leap_strike", null, -1, Vector2i(3, 2))
-	check(leap_bad["effects"].is_empty() and l_ber["mp"] == 24 and l_ber["pos"] == Vector2i(2, 2), "跳劈落佔據格不合法、不扣MP")
+	check(leap_bad["effects"].is_empty() and l_ber["mp"] == 240 and l_ber["pos"] == Vector2i(2, 2), "跳劈落佔據格不合法、不扣MP")
 	Rules.apply_skill(wmap2, l_ber, l_ber, lunits, "leap_strike", null, -1, Vector2i(4, 2))
-	check(l_ber["pos"] == Vector2i(4, 2) and l_e1["hp"] == 14 and l_e2["hp"] == 14 and l_ally["hp"] == 20 and l_ber["mp"] == 13, "跳劈落點相鄰敵人低傷害、隊友不受、扣MP11")
+	check(l_ber["pos"] == Vector2i(4, 2) and l_e1["hp"] == 140 and l_e2["hp"] == 140 and l_ally["hp"] == 200 and l_ber["mp"] == 130, "跳劈落點相鄰敵人低傷害、隊友不受、扣MP110")
 	# 敵AI：捨身擊斬殺、跳劈打兩名、城牆擋前方（MP足夠時）
-	var ai_ber := {"name": "敵狂戰", "team": "enemy", "pos": Vector2i(2, 2), "hp": 28, "max_hp": 28, "mp": 24, "max_mp": 24, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["reckless_strike", "leap_strike"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
-	var ai_hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(3, 2), "hp": 11, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var ai_ber := {"name": "敵狂戰", "team": "enemy", "pos": Vector2i(2, 2), "hp": 280, "max_hp": 280, "mp": 240, "max_mp": 240, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["reckless_strike", "leap_strike"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var ai_hero := {"name": "洛恩", "team": "ally", "pos": Vector2i(3, 2), "hp": 110, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	check(Rules.enemy_skill_decide(wmap2, ai_ber, [ai_ber, ai_hero]).get("skill", "") == "reckless_strike", "敵AI捨身擊斬殺普通攻擊殺不掉的目標")
-	ai_ber["hp"] = 3
+	ai_ber["hp"] = 30
 	check(Rules.enemy_skill_decide(wmap2, ai_ber, [ai_ber, ai_hero]).get("skill", "") != "reckless_strike", "敵AI殘血不捨身擊自殺")
-	ai_ber["hp"] = 28
+	ai_ber["hp"] = 280
 	var ai_h1 := ai_hero.duplicate()
 	ai_h1["pos"] = Vector2i(4, 1)
-	ai_h1["hp"] = 20
+	ai_h1["hp"] = 200
 	var ai_h2 := ai_hero.duplicate()
 	ai_h2["pos"] = Vector2i(4, 3)
-	ai_h2["hp"] = 20
+	ai_h2["hp"] = 200
 	var leap_decision := Rules.enemy_skill_decide(wmap2, ai_ber, [ai_ber, ai_h1, ai_h2])
 	check(leap_decision.get("skill", "") == "leap_strike" and leap_decision.get("target_pos", Vector2i.ZERO) == Vector2i(4, 2), "敵AI跳劈打落點相鄰兩名敵人")
-	var ai_tank := {"name": "敵重裝", "team": "enemy", "pos": Vector2i(4, 3), "hp": 34, "max_hp": 34, "mp": 60, "max_mp": 60, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["city_wall"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
+	var ai_tank := {"name": "敵重裝", "team": "enemy", "pos": Vector2i(4, 3), "hp": 340, "max_hp": 340, "mp": 600, "max_mp": 600, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["city_wall"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0}
 	var ai_a1 := ai_hero.duplicate()
 	ai_a1["pos"] = Vector2i(1, 2)
-	ai_a1["hp"] = 20
+	ai_a1["hp"] = 200
 	var ai_a2 := ai_hero.duplicate()
 	ai_a2["pos"] = Vector2i(1, 4)
-	ai_a2["hp"] = 20
+	ai_a2["hp"] = 200
 	var wall_decision := Rules.enemy_skill_decide(wmap2, ai_tank, [ai_tank, ai_a1, ai_a2])
 	check(wall_decision.get("skill", "") == "city_wall" and wall_decision.get("target_pos", Vector2i.ZERO) == Vector2i(3, 3), "敵AI朝敵人方向築城牆")
-	ai_tank["mp"] = 24
-	check(Rules.enemy_skill_decide(wmap2, ai_tank, [ai_tank, ai_a1, ai_a2]).is_empty(), "敵AI MP不足不築城牆（原型基礎MP24<38）")
+	ai_tank["mp"] = 240
+	check(Rules.enemy_skill_decide(wmap2, ai_tank, [ai_tank, ai_a1, ai_a2]).is_empty(), "敵AI MP不足不築城牆（基礎MP240<270）")
 	check(Data.skill_by_id("重裝_7")["implemented"] == "city_wall" and Data.skill_by_id("狂戰_2")["implemented"] == "reckless_strike" and Data.skill_by_id("狂戰_3")["implemented"] == "leap_strike", "城牆／捨身擊／跳劈已接整裝實作對照")
 
 
 	# ---- 旋風斬（狂戰4）／血怒（狂戰5）／擒抱投擲（狂戰6）----
-	var b_ber := {"name": "狂戰", "team": "ally", "pos": Vector2i(3, 3), "hp": 28, "max_hp": 28, "mp": 40, "max_mp": 40, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	var b_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(4, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var b_ber := {"name": "狂戰", "team": "ally", "pos": Vector2i(3, 3), "hp": 280, "max_hp": 280, "mp": 400, "max_mp": 400, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var b_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(4, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
 	var b_e2 := b_e1.duplicate(); b_e2["pos"] = Vector2i(3, 2)
-	var b_ally := b_e1.duplicate(); b_ally["team"] = "ally"; b_ally["pos"] = Vector2i(2, 3); b_ally["def"] = 5
+	var b_ally := b_e1.duplicate(); b_ally["team"] = "ally"; b_ally["pos"] = Vector2i(2, 3); b_ally["def"] = 50
 	var b_diag := b_e1.duplicate(); b_diag["pos"] = Vector2i(4, 4)
 	var ber_units := [b_ber, b_e1, b_e2, b_ally, b_diag]
 	check(Rules.skill_targets(wmap2, b_ber, ber_units, "whirlwind").size() == 3, "旋風斬目標含相鄰敵我、不含斜角")
 	Rules.apply_skill(wmap2, b_ber, b_ber, ber_units, "whirlwind")
-	check(b_e1["hp"] == 11 and b_e2["hp"] == 11 and b_ally["hp"] == 12 and b_diag["hp"] == 20 and b_ber["hp"] == 28 and b_ber["mp"] == 25, "旋風斬不分敵我中傷害、扣MP15")
+	check(b_e1["hp"] == 110 and b_e2["hp"] == 110 and b_ally["hp"] == 120 and b_diag["hp"] == 200 and b_ber["hp"] == 280 and b_ber["mp"] == 250, "旋風斬不分敵我中傷害、扣MP150")
 	var whirl_bad := Rules.apply_skill(wmap2, b_ber, b_ber, [b_ber], "whirlwind")
-	check(whirl_bad["effects"].is_empty() and b_ber["mp"] == 25, "旋風斬周圍無單位不合法、不扣MP")
+	check(whirl_bad["effects"].is_empty() and b_ber["mp"] == 250, "旋風斬周圍無單位不合法、不扣MP")
 	# 血怒：分段加成、3回合、治療減半
-	b_ber["hp"] = 21; b_ber["blood_rage_turns"] = 3
+	b_ber["hp"] = 210; b_ber["blood_rage_turns"] = 3
 	check(Rules.blood_rage_bonus(b_ber) == 0, "血怒75%HP加成+0")
-	b_ber["hp"] = 14
-	check(Rules.blood_rage_bonus(b_ber) == 2, "血怒50%HP加成+2")
-	b_ber["hp"] = 13
-	check(Rules.blood_rage_bonus(b_ber) == 4 and Rules.damage(wmap2, b_ber, b_e1) == 13, "血怒低於50%HP加成+4並計入傷害")
-	b_ber["hp"] = 6
-	check(Rules.blood_rage_bonus(b_ber) == 6, "血怒低於25%HP加成+6")
-	b_ber["blood_rage_turns"] = 0; b_ber["hp"] = 13; b_ber["mp"] = 40
+	b_ber["hp"] = 140
+	check(Rules.blood_rage_bonus(b_ber) == 20, "血怒50%HP加成+2")
+	b_ber["hp"] = 130
+	check(Rules.blood_rage_bonus(b_ber) == 40 and Rules.damage(wmap2, b_ber, b_e1) == 130, "血怒低於50%HP加成+4並計入傷害")
+	b_ber["hp"] = 60
+	check(Rules.blood_rage_bonus(b_ber) == 60, "血怒低於25%HP加成+6")
+	b_ber["blood_rage_turns"] = 0; b_ber["hp"] = 130; b_ber["mp"] = 400
 	Rules.apply_skill(wmap2, b_ber, b_ber, ber_units, "blood_rage")
-	check(int(b_ber["blood_rage_turns"]) == 3 and b_ber["mp"] == 20, "血怒持續3回合、扣MP20")
-	var b_healer := {"name": "希雅", "team": "ally", "pos": Vector2i(3, 4), "hp": 20, "max_hp": 20, "mp": 40, "max_mp": 40, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	check(Rules.heal_received(b_ber, 14) == 7 and Rules.heal_received(b_ally, 14) == 14, "血怒期間治療減半")
+	check(int(b_ber["blood_rage_turns"]) == 3 and b_ber["mp"] == 200, "血怒持續3回合、扣MP200")
+	var b_healer := {"name": "希雅", "team": "ally", "pos": Vector2i(3, 4), "hp": 200, "max_hp": 200, "mp": 400, "max_mp": 400, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	check(Rules.heal_received(b_ber, 140) == 70 and Rules.heal_received(b_ally, 140) == 140, "血怒期間治療減半")
 	Rules.apply_skill(wmap2, b_healer, b_ber, [b_healer, b_ber], "heal")
-	check(b_ber["hp"] == 20, "治療技能套血怒減半（14→7）")
-	b_ber["hp"] = 13
+	check(b_ber["hp"] == 200, "治療技能套血怒減半（14→7）")
+	b_ber["hp"] = 130
 	Rules.apply_skill(wmap2, b_healer, b_healer, [b_healer, b_ber], "cross_heal", null, -1, b_ber["pos"])
-	check(b_ber["hp"] == 16, "範圍治療套血怒減半（6→3）")
+	check(b_ber["hp"] == 163, "範圍治療套血怒減半（66→33）")
 	for i in range(3):
 		Rules.tick_statuses([b_ber])
 	check(int(b_ber["blood_rage_turns"]) == 0 and Rules.blood_rage_bonus(b_ber) == 0, "血怒3回合後結束")
 	# 擒抱投擲：落點＋相鄰不分敵我、落點驗證、不動如山免疫
-	var g_ber := b_ber.duplicate(); g_ber["pos"] = Vector2i(2, 3); g_ber["hp"] = 28; g_ber["mp"] = 40; g_ber["blood_rage_turns"] = 0
-	var g_tgt := b_e1.duplicate(); g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 20
-	var g_e2 := b_e1.duplicate(); g_e2["pos"] = Vector2i(5, 2); g_e2["hp"] = 20
-	var g_ally := b_ally.duplicate(); g_ally["pos"] = Vector2i(5, 4); g_ally["hp"] = 20; g_ally["def"] = 4
+	var g_ber := b_ber.duplicate(); g_ber["pos"] = Vector2i(2, 3); g_ber["hp"] = 280; g_ber["mp"] = 400; g_ber["blood_rage_turns"] = 0
+	var g_tgt := b_e1.duplicate(); g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 200
+	var g_e2 := b_e1.duplicate(); g_e2["pos"] = Vector2i(5, 2); g_e2["hp"] = 200
+	var g_ally := b_ally.duplicate(); g_ally["pos"] = Vector2i(5, 4); g_ally["hp"] = 200; g_ally["def"] = 40
 	var grap_units := [g_ber, g_tgt, g_e2, g_ally]
 	check(Vector2i(5, 3) in Rules.grapple_landing_tiles(wmap2, g_ber, grap_units) and Vector2i(6, 3) not in Rules.grapple_landing_tiles(wmap2, g_ber, grap_units) and Vector2i(5, 2) not in Rules.grapple_landing_tiles(wmap2, g_ber, grap_units), "擒抱落點3格內空地")
 	var grapple_bad := Rules.apply_skill(wmap2, g_ber, g_tgt, grap_units, "grapple_throw", null, -1, Vector2i(6, 3))
-	check(grapple_bad["effects"].is_empty() and g_ber["mp"] == 40 and g_tgt["pos"] == Vector2i(3, 3), "擒抱落點超出3格不合法、不扣MP")
+	check(grapple_bad["effects"].is_empty() and g_ber["mp"] == 400 and g_tgt["pos"] == Vector2i(3, 3), "擒抱落點超出3格不合法、不扣MP")
 	g_tgt["immovable_turns"] = 2
 	check(g_tgt not in Rules.skill_targets(wmap2, g_ber, grap_units, "grapple_throw"), "不動如山不可選為擒抱目標")
 	var grapple_immune := Rules.apply_skill(wmap2, g_ber, g_tgt, grap_units, "grapple_throw", null, -1, Vector2i(5, 3))
-	check(grapple_immune["effects"].is_empty() and g_ber["mp"] == 40, "擒抱投擲被不動如山免疫、不扣MP")
+	check(grapple_immune["effects"].is_empty() and g_ber["mp"] == 400, "擒抱投擲被不動如山免疫、不扣MP")
 	g_tgt["immovable_turns"] = 0
 	Rules.apply_skill(wmap2, g_ber, g_tgt, grap_units, "grapple_throw", null, -1, Vector2i(5, 3))
-	check(g_tgt["pos"] == Vector2i(5, 3) and g_tgt["hp"] == 11 and g_e2["hp"] == 11 and g_ally["hp"] == 11 and g_ber["hp"] == 28 and g_ber["mp"] == 14, "擒抱落點與相鄰單位不分敵我中傷害、扣MP26")
+	check(g_tgt["pos"] == Vector2i(5, 3) and g_tgt["hp"] == 110 and g_e2["hp"] == 110 and g_ally["hp"] == 110 and g_ber["hp"] == 280 and g_ber["mp"] == 140, "擒抱落點與相鄰單位不分敵我中傷害、扣MP260")
 	# 落點相鄰施放者時施放者也受波及
-	g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 20; g_ber["mp"] = 40
+	g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 200; g_ber["mp"] = 400
 	Rules.apply_skill(wmap2, g_ber, g_tgt, [g_ber, g_tgt], "grapple_throw", null, -1, Vector2i(2, 2))
-	check(g_tgt["pos"] == Vector2i(2, 2) and g_ber["hp"] == 19, "擒抱落點相鄰施放者、施放者受波及")
+	check(g_tgt["pos"] == Vector2i(2, 2) and g_ber["hp"] == 190, "擒抱落點相鄰施放者、施放者受波及")
 	# 繩索／鉤索專精加強：距離與傷害
-	g_ber["hp"] = 28; g_ber["mp"] = 40; g_ber["items"] = ["rope"]
-	g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 30; g_tgt["max_hp"] = 30
-	check(Rules.grapple_range(g_ber) == 4 and Rules.skill_damage(wmap2, g_ber, g_tgt, "grapple_throw") == 14, "繩索加強擒抱距離4、傷害+50%")
+	g_ber["hp"] = 280; g_ber["mp"] = 400; g_ber["items"] = ["rope"]
+	g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 300; g_tgt["max_hp"] = 300
+	check(Rules.grapple_range(g_ber) == 4 and Rules.skill_damage(wmap2, g_ber, g_tgt, "grapple_throw") == 135, "繩索加強擒抱距離4、傷害+50%")
 	Rules.apply_skill(wmap2, g_ber, g_tgt, [g_ber, g_tgt], "grapple_throw", null, -1, Vector2i(6, 3))
-	check(g_tgt["pos"] == Vector2i(6, 3) and g_tgt["hp"] == 16, "繩索擒抱可投4格")
-	g_ber["items"] = ["rope", "grapple_hook"]; g_ber["mp"] = 40
-	g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 30
-	check(Rules.grapple_range(g_ber) == 5 and Rules.skill_damage(wmap2, g_ber, g_tgt, "grapple_throw") == 18, "鉤索加強擒抱距離5、傷害+100%（取較強）")
+	check(g_tgt["pos"] == Vector2i(6, 3) and g_tgt["hp"] == 165, "繩索擒抱可投4格")
+	g_ber["items"] = ["rope", "grapple_hook"]; g_ber["mp"] = 400
+	g_tgt["pos"] = Vector2i(3, 3); g_tgt["hp"] = 300
+	check(Rules.grapple_range(g_ber) == 5 and Rules.skill_damage(wmap2, g_ber, g_tgt, "grapple_throw") == 180, "鉤索加強擒抱距離5、傷害+100%（取較強）")
 	# 敵AI：旋風斬打兩名不誤殺隊友、擒抱波及兩名、血怒殘血先開
-	var ai_ber2 := {"name": "敵狂戰", "team": "enemy", "pos": Vector2i(3, 3), "hp": 28, "max_hp": 28, "mp": 40, "max_mp": 40, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["whirlwind"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	var ai_h3 := b_e1.duplicate(); ai_h3["team"] = "ally"; ai_h3["pos"] = Vector2i(4, 3); ai_h3["hp"] = 20
+	var ai_ber2 := {"name": "敵狂戰", "team": "enemy", "pos": Vector2i(3, 3), "hp": 280, "max_hp": 280, "mp": 400, "max_mp": 400, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["whirlwind"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var ai_h3 := b_e1.duplicate(); ai_h3["team"] = "ally"; ai_h3["pos"] = Vector2i(4, 3); ai_h3["hp"] = 200
 	var ai_h4 := ai_h3.duplicate(); ai_h4["pos"] = Vector2i(3, 2)
-	var ai_mate := b_e1.duplicate(); ai_mate["pos"] = Vector2i(2, 3); ai_mate["hp"] = 20
+	var ai_mate := b_e1.duplicate(); ai_mate["pos"] = Vector2i(2, 3); ai_mate["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_ber2, [ai_ber2, ai_h3, ai_h4, ai_mate]).get("skill", "") == "whirlwind", "敵AI旋風斬打相鄰兩名敵人")
-	ai_mate["hp"] = 5
+	ai_mate["hp"] = 50
 	check(Rules.enemy_skill_decide(wmap2, ai_ber2, [ai_ber2, ai_h3, ai_h4, ai_mate]).is_empty(), "敵AI旋風斬會打死隊友時不用")
 	ai_ber2["skills"] = ["grapple_throw"]; ai_ber2["pos"] = Vector2i(2, 3)
 	ai_h3["pos"] = Vector2i(3, 3); ai_h4["pos"] = Vector2i(5, 2)
 	check(Rules.enemy_skill_decide(wmap2, ai_ber2, [ai_ber2, ai_h3, ai_h4]).get("skill", "") == "grapple_throw", "敵AI擒抱投擲波及兩名敵人")
-	ai_ber2["skills"] = ["blood_rage"]; ai_ber2["hp"] = 14; ai_ber2["pos"] = Vector2i(2, 3)
+	ai_ber2["skills"] = ["blood_rage"]; ai_ber2["hp"] = 140; ai_ber2["pos"] = Vector2i(2, 3)
 	ai_h3["pos"] = Vector2i(5, 3)
 	check(Rules.enemy_skill_decide(wmap2, ai_ber2, [ai_ber2, ai_h3]).get("skill", "") == "blood_rage", "敵AI殘血且打不到人時先開血怒")
 	ai_h3["pos"] = Vector2i(3, 3)
@@ -992,10 +992,10 @@ func _init() -> void:
 	check(Data.skill_by_id("狂戰_4")["implemented"] == "whirlwind" and Data.skill_by_id("狂戰_5")["implemented"] == "blood_rage" and Data.skill_by_id("狂戰_6")["implemented"] == "grapple_throw", "旋風斬／血怒／擒抱投擲已接整裝實作對照")
 
 	# ---- 修羅場（狂戰7）／破甲斬（劍士3）／燕返（劍士4）----
-	var a_ber := {"name": "狂戰", "team": "ally", "pos": Vector2i(4, 3), "hp": 28, "max_hp": 28, "mp": 50, "max_mp": 50, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	var a_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(5, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var a_ber := {"name": "狂戰", "team": "ally", "pos": Vector2i(4, 3), "hp": 280, "max_hp": 280, "mp": 500, "max_mp": 500, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var a_e1 := {"name": "敵1", "team": "enemy", "pos": Vector2i(5, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
 	var a_e2 := a_e1.duplicate(); a_e2["pos"] = Vector2i(4, 1)
-	var a_ally := a_e1.duplicate(); a_ally["team"] = "ally"; a_ally["pos"] = Vector2i(2, 3); a_ally["def"] = 5
+	var a_ally := a_e1.duplicate(); a_ally["team"] = "ally"; a_ally["pos"] = Vector2i(2, 3); a_ally["def"] = 50
 	var a_diag := a_e1.duplicate(); a_diag["pos"] = Vector2i(5, 4)
 	var a_far := a_e1.duplicate(); a_far["pos"] = Vector2i(7, 3)
 	var asura_units := [a_ber, a_e1, a_e2, a_ally, a_diag, a_far]
@@ -1003,187 +1003,187 @@ func _init() -> void:
 	check(asura_tiles.size() == 8 and Vector2i(6, 3) in asura_tiles and Vector2i(4, 1) in asura_tiles and Vector2i(5, 4) not in asura_tiles and Vector2i(4, 3) not in asura_tiles, "修羅場十字2四方向各1-2格、不含斜角與自身")
 	check(Rules.skill_targets(wmap2, a_ber, asura_units, "asura_field").size() == 3, "修羅場目標含十字內敵我、不含斜角與3格外")
 	Rules.apply_skill(wmap2, a_ber, a_ber, asura_units, "asura_field")
-	check(a_e1["hp"] == 5 and a_e2["hp"] == 5 and a_ally["hp"] == 6 and a_diag["hp"] == 20 and a_far["hp"] == 20, "修羅場十字內不分敵我高傷害（普通+6）")
-	check(a_ber["hp"] == 1 and a_ber["mp"] == 10, "修羅場自己HP降至1、扣MP40")
+	check(a_e1["hp"] == 50 and a_e2["hp"] == 50 and a_ally["hp"] == 60 and a_diag["hp"] == 200 and a_far["hp"] == 200, "修羅場十字內不分敵我高傷害（普通+6）")
+	check(a_ber["hp"] == 1 and a_ber["mp"] == 220, "修羅場自己HP降至1、扣MP280")
 	var asura_bad := Rules.apply_skill(wmap2, a_ber, a_ber, [a_ber], "asura_field")
-	check(asura_bad["effects"].is_empty() and a_ber["mp"] == 10, "修羅場十字內無單位不合法、不扣MP")
+	check(asura_bad["effects"].is_empty() and a_ber["mp"] == 220, "修羅場十字內無單位不合法、不扣MP")
 	# 已是1HP不變；不敗旗幟不減輕「降至1」（狀態結果非傷害）
-	a_ber["mp"] = 50; a_e1["hp"] = 20
+	a_ber["mp"] = 500; a_e1["hp"] = 200
 	Rules.apply_skill(wmap2, a_ber, a_ber, [a_ber, a_e1], "asura_field")
-	check(a_ber["hp"] == 1 and a_e1["hp"] == 5, "修羅場已是1HP維持1")
-	a_ber["hp"] = 20; a_ber["mp"] = 50; a_ber["items"] = ["undefeated_banner"]; a_e1["hp"] = 20
+	check(a_ber["hp"] == 1 and a_e1["hp"] == 50, "修羅場已是1HP維持1")
+	a_ber["hp"] = 200; a_ber["mp"] = 500; a_ber["items"] = ["undefeated_banner"]; a_e1["hp"] = 200
 	Rules.apply_skill(wmap2, a_ber, a_ber, [a_ber, a_e1], "asura_field")
 	check(a_ber["hp"] == 1, "修羅場降至1不套不敗旗幟減輕")
 	a_ber["items"] = []
 	# 掩護攔截：十字內隊友被十字外掩護者替承受
-	var a_mate := a_e1.duplicate(); a_mate["team"] = "ally"; a_mate["pos"] = Vector2i(5, 3); a_mate["hp"] = 20
-	var a_coverer := a_e1.duplicate(); a_coverer["team"] = "ally"; a_coverer["pos"] = Vector2i(5, 2); a_coverer["hp"] = 20
+	var a_mate := a_e1.duplicate(); a_mate["team"] = "ally"; a_mate["pos"] = Vector2i(5, 3); a_mate["hp"] = 200
+	var a_coverer := a_e1.duplicate(); a_coverer["team"] = "ally"; a_coverer["pos"] = Vector2i(5, 2); a_coverer["hp"] = 200
 	a_mate["covered_by"] = a_coverer
-	a_ber["hp"] = 28; a_ber["mp"] = 50
+	a_ber["hp"] = 280; a_ber["mp"] = 500
 	Rules.apply_skill(wmap2, a_ber, a_ber, [a_ber, a_mate, a_coverer], "asura_field")
-	check(a_coverer["hp"] == 5 and a_mate["hp"] == 20 and a_mate["covered_by"] == null and a_ber["hp"] == 1, "修羅場掩護攔截傷害、掩護消耗")
+	check(a_coverer["hp"] == 50 and a_mate["hp"] == 200 and a_mate["covered_by"] == null and a_ber["hp"] == 1, "修羅場掩護攔截傷害、掩護消耗")
 	# 結算順序傷害→降至1→反擊：反擊可打死只剩1HP的施放者
-	a_ber["hp"] = 28; a_ber["mp"] = 50; a_e1["hp"] = 20; a_e1["pos"] = Vector2i(5, 3); a_e1["passives"] = ["passive_counter"]
+	a_ber["hp"] = 280; a_ber["mp"] = 500; a_e1["hp"] = 200; a_e1["pos"] = Vector2i(5, 3); a_e1["passives"] = ["passive_counter"]
 	Rules.apply_skill(wmap2, a_ber, a_ber, [a_ber, a_e1], "asura_field")
-	check(a_e1["hp"] == 5 and a_ber["hp"] == 0, "修羅場降至1後被反擊打死（不特例保護）")
+	check(a_e1["hp"] == 50 and a_ber["hp"] == 0, "修羅場降至1後被反擊打死（不特例保護）")
 	a_e1["passives"] = []
 	# 破甲斬：中傷害+3、防禦-4持續2回合、刷新不疊加、到期恢復
-	var s_swd := {"name": "劍士", "team": "ally", "pos": Vector2i(3, 3), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	var s_tank := a_e1.duplicate(); s_tank["pos"] = Vector2i(4, 3); s_tank["hp"] = 34; s_tank["max_hp"] = 34; s_tank["def"] = 9
+	var s_swd := {"name": "劍士", "team": "ally", "pos": Vector2i(3, 3), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var s_tank := a_e1.duplicate(); s_tank["pos"] = Vector2i(4, 3); s_tank["hp"] = 340; s_tank["max_hp"] = 340; s_tank["def"] = 90
 	Rules.apply_skill(wmap2, s_swd, s_tank, [s_swd, s_tank], "armor_break")
-	check(s_tank["hp"] == 29 and s_swd["mp"] == 20, "破甲斬中傷害（普通+3）、扣MP10")
-	check(Rules.def_down_amount(s_tank) == 4 and int(s_tank["def_down_turns"]) == 2 and Rules.defense_total(wmap2, s_tank) == 5 and Rules.damage(wmap2, s_swd, s_tank) == 6, "破甲防禦-4計入防禦總值")
+	check(s_tank["hp"] == 290 and s_swd["mp"] == 200, "破甲斬中傷害（普通+3）、扣MP100")
+	check(Rules.def_down_amount(s_tank) == 40 and int(s_tank["def_down_turns"]) == 2 and Rules.defense_total(wmap2, s_tank) == 50 and Rules.damage(wmap2, s_swd, s_tank) == 60, "破甲防禦-4計入防禦總值")
 	Rules.tick_statuses([s_tank])
-	check(int(s_tank["def_down_turns"]) == 1 and Rules.defense_total(wmap2, s_tank) == 5, "破甲持續遞減、剩1回合仍生效")
+	check(int(s_tank["def_down_turns"]) == 1 and Rules.defense_total(wmap2, s_tank) == 50, "破甲持續遞減、剩1回合仍生效")
 	Rules.apply_skill(wmap2, s_swd, s_tank, [s_swd, s_tank], "armor_break")
-	check(Rules.def_down_amount(s_tank) == 4 and int(s_tank["def_down_turns"]) == 2, "破甲重複施加只刷新持續、不疊加")
+	check(Rules.def_down_amount(s_tank) == 40 and int(s_tank["def_down_turns"]) == 2, "破甲重複施加只刷新持續、不疊加")
 	Rules.tick_statuses([s_tank]); Rules.tick_statuses([s_tank])
-	check(int(s_tank["def_down_turns"]) == 0 and Rules.def_down_amount(s_tank) == 0 and Rules.defense_total(wmap2, s_tank) == 9, "破甲2回合後結束、防禦恢復")
-	var s_low := a_e1.duplicate(); s_low["def"] = 2
+	check(int(s_tank["def_down_turns"]) == 0 and Rules.def_down_amount(s_tank) == 0 and Rules.defense_total(wmap2, s_tank) == 90, "破甲2回合後結束、防禦恢復")
+	var s_low := a_e1.duplicate(); s_low["def"] = 20
 	Rules.apply_def_down(s_low)
 	check(Rules.defense_total(wmap2, s_low) == 0, "破甲後防禦總值不低於0")
 	var armor_bad := Rules.apply_skill(wmap2, s_swd, a_ally, [s_swd, a_ally], "armor_break")
-	check(armor_bad["effects"].is_empty() and s_swd["mp"] == 10, "破甲斬選隊友不合法、不扣MP")
+	check(armor_bad["effects"].is_empty() and s_swd["mp"] == 100, "破甲斬選隊友不合法、不扣MP")
 	# 掩護攔截：傷害由掩護者承受，破甲仍在原目標
-	var s_coverer := a_e1.duplicate(); s_coverer["pos"] = Vector2i(4, 2); s_coverer["hp"] = 20
-	s_tank["hp"] = 34; s_tank["covered_by"] = s_coverer
+	var s_coverer := a_e1.duplicate(); s_coverer["pos"] = Vector2i(4, 2); s_coverer["hp"] = 200
+	s_tank["hp"] = 340; s_tank["covered_by"] = s_coverer
 	Rules.apply_skill(wmap2, s_swd, s_tank, [s_swd, s_tank, s_coverer], "armor_break")
-	check(s_coverer["hp"] == 15 and s_tank["hp"] == 34 and Rules.is_def_down(s_tank), "破甲斬掩護攔截傷害、破甲仍作用於原目標")
+	check(s_coverer["hp"] == 150 and s_tank["hp"] == 340 and Rules.is_def_down(s_tank), "破甲斬掩護攔截傷害、破甲仍作用於原目標")
 	# 燕返：中傷害+3、交換位置；打死不交換、不動如山免疫交換、掩護仍與原目標交換
-	var y_swd := s_swd.duplicate(); y_swd["mp"] = 30
-	var y_foe := a_e1.duplicate(); y_foe["pos"] = Vector2i(4, 3); y_foe["hp"] = 20
+	var y_swd := s_swd.duplicate(); y_swd["mp"] = 300
+	var y_foe := a_e1.duplicate(); y_foe["pos"] = Vector2i(4, 3); y_foe["hp"] = 200
 	Rules.apply_skill(wmap2, y_swd, y_foe, [y_swd, y_foe], "swallow_return")
-	check(y_foe["hp"] == 10 and y_swd["pos"] == Vector2i(4, 3) and y_foe["pos"] == Vector2i(3, 3) and y_swd["mp"] == 16, "燕返中傷害（普通+3）並與目標交換位置、扣MP14")
-	y_swd["pos"] = Vector2i(3, 3); y_foe["pos"] = Vector2i(4, 3); y_foe["hp"] = 10; y_swd["mp"] = 30
+	check(y_foe["hp"] == 100 and y_swd["pos"] == Vector2i(4, 3) and y_foe["pos"] == Vector2i(3, 3) and y_swd["mp"] == 160, "燕返中傷害（普通+3）並與目標交換位置、扣MP140")
+	y_swd["pos"] = Vector2i(3, 3); y_foe["pos"] = Vector2i(4, 3); y_foe["hp"] = 100; y_swd["mp"] = 300
 	Rules.apply_skill(wmap2, y_swd, y_foe, [y_swd, y_foe], "swallow_return")
 	check(y_foe["hp"] == 0 and y_swd["pos"] == Vector2i(3, 3), "燕返打死目標不交換（避免免費位移）")
-	y_foe["hp"] = 20; y_foe["immovable_turns"] = 2; y_swd["mp"] = 30
+	y_foe["hp"] = 200; y_foe["immovable_turns"] = 2; y_swd["mp"] = 300
 	Rules.apply_skill(wmap2, y_swd, y_foe, [y_swd, y_foe], "swallow_return")
-	check(y_foe["hp"] == 15 and y_swd["pos"] == Vector2i(3, 3) and y_foe["pos"] == Vector2i(4, 3), "燕返不動如山免疫交換、只吃傷害（防禦+6後傷害5，含保底）")
+	check(y_foe["hp"] == 159 and y_swd["pos"] == Vector2i(3, 3) and y_foe["pos"] == Vector2i(4, 3), "燕返不動如山免疫交換、只吃傷害（防禦+6後傷害5，含保底）")
 	y_foe["immovable_turns"] = 0
 	var swallow_bad := Rules.apply_skill(wmap2, y_swd, a_ally, [y_swd, a_ally], "swallow_return")
-	check(swallow_bad["effects"].is_empty() and y_swd["mp"] == 16, "燕返選隊友不合法、不扣MP")
-	var y_coverer := a_e1.duplicate(); y_coverer["pos"] = Vector2i(4, 2); y_coverer["hp"] = 20
-	y_foe["hp"] = 20; y_foe["covered_by"] = y_coverer; y_swd["mp"] = 30
+	check(swallow_bad["effects"].is_empty() and y_swd["mp"] == 160, "燕返選隊友不合法、不扣MP")
+	var y_coverer := a_e1.duplicate(); y_coverer["pos"] = Vector2i(4, 2); y_coverer["hp"] = 200
+	y_foe["hp"] = 200; y_foe["covered_by"] = y_coverer; y_swd["mp"] = 300
 	Rules.apply_skill(wmap2, y_swd, y_foe, [y_swd, y_foe, y_coverer], "swallow_return")
-	check(y_coverer["hp"] == 10 and y_foe["hp"] == 20 and y_swd["pos"] == Vector2i(4, 3) and y_foe["pos"] == Vector2i(3, 3) and y_coverer["pos"] == Vector2i(4, 2), "燕返掩護攔截傷害、仍與原目標交換")
+	check(y_coverer["hp"] == 100 and y_foe["hp"] == 200 and y_swd["pos"] == Vector2i(4, 3) and y_foe["pos"] == Vector2i(3, 3) and y_coverer["pos"] == Vector2i(4, 2), "燕返掩護攔截傷害、仍與原目標交換")
 	# 交換後反擊：仍相鄰，反擊照常結算
-	y_swd["pos"] = Vector2i(3, 3); y_swd["hp"] = 26; y_swd["mp"] = 30
-	y_foe["pos"] = Vector2i(4, 3); y_foe["hp"] = 20; y_foe["covered_by"] = null; y_foe["passives"] = ["passive_counter"]
+	y_swd["pos"] = Vector2i(3, 3); y_swd["hp"] = 260; y_swd["mp"] = 300
+	y_foe["pos"] = Vector2i(4, 3); y_foe["hp"] = 200; y_foe["covered_by"] = null; y_foe["passives"] = ["passive_counter"]
 	Rules.apply_skill(wmap2, y_swd, y_foe, [y_swd, y_foe], "swallow_return")
-	check(y_swd["pos"] == Vector2i(4, 3) and y_swd["hp"] == 24, "燕返交換後目標反擊照常結算")
+	check(y_swd["pos"] == Vector2i(4, 3) and y_swd["hp"] == 245, "燕返交換後目標反擊照常結算")
 	y_foe["passives"] = []
 	# 敵AI：修羅場淨收益／破甲高防與斬殺／燕返斬殺與拉後排
-	var ai_ber3 := {"name": "敵狂戰", "team": "enemy", "pos": Vector2i(4, 3), "hp": 14, "max_hp": 28, "mp": 50, "max_mp": 50, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["asura_field"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	var ai_h5 := a_e1.duplicate(); ai_h5["team"] = "ally"; ai_h5["pos"] = Vector2i(5, 3); ai_h5["hp"] = 20
+	var ai_ber3 := {"name": "敵狂戰", "team": "enemy", "pos": Vector2i(4, 3), "hp": 140, "max_hp": 280, "mp": 500, "max_mp": 500, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["asura_field"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var ai_h5 := a_e1.duplicate(); ai_h5["team"] = "ally"; ai_h5["pos"] = Vector2i(5, 3); ai_h5["hp"] = 200
 	var ai_h6 := ai_h5.duplicate(); ai_h6["pos"] = Vector2i(4, 2)
 	check(Rules.enemy_skill_decide(wmap2, ai_ber3, [ai_ber3, ai_h5, ai_h6]).get("skill", "") == "asura_field", "敵AI修羅場十字內兩名敵人且淨收益明顯時使用")
-	ai_ber3["hp"] = 28
+	ai_ber3["hp"] = 280
 	check(Rules.enemy_skill_decide(wmap2, ai_ber3, [ai_ber3, ai_h5, ai_h6]).is_empty(), "敵AI滿血修羅場代價過高不用")
-	ai_ber3["hp"] = 14
-	var ai_mate2 := a_e1.duplicate(); ai_mate2["pos"] = Vector2i(2, 3); ai_mate2["hp"] = 10
+	ai_ber3["hp"] = 140
+	var ai_mate2 := a_e1.duplicate(); ai_mate2["pos"] = Vector2i(2, 3); ai_mate2["hp"] = 100
 	check(Rules.enemy_skill_decide(wmap2, ai_ber3, [ai_ber3, ai_h5, ai_h6, ai_mate2]).is_empty(), "敵AI修羅場會打死隊友時不用")
 	ai_h5["passives"] = ["passive_counter"]
 	check(Rules.enemy_skill_decide(wmap2, ai_ber3, [ai_ber3, ai_h5, ai_h6]).is_empty(), "敵AI修羅場降至1會被反擊打死時不用")
-	ai_h5["passives"] = []; ai_h5["hp"] = 10
+	ai_h5["passives"] = []; ai_h5["hp"] = 100
 	check(Rules.enemy_skill_decide(wmap2, ai_ber3, [ai_ber3, ai_h5]).get("skill", "") == "asura_field", "敵AI修羅場能擊殺且淨收益明顯時使用")
-	var ai_swd := {"name": "敵劍士", "team": "enemy", "pos": Vector2i(3, 3), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["armor_break"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
-	var ai_tank2 := ai_h5.duplicate(); ai_tank2["pos"] = Vector2i(4, 3); ai_tank2["hp"] = 34; ai_tank2["max_hp"] = 34; ai_tank2["def"] = 9
+	var ai_swd := {"name": "敵劍士", "team": "enemy", "pos": Vector2i(3, 3), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["armor_break"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0}
+	var ai_tank2 := ai_h5.duplicate(); ai_tank2["pos"] = Vector2i(4, 3); ai_tank2["hp"] = 340; ai_tank2["max_hp"] = 340; ai_tank2["def"] = 90
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).get("skill", "") == "armor_break", "敵AI破甲斬打相鄰高防敵人")
 	Rules.apply_def_down(ai_tank2)
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).is_empty(), "敵AI目標已破甲不重複施放")
-	ai_tank2["def_down_turns"] = 0; ai_tank2["def_down_amount"] = 0; ai_tank2["def"] = 3; ai_tank2["hp"] = 20
+	ai_tank2["def_down_turns"] = 0; ai_tank2["def_down_amount"] = 0; ai_tank2["def"] = 30; ai_tank2["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).is_empty(), "敵AI破甲斬不打低防敵人（留MP普通攻擊）")
-	ai_tank2["hp"] = 10
+	ai_tank2["hp"] = 100
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).get("skill", "") == "armor_break", "敵AI破甲斬能斬殺普通攻擊殺不掉的目標")
-	ai_swd["skills"] = ["swallow_return"]; ai_tank2["def"] = 4; ai_tank2["hp"] = 9
+	ai_swd["skills"] = ["swallow_return"]; ai_tank2["def"] = 40; ai_tank2["hp"] = 90
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).get("skill", "") == "swallow_return", "敵AI燕返能斬殺普通攻擊殺不掉的目標")
-	ai_tank2["hp"] = 20
+	ai_tank2["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).is_empty(), "敵AI燕返不亂換位打近戰敵人")
-	ai_tank2["healer"] = true; ai_tank2["max_range"] = 2; ai_tank2["def"] = 3
+	ai_tank2["healer"] = true; ai_tank2["max_range"] = 2; ai_tank2["def"] = 30
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2]).get("skill", "") == "swallow_return", "敵AI燕返拉治療／遠攻目標換位")
-	var ai_guard1 := ai_h5.duplicate(); ai_guard1["pos"] = Vector2i(5, 3); ai_guard1["hp"] = 20
-	var ai_guard2 := ai_h5.duplicate(); ai_guard2["pos"] = Vector2i(4, 2); ai_guard2["hp"] = 20
+	var ai_guard1 := ai_h5.duplicate(); ai_guard1["pos"] = Vector2i(5, 3); ai_guard1["hp"] = 200
+	var ai_guard2 := ai_h5.duplicate(); ai_guard2["pos"] = Vector2i(4, 2); ai_guard2["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_swd, [ai_swd, ai_tank2, ai_guard1, ai_guard2]).is_empty(), "敵AI燕返換位後被圍不用（不送死）")
 	check(Data.skill_by_id("狂戰_7")["implemented"] == "asura_field" and Data.skill_by_id("劍士_3")["implemented"] == "armor_break" and Data.skill_by_id("劍士_4")["implemented"] == "swallow_return", "修羅場／破甲斬／燕返已接整裝實作對照")
 
 	# ---- 疾風連斬（劍士5）／劍氣（劍士6）／連珠箭（弓手4）----
-	var gc_swd := { "name": "劍士", "team": "ally", "pos": Vector2i(3, 3), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0 }
-	var gc_e1 := a_e1.duplicate(); gc_e1["pos"] = Vector2i(4, 3); gc_e1["hp"] = 20
-	var gc_e2 := a_e1.duplicate(); gc_e2["pos"] = Vector2i(3, 2); gc_e2["hp"] = 20
+	var gc_swd := { "name": "劍士", "team": "ally", "pos": Vector2i(3, 3), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0 }
+	var gc_e1 := a_e1.duplicate(); gc_e1["pos"] = Vector2i(4, 3); gc_e1["hp"] = 200
+	var gc_e2 := a_e1.duplicate(); gc_e2["pos"] = Vector2i(3, 2); gc_e2["hp"] = 200
 	# 疾風連斬同目標兩擊：各低傷害（普通7-3=4）
 	Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1, gc_e2], "gale_combo", null, -1, gc_e1["pos"])
-	check(gc_e1["hp"] == 12 and gc_e2["hp"] == 20 and gc_swd["mp"] == 11, "疾風連斬同目標兩擊各低傷害、扣MP19")
+	check(gc_e1["hp"] == 120 and gc_e2["hp"] == 200 and gc_swd["mp"] == 110, "疾風連斬同目標兩擊各低傷害、扣MP190")
 	# 第二擊換相鄰目標
-	gc_swd["mp"] = 30; gc_e1["hp"] = 20
+	gc_swd["mp"] = 300; gc_e1["hp"] = 200
 	Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1, gc_e2], "gale_combo", null, -1, gc_e2["pos"])
-	check(gc_e1["hp"] == 16 and gc_e2["hp"] == 16, "疾風連斬第二擊可換相鄰目標")
+	check(gc_e1["hp"] == 160 and gc_e2["hp"] == 160, "疾風連斬第二擊可換相鄰目標")
 	# 第一擊打死同目標，第二擊落空不改打別人
-	gc_swd["mp"] = 30; gc_e1["hp"] = 4; gc_e2["hp"] = 20
+	gc_swd["mp"] = 300; gc_e1["hp"] = 40; gc_e2["hp"] = 200
 	Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1, gc_e2], "gale_combo", null, -1, gc_e1["pos"])
-	check(gc_e1["hp"] == 0 and gc_e2["hp"] == 20, "疾風連斬第一擊打死同目標、第二擊落空")
+	check(gc_e1["hp"] == 0 and gc_e2["hp"] == 200, "疾風連斬第一擊打死同目標、第二擊落空")
 	# 掩護逐擊消耗：第一擊掩護者承受，第二擊打回原目標
-	gc_swd["mp"] = 30; gc_e1["hp"] = 20
-	var gc_coverer := a_e1.duplicate(); gc_coverer["pos"] = Vector2i(4, 2); gc_coverer["hp"] = 20
+	gc_swd["mp"] = 300; gc_e1["hp"] = 200
+	var gc_coverer := a_e1.duplicate(); gc_coverer["pos"] = Vector2i(4, 2); gc_coverer["hp"] = 200
 	gc_e1["covered_by"] = gc_coverer
 	Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1, gc_coverer], "gale_combo", null, -1, gc_e1["pos"])
-	check(gc_coverer["hp"] == 16 and gc_e1["hp"] == 16 and gc_e1["covered_by"] == null, "疾風連斬掩護只攔第一擊、第二擊打回原目標")
+	check(gc_coverer["hp"] == 160 and gc_e1["hp"] == 160 and gc_e1["covered_by"] == null, "疾風連斬掩護只攔第一擊、第二擊打回原目標")
 	# 不合法第二目標（隊友／射程外／未選）不扣MP
-	var gc_far := a_e1.duplicate(); gc_far["pos"] = Vector2i(5, 3); gc_far["hp"] = 20
+	var gc_far := a_e1.duplicate(); gc_far["pos"] = Vector2i(5, 3); gc_far["hp"] = 200
 	var gale_bad := Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1, a_ally], "gale_combo", null, -1, a_ally["pos"])
-	check(gale_bad["effects"].is_empty() and gc_swd["mp"] == 11, "疾風連斬第二擊選隊友不合法、不扣MP")
+	check(gale_bad["effects"].is_empty() and gc_swd["mp"] == 110, "疾風連斬第二擊選隊友不合法、不扣MP")
 	gale_bad = Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1, gc_far], "gale_combo", null, -1, gc_far["pos"])
-	check(gale_bad["effects"].is_empty() and gc_swd["mp"] == 11, "疾風連斬第二擊射程外不合法、不扣MP")
+	check(gale_bad["effects"].is_empty() and gc_swd["mp"] == 110, "疾風連斬第二擊射程外不合法、不扣MP")
 	gale_bad = Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1], "gale_combo")
-	check(gale_bad["effects"].is_empty() and gc_swd["mp"] == 11, "疾風連斬未選第二目標不合法、不扣MP")
+	check(gale_bad["effects"].is_empty() and gc_swd["mp"] == 110, "疾風連斬未選第二目標不合法、不扣MP")
 	# 暴擊一次判定兩擊同判；反擊只結算一次
-	gc_swd["mp"] = 30; gc_swd["hp"] = 26; gc_e1["hp"] = 20; gc_e1["passives"] = ["passive_counter"]
+	gc_swd["mp"] = 300; gc_swd["hp"] = 260; gc_e1["hp"] = 200; gc_e1["passives"] = ["passive_counter"]
 	Rules.apply_skill(wmap2, gc_swd, gc_e1, [gc_swd, gc_e1], "gale_combo", null, 1, gc_e1["pos"])
-	check(gc_e1["hp"] == 8 and gc_swd["hp"] == 24, "疾風連斬暴擊兩擊同判（4→6）、反擊只結算一次")
+	check(gc_e1["hp"] == 80 and gc_swd["hp"] == 245, "疾風連斬暴擊兩擊同判（4→6）、反擊只結算一次")
 	gc_e1["passives"] = []
 	# 劍氣：直線4穿透不分敵我、距離遞減（d1普通7、每遠1格-2）
-	var wv_swd := gc_swd.duplicate(); wv_swd["pos"] = Vector2i(1, 3); wv_swd["mp"] = 30; wv_swd["hp"] = 26
-	var wv_e1 := a_e1.duplicate(); wv_e1["pos"] = Vector2i(2, 3); wv_e1["hp"] = 20
-	var wv_ally := a_e1.duplicate(); wv_ally["team"] = "ally"; wv_ally["pos"] = Vector2i(3, 3); wv_ally["hp"] = 20; wv_ally["def"] = 5
-	var wv_e2 := a_e1.duplicate(); wv_e2["pos"] = Vector2i(4, 3); wv_e2["hp"] = 20
-	var wv_e3 := a_e1.duplicate(); wv_e3["pos"] = Vector2i(5, 3); wv_e3["hp"] = 20
-	var wv_e4 := a_e1.duplicate(); wv_e4["pos"] = Vector2i(6, 3); wv_e4["hp"] = 20
-	var wv_north := a_e1.duplicate(); wv_north["pos"] = Vector2i(1, 2); wv_north["hp"] = 20
+	var wv_swd := gc_swd.duplicate(); wv_swd["pos"] = Vector2i(1, 3); wv_swd["mp"] = 300; wv_swd["hp"] = 260
+	var wv_e1 := a_e1.duplicate(); wv_e1["pos"] = Vector2i(2, 3); wv_e1["hp"] = 200
+	var wv_ally := a_e1.duplicate(); wv_ally["team"] = "ally"; wv_ally["pos"] = Vector2i(3, 3); wv_ally["hp"] = 200; wv_ally["def"] = 50
+	var wv_e2 := a_e1.duplicate(); wv_e2["pos"] = Vector2i(4, 3); wv_e2["hp"] = 200
+	var wv_e3 := a_e1.duplicate(); wv_e3["pos"] = Vector2i(5, 3); wv_e3["hp"] = 200
+	var wv_e4 := a_e1.duplicate(); wv_e4["pos"] = Vector2i(6, 3); wv_e4["hp"] = 200
+	var wv_north := a_e1.duplicate(); wv_north["pos"] = Vector2i(1, 2); wv_north["hp"] = 200
 	var wave_units := [wv_swd, wv_e1, wv_ally, wv_e2, wv_e3, wv_e4, wv_north]
 	var wave_tiles := Rules.skill_tiles(wmap2, wv_swd, "sword_wave", wave_units)
 	check(Vector2i(5, 3) in wave_tiles and Vector2i(6, 3) not in wave_tiles and Vector2i(2, 2) not in wave_tiles, "劍氣直線4格、不含斜角與5格外")
 	check(wv_ally in Rules.skill_targets(wmap2, wv_swd, wave_units, "sword_wave"), "劍氣隊友列入紅框警示（不分敵我）")
 	Rules.apply_skill(wmap2, wv_swd, wv_swd, wave_units, "sword_wave", null, -1, Vector2i(4, 3))
-	check(wv_e1["hp"] == 13 and wv_ally["hp"] == 16 and wv_e2["hp"] == 17 and wv_e3["hp"] == 19 and wv_e4["hp"] == 20 and wv_north["hp"] == 20 and wv_swd["mp"] == 4, "劍氣穿透不分敵我、距離越遠傷害越低、扣MP26")
+	check(wv_e1["hp"] == 130 and wv_ally["hp"] == 160 and wv_e2["hp"] == 170 and wv_e3["hp"] == 190 and wv_e4["hp"] == 200 and wv_north["hp"] == 200 and wv_swd["mp"] == 40, "劍氣穿透不分敵我、距離越遠傷害越低、扣MP260")
 	# 城牆阻擋劍氣：牆後單位不打、牆格不在範圍
 	var wave_walls := {Vector2i(3, 3): {"team": "enemy", "turns": 2}}
-	wv_e1["hp"] = 20; wv_e2["hp"] = 20; wv_swd["mp"] = 30
+	wv_e1["hp"] = 200; wv_e2["hp"] = 200; wv_swd["mp"] = 300
 	check(Vector2i(3, 3) not in Rules.skill_tiles(wmap2, wv_swd, "sword_wave", wave_units, wave_walls) and Vector2i(4, 3) not in Rules.skill_tiles(wmap2, wv_swd, "sword_wave", wave_units, wave_walls), "劍氣範圍被城牆截斷")
 	Rules.apply_skill(wmap2, wv_swd, wv_swd, [wv_swd, wv_e1, wv_e2], "sword_wave", null, -1, Vector2i(2, 3), wave_walls)
-	check(wv_e1["hp"] == 13 and wv_e2["hp"] == 20, "劍氣被城牆阻擋、牆後不打")
+	check(wv_e1["hp"] == 130 and wv_e2["hp"] == 200, "劍氣被城牆阻擋、牆後不打")
 	# 方向不合法（斜向／線上無單位）不扣MP
 	var wave_bad := Rules.apply_skill(wmap2, wv_swd, wv_swd, wave_units, "sword_wave", null, -1, Vector2i(2, 2))
-	check(wave_bad["effects"].is_empty() and wv_swd["mp"] == 4, "劍氣斜向不合法、不扣MP")
+	check(wave_bad["effects"].is_empty() and wv_swd["mp"] == 40, "劍氣斜向不合法、不扣MP")
 	wave_bad = Rules.apply_skill(wmap2, wv_swd, wv_swd, [wv_swd, wv_e1], "sword_wave", null, -1, Vector2i(1, 0))
-	check(wave_bad["effects"].is_empty() and wv_swd["mp"] == 4, "劍氣線上無單位不合法、不扣MP")
+	check(wave_bad["effects"].is_empty() and wv_swd["mp"] == 40, "劍氣線上無單位不合法、不扣MP")
 	# 線上掩護：第一位被掩護、掩護者在線上第二位，兩擊都打在掩護者
-	wv_swd["mp"] = 30; wv_e1["hp"] = 20
-	var wv_coverer := a_e1.duplicate(); wv_coverer["pos"] = Vector2i(3, 3); wv_coverer["hp"] = 20
+	wv_swd["mp"] = 300; wv_e1["hp"] = 200
+	var wv_coverer := a_e1.duplicate(); wv_coverer["pos"] = Vector2i(3, 3); wv_coverer["hp"] = 200
 	wv_e1["covered_by"] = wv_coverer
 	Rules.apply_skill(wmap2, wv_swd, wv_swd, [wv_swd, wv_e1, wv_coverer], "sword_wave", null, -1, Vector2i(3, 3))
-	check(wv_e1["hp"] == 20 and wv_coverer["hp"] == 8, "劍氣掩護攔截第一擊、掩護者線上再吃第二擊")
+	check(wv_e1["hp"] == 200 and wv_coverer["hp"] == 80, "劍氣掩護攔截第一擊、掩護者線上再吃第二擊")
 	wv_e1["covered_by"] = null
 	# 連珠箭：同目標兩箭／分射、射程2-3、鷹眼透鏡、城牆阻擋
-	var d_arc := { "name": "弓手", "team": "ally", "pos": Vector2i(1, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0 }
-	var d_e1 := a_e1.duplicate(); d_e1["pos"] = Vector2i(3, 3); d_e1["hp"] = 20
-	var d_e2 := a_e1.duplicate(); d_e2["pos"] = Vector2i(1, 1); d_e2["hp"] = 20
+	var d_arc := { "name": "弓手", "team": "ally", "pos": Vector2i(1, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0 }
+	var d_e1 := a_e1.duplicate(); d_e1["pos"] = Vector2i(3, 3); d_e1["hp"] = 200
+	var d_e2 := a_e1.duplicate(); d_e2["pos"] = Vector2i(1, 1); d_e2["hp"] = 200
 	Rules.apply_skill(wmap2, d_arc, d_e1, [d_arc, d_e1, d_e2], "double_arrow", null, -1, d_e1["pos"])
-	check(d_e1["hp"] == 14 and d_e2["hp"] == 20 and d_arc["mp"] == 13, "連珠箭同目標兩箭各低傷害、扣MP11")
-	d_arc["mp"] = 24; d_e1["hp"] = 20
+	check(d_e1["hp"] == 140 and d_e2["hp"] == 200 and d_arc["mp"] == 130, "連珠箭同目標兩箭各低傷害、扣MP110")
+	d_arc["mp"] = 240; d_e1["hp"] = 200
 	Rules.apply_skill(wmap2, d_arc, d_e1, [d_arc, d_e1, d_e2], "double_arrow", null, -1, d_e2["pos"])
-	check(d_e1["hp"] == 17 and d_e2["hp"] == 17, "連珠箭可分射兩個目標")
-	var d_near := a_e1.duplicate(); d_near["pos"] = Vector2i(2, 3); d_near["hp"] = 20
-	var d_far := a_e1.duplicate(); d_far["pos"] = Vector2i(5, 3); d_far["hp"] = 20
+	check(d_e1["hp"] == 170 and d_e2["hp"] == 170, "連珠箭可分射兩個目標")
+	var d_near := a_e1.duplicate(); d_near["pos"] = Vector2i(2, 3); d_near["hp"] = 200
+	var d_far := a_e1.duplicate(); d_far["pos"] = Vector2i(5, 3); d_far["hp"] = 200
 	var d_targets := Rules.skill_targets(wmap2, d_arc, [d_arc, d_e1, d_near, d_far], "double_arrow")
 	check(d_e1 in d_targets and d_near not in d_targets and d_far not in d_targets, "連珠箭射程2-3、貼身與4格外不可選")
 	d_arc["items"] = ["eagle_eye_lens"]
@@ -1191,157 +1191,157 @@ func _init() -> void:
 	check(d_near in d_targets and d_far in d_targets, "鷹眼透鏡連珠箭射程1-4")
 	d_arc["items"] = []
 	var d_walls := {Vector2i(2, 3): {"team": "enemy", "turns": 2}}
-	var d_diag := a_e1.duplicate(); d_diag["pos"] = Vector2i(2, 2); d_diag["hp"] = 20
+	var d_diag := a_e1.duplicate(); d_diag["pos"] = Vector2i(2, 2); d_diag["hp"] = 200
 	d_targets = Rules.skill_targets(wmap2, d_arc, [d_arc, d_e1, d_diag], "double_arrow", d_walls)
 	check(d_e1 not in d_targets and d_diag in d_targets, "連珠箭直線被城牆阻擋、斜向不受影響")
 	var double_bad := Rules.apply_skill(wmap2, d_arc, d_e1, [d_arc, d_e1, d_far], "double_arrow", null, -1, d_far["pos"])
-	check(double_bad["effects"].is_empty() and d_arc["mp"] == 13, "連珠箭第二箭射程外不合法、不扣MP")
+	check(double_bad["effects"].is_empty() and d_arc["mp"] == 130, "連珠箭第二箭射程外不合法、不扣MP")
 	# 敵AI：疾風連斬分打兩名／兩擊斬殺、單目標殺不掉不用；劍氣直線兩名／遠距斬殺／不誤殺隊友；連珠箭分射
-	var ai_gale := ai_swd.duplicate(); ai_gale["skills"] = ["gale_combo"]; ai_gale["mp"] = 30
-	var ai_h7 := ai_h5.duplicate(); ai_h7["pos"] = Vector2i(4, 3); ai_h7["hp"] = 20; ai_h7["def"] = 4
-	var ai_h8 := ai_h5.duplicate(); ai_h8["pos"] = Vector2i(3, 2); ai_h8["hp"] = 20; ai_h8["def"] = 4
+	var ai_gale := ai_swd.duplicate(); ai_gale["skills"] = ["gale_combo"]; ai_gale["mp"] = 300
+	var ai_h7 := ai_h5.duplicate(); ai_h7["pos"] = Vector2i(4, 3); ai_h7["hp"] = 200; ai_h7["def"] = 40
+	var ai_h8 := ai_h5.duplicate(); ai_h8["pos"] = Vector2i(3, 2); ai_h8["hp"] = 200; ai_h8["def"] = 40
 	check(Rules.enemy_skill_decide(wmap2, ai_gale, [ai_gale, ai_h7, ai_h8]).get("skill", "") == "gale_combo", "敵AI疾風連斬分打兩名相鄰敵人")
 	check(Rules.enemy_skill_decide(wmap2, ai_gale, [ai_gale, ai_h7]).is_empty(), "敵AI疾風連斬單目標兩擊殺不掉不用（留MP）")
-	ai_h7["hp"] = 8
+	ai_h7["hp"] = 80
 	check(Rules.enemy_skill_decide(wmap2, ai_gale, [ai_gale, ai_h7]).get("skill", "") == "gale_combo", "敵AI疾風連斬兩擊能斬殺普通攻擊殺不掉的目標")
-	var ai_wave := ai_swd.duplicate(); ai_wave["pos"] = Vector2i(1, 3); ai_wave["skills"] = ["sword_wave"]; ai_wave["mp"] = 30
-	var ai_h9 := ai_h5.duplicate(); ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 20; ai_h9["def"] = 4
-	var ai_h10 := ai_h5.duplicate(); ai_h10["pos"] = Vector2i(4, 3); ai_h10["hp"] = 20; ai_h10["def"] = 4
+	var ai_wave := ai_swd.duplicate(); ai_wave["pos"] = Vector2i(1, 3); ai_wave["skills"] = ["sword_wave"]; ai_wave["mp"] = 300
+	var ai_h9 := ai_h5.duplicate(); ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 200; ai_h9["def"] = 40
+	var ai_h10 := ai_h5.duplicate(); ai_h10["pos"] = Vector2i(4, 3); ai_h10["hp"] = 200; ai_h10["def"] = 40
 	var wave_decide := Rules.enemy_skill_decide(wmap2, ai_wave, [ai_wave, ai_h9, ai_h10])
 	check(wave_decide.get("skill", "") == "sword_wave" and wave_decide.get("target_pos", Vector2i.ZERO) == Vector2i(2, 3), "敵AI劍氣朝直線兩名敵人施放")
-	var ai_mate3 := a_e1.duplicate(); ai_mate3["pos"] = Vector2i(2, 3); ai_mate3["hp"] = 3
+	var ai_mate3 := a_e1.duplicate(); ai_mate3["pos"] = Vector2i(2, 3); ai_mate3["hp"] = 30
 	check(Rules.enemy_skill_decide(wmap2, ai_wave, [ai_wave, ai_h9, ai_h10, ai_mate3]).is_empty(), "敵AI劍氣會打死線上隊友時不用")
-	ai_h9["pos"] = Vector2i(4, 3); ai_h9["hp"] = 3
+	ai_h9["pos"] = Vector2i(4, 3); ai_h9["hp"] = 30
 	check(Rules.enemy_skill_decide(wmap2, ai_wave, [ai_wave, ai_h9]).get("skill", "") == "sword_wave", "敵AI劍氣遠距斬殺")
-	var ai_arc := { "name": "敵弓手", "team": "enemy", "pos": Vector2i(1, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "skills": ["double_arrow"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0 }
-	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 20
-	var ai_h11 := ai_h5.duplicate(); ai_h11["pos"] = Vector2i(1, 1); ai_h11["hp"] = 20; ai_h11["def"] = 4
+	var ai_arc := { "name": "敵弓手", "team": "enemy", "pos": Vector2i(1, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "passives": [], "items": [], "skills": ["double_arrow"], "slow": 0, "taunted_by": null, "covered_by": null, "immovable_turns": 0, "blood_rage_turns": 0 }
+	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 200
+	var ai_h11 := ai_h5.duplicate(); ai_h11["pos"] = Vector2i(1, 1); ai_h11["hp"] = 200; ai_h11["def"] = 40
 	check(Rules.enemy_skill_decide(wmap2, ai_arc, [ai_arc, ai_h9, ai_h11]).get("skill", "") == "double_arrow", "敵AI連珠箭分射兩名敵人")
 	check(Rules.enemy_skill_decide(wmap2, ai_arc, [ai_arc, ai_h9]).is_empty(), "敵AI連珠箭單目標兩箭殺不掉不用（留MP）")
 	check(Data.skill_by_id("劍士_5")["implemented"] == "gale_combo" and Data.skill_by_id("劍士_6")["implemented"] == "sword_wave" and Data.skill_by_id("弓手_4")["implemented"] == "double_arrow", "疾風連斬／劍氣／連珠箭已接整裝實作對照")
 
 	# ---- 爆裂箭（弓手5）／貫穿箭（弓手6）----
-	var bl_arc := d_arc.duplicate(); bl_arc["mp"] = 24; bl_arc["hp"] = 20
+	var bl_arc := d_arc.duplicate(); bl_arc["mp"] = 240; bl_arc["hp"] = 200
 	var bl_tiles := Rules.skill_tiles(wmap2, bl_arc, "blast_arrow")
 	check(Vector2i(3, 3) in bl_tiles and Vector2i(4, 3) in bl_tiles and Vector2i(1, 1) in bl_tiles and Vector2i(2, 3) not in bl_tiles and Vector2i(5, 3) not in bl_tiles and Vector2i(1, 3) not in bl_tiles, "爆裂箭命中格射程2-3、貼身與4格外不可選")
-	var bl_e1 := a_e1.duplicate(); bl_e1["pos"] = Vector2i(3, 3); bl_e1["hp"] = 20
-	var bl_e2 := a_e1.duplicate(); bl_e2["pos"] = Vector2i(4, 3); bl_e2["hp"] = 20
-	var bl_diag := a_e1.duplicate(); bl_diag["pos"] = Vector2i(4, 4); bl_diag["hp"] = 20
-	var bl_ally := a_e1.duplicate(); bl_ally["team"] = "ally"; bl_ally["pos"] = Vector2i(2, 3); bl_ally["hp"] = 20
+	var bl_e1 := a_e1.duplicate(); bl_e1["pos"] = Vector2i(3, 3); bl_e1["hp"] = 200
+	var bl_e2 := a_e1.duplicate(); bl_e2["pos"] = Vector2i(4, 3); bl_e2["hp"] = 200
+	var bl_diag := a_e1.duplicate(); bl_diag["pos"] = Vector2i(4, 4); bl_diag["hp"] = 200
+	var bl_ally := a_e1.duplicate(); bl_ally["team"] = "ally"; bl_ally["pos"] = Vector2i(2, 3); bl_ally["hp"] = 200
 	Rules.apply_skill(wmap2, bl_arc, bl_arc, [bl_arc, bl_e1, bl_e2, bl_diag, bl_ally], "blast_arrow", null, -1, Vector2i(3, 3))
-	check(bl_e1["hp"] == 17 and bl_e2["hp"] == 17 and bl_diag["hp"] == 20 and bl_ally["hp"] == 20 and bl_arc["mp"] == 9, "爆裂箭十字敵人低傷害、斜角與十字內隊友不受爆傷、扣MP15")
+	check(bl_e1["hp"] == 170 and bl_e2["hp"] == 170 and bl_diag["hp"] == 200 and bl_ally["hp"] == 200 and bl_arc["mp"] == 90, "爆裂箭十字敵人低傷害、斜角與十字內隊友不受爆傷、扣MP150")
 	var blast_bad := Rules.apply_skill(wmap2, bl_arc, bl_arc, [bl_arc, bl_e1], "blast_arrow", null, -1, Vector2i(2, 3))
-	check(blast_bad["effects"].is_empty() and bl_arc["mp"] == 9, "爆裂箭命中格貼身不合法、不扣MP")
+	check(blast_bad["effects"].is_empty() and bl_arc["mp"] == 90, "爆裂箭命中格貼身不合法、不扣MP")
 	blast_bad = Rules.apply_skill(wmap2, bl_arc, bl_arc, [bl_arc, bl_e1], "blast_arrow", null, -1, Vector2i(5, 3))
-	check(blast_bad["effects"].is_empty() and bl_arc["mp"] == 9, "爆裂箭命中格4格外不合法、不扣MP")
+	check(blast_bad["effects"].is_empty() and bl_arc["mp"] == 90, "爆裂箭命中格4格外不合法、不扣MP")
 	var bl_walls := {Vector2i(2, 3): {"team": "enemy", "turns": 2}}
 	bl_tiles = Rules.skill_tiles(wmap2, bl_arc, "blast_arrow", [], bl_walls)
 	check(Vector2i(3, 3) not in bl_tiles and Vector2i(2, 3) not in bl_tiles and Vector2i(3, 2) in bl_tiles, "爆裂箭直線命中格被城牆阻擋、斜向命中格不受影響")
 	# 掩護攔截十字內一擊
-	bl_arc["mp"] = 24; bl_e1["hp"] = 20
-	var bl_coverer := a_e1.duplicate(); bl_coverer["pos"] = Vector2i(3, 1); bl_coverer["hp"] = 20
+	bl_arc["mp"] = 240; bl_e1["hp"] = 200
+	var bl_coverer := a_e1.duplicate(); bl_coverer["pos"] = Vector2i(3, 1); bl_coverer["hp"] = 200
 	bl_e1["covered_by"] = bl_coverer
 	Rules.apply_skill(wmap2, bl_arc, bl_arc, [bl_arc, bl_e1, bl_coverer], "blast_arrow", null, -1, Vector2i(3, 3))
-	check(bl_e1["hp"] == 20 and bl_coverer["hp"] == 17 and bl_e1["covered_by"] == null, "爆裂箭十字內掩護攔截、掩護者承受")
+	check(bl_e1["hp"] == 200 and bl_coverer["hp"] == 170 and bl_e1["covered_by"] == null, "爆裂箭十字內掩護攔截、掩護者承受")
 	bl_e1["covered_by"] = null
 	# 暴擊一次判定十字全體同判
-	bl_arc["mp"] = 24; bl_e1["hp"] = 20; bl_e2["hp"] = 20
+	bl_arc["mp"] = 240; bl_e1["hp"] = 200; bl_e2["hp"] = 200
 	Rules.apply_skill(wmap2, bl_arc, bl_arc, [bl_arc, bl_e1, bl_e2], "blast_arrow", null, 1, Vector2i(3, 3))
-	check(bl_e1["hp"] == 15 and bl_e2["hp"] == 15, "爆裂箭暴擊十字全體同判（低傷害3→5）")
+	check(bl_e1["hp"] == 155 and bl_e2["hp"] == 155, "爆裂箭暴擊十字全體同判（低傷害3→5）")
 	# 點燃：十字草地燃3回合、森林命中格燃1回合、森林十字臂不燒
 	var bl_map := [".........", "..GGG....", "..GFG....", "..GGG....", ".........", ".........", "........."]
-	var bl_arc2 := d_arc.duplicate(); bl_arc2["pos"] = Vector2i(0, 2); bl_arc2["mp"] = 24; bl_arc2["hp"] = 20
+	var bl_arc2 := d_arc.duplicate(); bl_arc2["pos"] = Vector2i(0, 2); bl_arc2["mp"] = 240; bl_arc2["hp"] = 200
 	var blast_res := Rules.apply_skill(bl_map, bl_arc2, bl_arc2, [bl_arc2], "blast_arrow", null, -1, Vector2i(3, 2))
 	var bl_burn: Dictionary = blast_res["burning"]
 	check(bl_burn.size() == 5 and int(bl_burn[Vector2i(3, 2)]["turns"]) == 1 and int(bl_burn[Vector2i(2, 2)]["turns"]) == 3 and int(bl_burn[Vector2i(4, 2)]["turns"]) == 3 and int(bl_burn[Vector2i(3, 1)]["turns"]) == 3 and int(bl_burn[Vector2i(3, 3)]["turns"]) == 3, "爆裂箭點燃十字草地3回合、森林命中格1回合")
-	bl_arc2["mp"] = 24
+	bl_arc2["mp"] = 240
 	blast_res = Rules.apply_skill(bl_map, bl_arc2, bl_arc2, [bl_arc2], "blast_arrow", null, -1, Vector2i(3, 2), {}, bl_burn)
 	bl_burn = blast_res["burning"]
 	check(int(bl_burn[Vector2i(2, 2)]["stacks"]) == 2 and int(bl_burn[Vector2i(3, 2)]["stacks"]) == 1 and int(bl_burn[Vector2i(3, 2)]["turns"]) == 1, "爆裂箭重複點燃草地疊層、森林不疊加")
-	bl_arc2["mp"] = 24
+	bl_arc2["mp"] = 240
 	blast_res = Rules.apply_skill(bl_map, bl_arc2, bl_arc2, [bl_arc2], "blast_arrow", null, -1, Vector2i(2, 2))
 	bl_burn = blast_res["burning"]
 	check(not bl_burn.has(Vector2i(3, 2)) and bl_burn.has(Vector2i(2, 2)) and bl_burn.has(Vector2i(2, 1)) and bl_burn.has(Vector2i(2, 3)), "爆裂箭森林十字臂不燒、草地中心與臂點燃")
 	# 貫穿箭：直線5穿透不分敵我、距離遞減（d1普通6、每遠1格-2、最少1）
-	var pa_arc := d_arc.duplicate(); pa_arc["mp"] = 24; pa_arc["hp"] = 20
-	var pa_e1 := a_e1.duplicate(); pa_e1["pos"] = Vector2i(2, 3); pa_e1["hp"] = 20
-	var pa_e2 := a_e1.duplicate(); pa_e2["pos"] = Vector2i(3, 3); pa_e2["hp"] = 20
-	var pa_ally := a_e1.duplicate(); pa_ally["team"] = "ally"; pa_ally["pos"] = Vector2i(4, 3); pa_ally["hp"] = 20; pa_ally["def"] = 5
-	var pa_e3 := a_e1.duplicate(); pa_e3["pos"] = Vector2i(5, 3); pa_e3["hp"] = 20
-	var pa_e4 := a_e1.duplicate(); pa_e4["pos"] = Vector2i(6, 3); pa_e4["hp"] = 20
-	var pa_e5 := a_e1.duplicate(); pa_e5["pos"] = Vector2i(7, 3); pa_e5["hp"] = 20
+	var pa_arc := d_arc.duplicate(); pa_arc["mp"] = 240; pa_arc["hp"] = 200
+	var pa_e1 := a_e1.duplicate(); pa_e1["pos"] = Vector2i(2, 3); pa_e1["hp"] = 200
+	var pa_e2 := a_e1.duplicate(); pa_e2["pos"] = Vector2i(3, 3); pa_e2["hp"] = 200
+	var pa_ally := a_e1.duplicate(); pa_ally["team"] = "ally"; pa_ally["pos"] = Vector2i(4, 3); pa_ally["hp"] = 200; pa_ally["def"] = 50
+	var pa_e3 := a_e1.duplicate(); pa_e3["pos"] = Vector2i(5, 3); pa_e3["hp"] = 200
+	var pa_e4 := a_e1.duplicate(); pa_e4["pos"] = Vector2i(6, 3); pa_e4["hp"] = 200
+	var pa_e5 := a_e1.duplicate(); pa_e5["pos"] = Vector2i(7, 3); pa_e5["hp"] = 200
 	var pierce_units := [pa_arc, pa_e1, pa_e2, pa_ally, pa_e3, pa_e4, pa_e5]
 	var pa_tiles := Rules.skill_tiles(wmap2, pa_arc, "pierce_arrow", pierce_units)
 	check(Vector2i(6, 3) in pa_tiles and Vector2i(7, 3) not in pa_tiles and Vector2i(2, 2) not in pa_tiles, "貫穿箭直線5格、不含斜角與6格外")
 	check(pa_ally in Rules.skill_targets(wmap2, pa_arc, pierce_units, "pierce_arrow"), "貫穿箭隊友列入紅框警示（不分敵我）")
 	Rules.apply_skill(wmap2, pa_arc, pa_arc, pierce_units, "pierce_arrow", null, -1, Vector2i(3, 3))
-	check(pa_e1["hp"] == 14 and pa_e2["hp"] == 16 and pa_ally["hp"] == 19 and pa_e3["hp"] == 19 and pa_e4["hp"] == 19 and pa_e5["hp"] == 20 and pa_arc["mp"] == 3, "貫穿箭穿透不分敵我、傷害遞減至最少1、6格外不打、扣MP21")
+	check(pa_e1["hp"] == 140 and pa_e2["hp"] == 160 and pa_ally["hp"] == 190 and pa_e3["hp"] == 190 and pa_e4["hp"] == 190 and pa_e5["hp"] == 200 and pa_arc["mp"] == 30, "貫穿箭穿透不分敵我、傷害遞減至最少1、6格外不打、扣MP210")
 	var pa_walls := {Vector2i(3, 3): {"team": "enemy", "turns": 2}}
-	pa_arc["mp"] = 24; pa_e1["hp"] = 20; pa_e3["hp"] = 20
+	pa_arc["mp"] = 240; pa_e1["hp"] = 200; pa_e3["hp"] = 200
 	pa_tiles = Rules.skill_tiles(wmap2, pa_arc, "pierce_arrow", pierce_units, pa_walls)
 	check(Vector2i(2, 3) in pa_tiles and Vector2i(3, 3) not in pa_tiles and Vector2i(4, 3) not in pa_tiles, "貫穿箭範圍被城牆截斷")
 	Rules.apply_skill(wmap2, pa_arc, pa_arc, [pa_arc, pa_e1, pa_e3], "pierce_arrow", null, -1, Vector2i(2, 3), pa_walls)
-	check(pa_e1["hp"] == 14 and pa_e3["hp"] == 20, "貫穿箭牆後單位不打")
+	check(pa_e1["hp"] == 140 and pa_e3["hp"] == 200, "貫穿箭牆後單位不打")
 	var pierce_bad := Rules.apply_skill(wmap2, pa_arc, pa_arc, [pa_arc, pa_e1], "pierce_arrow", null, -1, Vector2i(2, 2))
-	check(pierce_bad["effects"].is_empty() and pa_arc["mp"] == 3, "貫穿箭斜方向不合法、不扣MP")
+	check(pierce_bad["effects"].is_empty() and pa_arc["mp"] == 30, "貫穿箭斜方向不合法、不扣MP")
 	pierce_bad = Rules.apply_skill(wmap2, pa_arc, pa_arc, [pa_arc, pa_e1], "pierce_arrow", null, -1, Vector2i(1, 1))
-	check(pierce_bad["effects"].is_empty() and pa_arc["mp"] == 3, "貫穿箭線上無單位不合法、不扣MP")
+	check(pierce_bad["effects"].is_empty() and pa_arc["mp"] == 30, "貫穿箭線上無單位不合法、不扣MP")
 	# 敵AI：爆裂箭十字兩名／單名殺不掉不用／十字邊緣斬殺；貫穿箭直線兩名／不誤殺隊友／遠距斬殺
-	var ai_barc := ai_arc.duplicate(); ai_barc["skills"] = ["blast_arrow"]; ai_barc["mp"] = 24
-	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 20
-	ai_h10["pos"] = Vector2i(4, 3); ai_h10["hp"] = 20
+	var ai_barc := ai_arc.duplicate(); ai_barc["skills"] = ["blast_arrow"]; ai_barc["mp"] = 240
+	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 200
+	ai_h10["pos"] = Vector2i(4, 3); ai_h10["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_barc, [ai_barc, ai_h9, ai_h10]).get("skill", "") == "blast_arrow", "敵AI爆裂箭十字波及兩名敵人")
 	check(Rules.enemy_skill_decide(wmap2, ai_barc, [ai_barc, ai_h9]).is_empty(), "敵AI爆裂箭單名殺不掉不用（留MP）")
-	ai_h9["pos"] = Vector2i(5, 3); ai_h9["hp"] = 3
+	ai_h9["pos"] = Vector2i(5, 3); ai_h9["hp"] = 30
 	check(Rules.enemy_skill_decide(wmap2, ai_barc, [ai_barc, ai_h9]).get("target_pos", Vector2i.ZERO) == Vector2i(4, 3), "敵AI爆裂箭十字邊緣斬殺普通射程外目標")
-	var ai_parc := ai_arc.duplicate(); ai_parc["skills"] = ["pierce_arrow"]; ai_parc["mp"] = 24
-	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 20
-	ai_h10["pos"] = Vector2i(4, 3); ai_h10["hp"] = 20
+	var ai_parc := ai_arc.duplicate(); ai_parc["skills"] = ["pierce_arrow"]; ai_parc["mp"] = 240
+	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 200
+	ai_h10["pos"] = Vector2i(4, 3); ai_h10["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_parc, [ai_parc, ai_h9, ai_h10]).get("skill", "") == "pierce_arrow", "敵AI貫穿箭朝直線兩名敵人施放")
-	var ai_mate4 := a_e1.duplicate(); ai_mate4["pos"] = Vector2i(2, 3); ai_mate4["hp"] = 2
+	var ai_mate4 := a_e1.duplicate(); ai_mate4["pos"] = Vector2i(2, 3); ai_mate4["hp"] = 20
 	check(Rules.enemy_skill_decide(wmap2, ai_parc, [ai_parc, ai_h9, ai_h10, ai_mate4]).is_empty(), "敵AI貫穿箭會打死線上隊友時不用")
-	ai_h9["pos"] = Vector2i(5, 3); ai_h9["hp"] = 1
+	ai_h9["pos"] = Vector2i(5, 3); ai_h9["hp"] = 10
 	check(Rules.enemy_skill_decide(wmap2, ai_parc, [ai_parc, ai_h9]).get("skill", "") == "pierce_arrow", "敵AI貫穿箭遠距斬殺")
 	check(Data.skill_by_id("弓手_5")["implemented"] == "blast_arrow" and Data.skill_by_id("弓手_6")["implemented"] == "pierce_arrow", "爆裂箭／貫穿箭已接整裝實作對照")
 
 	# ---- 天雨箭（弓手7）：3×3不分敵我中傷害＋泥濘地形（移動成本+1、2回合）----
-	var r_arc := d_arc.duplicate(); r_arc["mp"] = 40; r_arc["max_mp"] = 40; r_arc["hp"] = 20
+	var r_arc := d_arc.duplicate(); r_arc["mp"] = 400; r_arc["max_mp"] = 400; r_arc["hp"] = 200
 	var r_tiles := Rules.skill_tiles(wmap2, r_arc, "rain_arrow")
 	check(Vector2i(5, 3) in r_tiles and Vector2i(6, 3) not in r_tiles and Vector2i(1, 3) in r_tiles and Vector2i(2, 3) in r_tiles, "天雨箭中心射程4（曼哈頓0-4）、5格外不可選")
 	check(Rules.rain_area_tiles(wmap2, Vector2i(0, 0)).size() == 4 and Rules.rain_area_tiles(wmap2, Vector2i(3, 3)).size() == 9, "天雨箭3×3區域、地圖邊緣裁切")
-	var r_e1 := a_e1.duplicate(); r_e1["pos"] = Vector2i(3, 3); r_e1["hp"] = 20
-	var r_e2 := a_e1.duplicate(); r_e2["pos"] = Vector2i(4, 4); r_e2["hp"] = 20
-	var r_mate := a_e1.duplicate(); r_mate["team"] = "ally"; r_mate["pos"] = Vector2i(2, 2); r_mate["hp"] = 20
-	var r_far := a_e1.duplicate(); r_far["pos"] = Vector2i(5, 3); r_far["hp"] = 20
+	var r_e1 := a_e1.duplicate(); r_e1["pos"] = Vector2i(3, 3); r_e1["hp"] = 200
+	var r_e2 := a_e1.duplicate(); r_e2["pos"] = Vector2i(4, 4); r_e2["hp"] = 200
+	var r_mate := a_e1.duplicate(); r_mate["team"] = "ally"; r_mate["pos"] = Vector2i(2, 2); r_mate["hp"] = 200
+	var r_far := a_e1.duplicate(); r_far["pos"] = Vector2i(5, 3); r_far["hp"] = 200
 	check(Rules.skill_damage(wmap2, r_arc, r_e1, "rain_arrow") == Rules.damage(wmap2, r_arc, r_e1), "天雨箭中傷害＝普通傷害（同旋風斬）")
 	var rain_res := Rules.apply_skill(wmap2, r_arc, r_arc, [r_arc, r_e1, r_e2, r_mate, r_far], "rain_arrow", null, -1, Vector2i(3, 3))
 	var r_mud: Dictionary = rain_res["muddy"]
-	check(r_e1["hp"] == 14 and r_e2["hp"] == 14 and r_mate["hp"] == 14 and r_far["hp"] == 20 and r_arc["hp"] == 20 and r_arc["mp"] == 8, "天雨箭3×3不分敵我中傷害、區域外不打、扣MP32")
+	check(r_e1["hp"] == 140 and r_e2["hp"] == 140 and r_mate["hp"] == 140 and r_far["hp"] == 200 and r_arc["hp"] == 200 and r_arc["mp"] == 140, "天雨箭3×3不分敵我中傷害、區域外不打、扣MP260")
 	check(r_mud.size() == 9 and int(r_mud[Vector2i(3, 3)]["turns"]) == 2 and int(r_mud[Vector2i(2, 2)]["turns"]) == 2, "天雨箭區域9格變泥濘2回合")
 	# 施放者自己站在區域內也受傷（中心貼身）
-	r_arc["mp"] = 40; r_e1["hp"] = 20
+	r_arc["mp"] = 400; r_e1["hp"] = 200
 	Rules.apply_skill(wmap2, r_arc, r_arc, [r_arc, r_e1], "rain_arrow", null, -1, Vector2i(2, 3))
-	check(r_arc["hp"] == 13 and r_e1["hp"] == 14, "天雨箭施放者在區域內也受傷（以自己防禦計）")
+	check(r_arc["hp"] == 130 and r_e1["hp"] == 140, "天雨箭施放者在區域內也受傷（以自己防禦計）")
 	var rain_bad := Rules.apply_skill(wmap2, r_arc, r_arc, [r_arc, r_e1], "rain_arrow", null, -1, Vector2i(6, 3))
-	check(rain_bad["effects"].is_empty() and r_arc["mp"] == 8, "天雨箭中心5格外不合法、不扣MP")
+	check(rain_bad["effects"].is_empty() and r_arc["mp"] == 140, "天雨箭中心5格外不合法、不扣MP")
 	# 泥濘只上可通行非牆格；與燃燒並存；重複施放只刷新不疊加；tick到期清除
 	var r_map := [".......", ".......", "..GFR..", "..W.G..", "..F....", ".......", "......."]
-	var r_arc2 := d_arc.duplicate(); r_arc2["pos"] = Vector2i(0, 3); r_arc2["mp"] = 80; r_arc2["max_mp"] = 80; r_arc2["hp"] = 20
+	var r_arc2 := d_arc.duplicate(); r_arc2["pos"] = Vector2i(0, 3); r_arc2["mp"] = 800; r_arc2["max_mp"] = 800; r_arc2["hp"] = 200
 	var r_walls := {Vector2i(3, 3): {"team": "enemy", "turns": 2}}
 	var r_burn := {Vector2i(2, 2): {"turns": 3, "stacks": 1}}
 	rain_res = Rules.apply_skill(r_map, r_arc2, r_arc2, [r_arc2], "rain_arrow", null, -1, Vector2i(3, 3), r_walls, r_burn)
 	r_mud = rain_res["muddy"]
-	check(r_mud.size() == 6 and r_mud.has(Vector2i(2, 2)) and r_mud.has(Vector2i(3, 2)) and not r_mud.has(Vector2i(4, 2)) and not r_mud.has(Vector2i(2, 3)) and not r_mud.has(Vector2i(3, 3)), "泥濘上草地／森林／平地，不上岩石／水域／城牆格")
+	check(r_mud.size() == 4 and r_mud.has(Vector2i(2, 2)) and r_mud.has(Vector2i(4, 3)) and not r_mud.has(Vector2i(3, 2)) and not r_mud.has(Vector2i(2, 4)) and not r_mud.has(Vector2i(4, 2)) and not r_mud.has(Vector2i(2, 3)) and not r_mud.has(Vector2i(3, 3)), "泥濘只上平地／草地，不上森林／岩石／水域／城牆格")
 	check(rain_res["burning"].has(Vector2i(2, 2)) and r_mud.has(Vector2i(2, 2)), "泥濘與燃燒並存、互不消除")
 	Rules.tick_muddy(r_mud)
 	check(int(r_mud[Vector2i(2, 2)]["turns"]) == 1, "泥濘tick持續遞減")
 	rain_res = Rules.apply_skill(r_map, r_arc2, r_arc2, [r_arc2], "rain_arrow", null, -1, Vector2i(3, 3), r_walls, {}, r_mud)
 	r_mud = rain_res["muddy"]
-	check(r_mud.size() == 6 and int(r_mud[Vector2i(2, 2)]["turns"]) == 2, "泥濘重複施放只刷新持續、不疊加")
+	check(r_mud.size() == 4 and int(r_mud[Vector2i(2, 2)]["turns"]) == 2, "泥濘重複施放只刷新持續、不疊加")
 	Rules.tick_muddy(r_mud); Rules.tick_muddy(r_mud)
 	check(r_mud.is_empty(), "泥濘2回合後到期清除")
 	# 移動成本+1實際影響reachable（敵我皆然）；地形適應抵銷、林間行者不抵泥濘
-	var r_mover := d_arc.duplicate(); r_mover["pos"] = Vector2i(1, 3); r_mover["move"] = 3; r_mover["hp"] = 20
+	var r_mover := d_arc.duplicate(); r_mover["pos"] = Vector2i(1, 3); r_mover["move"] = 3; r_mover["hp"] = 200
 	var r_mud2 := {Vector2i(2, 3): {"turns": 2}, Vector2i(3, 3): {"turns": 2}}
 	var r_reach := Rules.move_range(wmap2, r_mover, [r_mover], {}, r_mud2)
 	check(int(r_reach[Vector2i(2, 3)]) == 2 and not r_reach.has(Vector2i(4, 3)) and Rules.move_range(wmap2, r_mover, [r_mover]).has(Vector2i(4, 3)), "泥濘移動成本+1、原本到得了的格變到不了")
@@ -1358,177 +1358,177 @@ func _init() -> void:
 	r_mover["passives"] = []
 	check(int(Rules.move_range(r_fmap, r_mover, [r_mover], {}, {Vector2i(2, 3): {"turns": 2}})[Vector2i(2, 3)]) == 3, "森林＋泥濘成本2+1")
 	# 掩護攔截／暴擊全體同判／反擊
-	r_arc["mp"] = 40; r_arc["hp"] = 20; r_e1["hp"] = 20; r_e2["hp"] = 20
-	var r_coverer := a_e1.duplicate(); r_coverer["pos"] = Vector2i(3, 1); r_coverer["hp"] = 20
+	r_arc["mp"] = 400; r_arc["hp"] = 200; r_e1["hp"] = 200; r_e2["hp"] = 200
+	var r_coverer := a_e1.duplicate(); r_coverer["pos"] = Vector2i(3, 1); r_coverer["hp"] = 200
 	r_e1["covered_by"] = r_coverer
 	Rules.apply_skill(wmap2, r_arc, r_arc, [r_arc, r_e1, r_coverer], "rain_arrow", null, -1, Vector2i(3, 3))
-	check(r_e1["hp"] == 20 and r_coverer["hp"] == 14 and r_e1["covered_by"] == null, "天雨箭區域內掩護攔截、掩護者承受")
-	r_e1["covered_by"] = null; r_arc["mp"] = 40
+	check(r_e1["hp"] == 200 and r_coverer["hp"] == 140 and r_e1["covered_by"] == null, "天雨箭區域內掩護攔截、掩護者承受")
+	r_e1["covered_by"] = null; r_arc["mp"] = 400
 	Rules.apply_skill(wmap2, r_arc, r_arc, [r_arc, r_e1, r_e2], "rain_arrow", null, 1, Vector2i(3, 3))
-	check(r_e1["hp"] == 11 and r_e2["hp"] == 11, "天雨箭暴擊區域全體同判（中傷害6→9）")
-	r_arc["mp"] = 40; r_arc["hp"] = 20
-	var r_counter := a_e1.duplicate(); r_counter["pos"] = Vector2i(2, 3); r_counter["hp"] = 20; r_counter["passives"] = ["passive_counter"]
+	check(r_e1["hp"] == 110 and r_e2["hp"] == 110, "天雨箭暴擊區域全體同判（中傷害6→9）")
+	r_arc["mp"] = 400; r_arc["hp"] = 200
+	var r_counter := a_e1.duplicate(); r_counter["pos"] = Vector2i(2, 3); r_counter["hp"] = 200; r_counter["passives"] = ["passive_counter"]
 	Rules.apply_skill(wmap2, r_arc, r_arc, [r_arc, r_counter], "rain_arrow", null, -1, Vector2i(3, 3))
-	check(r_counter["hp"] == 14 and r_arc["hp"] == 18, "天雨箭受擊者依反擊來源反擊（30%）")
+	check(r_counter["hp"] == 140 and r_arc["hp"] == 179, "天雨箭受擊者依反擊來源反擊（30%）")
 	# 敵AI：3×3波及兩名／遠距斬殺／會打死隊友不用／MP不足（弓手基礎24<32）不用
-	var ai_rarc := ai_arc.duplicate(); ai_rarc["skills"] = ["rain_arrow"]; ai_rarc["mp"] = 40; ai_rarc["max_mp"] = 40
-	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 20
-	ai_h10["pos"] = Vector2i(4, 4); ai_h10["hp"] = 20
+	var ai_rarc := ai_arc.duplicate(); ai_rarc["skills"] = ["rain_arrow"]; ai_rarc["mp"] = 400; ai_rarc["max_mp"] = 400
+	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 200
+	ai_h10["pos"] = Vector2i(4, 4); ai_h10["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_rarc, [ai_rarc, ai_h9, ai_h10]).get("skill", "") == "rain_arrow", "敵AI天雨箭3×3波及兩名敵人")
 	check(Rules.enemy_skill_decide(wmap2, ai_rarc, [ai_rarc, ai_h9]).is_empty(), "敵AI天雨箭單名殺不掉不用（留MP）")
-	ai_h9["pos"] = Vector2i(5, 3); ai_h9["hp"] = 6
+	ai_h9["pos"] = Vector2i(5, 3); ai_h9["hp"] = 60
 	check(Rules.enemy_skill_decide(wmap2, ai_rarc, [ai_rarc, ai_h9]).get("skill", "") == "rain_arrow", "敵AI天雨箭遠距斬殺普通射程外目標")
-	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 20
-	ai_h10["pos"] = Vector2i(3, 5); ai_h10["hp"] = 20
-	var ai_mate5 := a_e1.duplicate(); ai_mate5["pos"] = Vector2i(3, 4); ai_mate5["hp"] = 3
+	ai_h9["pos"] = Vector2i(3, 3); ai_h9["hp"] = 200
+	ai_h10["pos"] = Vector2i(3, 5); ai_h10["hp"] = 200
+	var ai_mate5 := a_e1.duplicate(); ai_mate5["pos"] = Vector2i(3, 4); ai_mate5["hp"] = 30
 	check(Rules.enemy_skill_decide(wmap2, ai_rarc, [ai_rarc, ai_h9, ai_h10, ai_mate5]).is_empty(), "敵AI天雨箭會打死區域內隊友時不用")
-	ai_rarc["mp"] = 24
+	ai_rarc["mp"] = 240
 	ai_h10["pos"] = Vector2i(4, 4)
-	check(Rules.enemy_skill_decide(wmap2, ai_rarc, [ai_rarc, ai_h9, ai_h10]).is_empty(), "敵AI天雨箭MP32高於弓手基礎24、放不出不用")
+	check(Rules.enemy_skill_decide(wmap2, ai_rarc, [ai_rarc, ai_h9, ai_h10]).is_empty(), "敵AI天雨箭MP26高於弓手基礎24、放不出不用")
 	check(Data.skill_by_id("弓手_7")["implemented"] == "rain_arrow", "天雨箭已接整裝實作對照")
 
 
 	# ---- 無想劍（劍士7）：高傷害、擊殺回滿MP＋再行動（每場觸發一次）----
-	var mu_swd := {"name": "劍士", "job": "劍士", "team": "ally", "pos": Vector2i(2, 3), "hp": 26, "max_hp": 26, "mp": 45, "max_mp": 45, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["musou_blade"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var mu_e1 := a_e1.duplicate(); mu_e1["pos"] = Vector2i(3, 3); mu_e1["hp"] = 13
-	check(Rules.skill_damage(wmap2, mu_swd, mu_e1, "musou_blade") == Rules.damage(wmap2, mu_swd, mu_e1) + 6, "無想劍高傷害＝普通傷害+6（同修羅場）")
+	var mu_swd := {"name": "劍士", "job": "劍士", "team": "ally", "pos": Vector2i(2, 3), "hp": 260, "max_hp": 260, "mp": 450, "max_mp": 450, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["musou_blade"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var mu_e1 := a_e1.duplicate(); mu_e1["pos"] = Vector2i(3, 3); mu_e1["hp"] = 130
+	check(Rules.skill_damage(wmap2, mu_swd, mu_e1, "musou_blade") == Rules.damage(wmap2, mu_swd, mu_e1) + 60, "無想劍高傷害＝普通傷害+6（同修羅場）")
 	check(mu_e1 in Rules.skill_targets(wmap2, mu_swd, [mu_swd, mu_e1], "musou_blade"), "無想劍射程1目標")
 	var mu_res := Rules.apply_skill(wmap2, mu_swd, mu_e1, [mu_swd, mu_e1], "musou_blade", null, 0)
-	check(mu_e1["hp"] == 0 and bool(mu_res.get("react", false)) and mu_swd["mp"] == 45 and bool(mu_swd.get("musou_used", false)), "無想劍擊殺回滿MP並觸發再行動")
-	# 觸發後再擊殺：不再回MP／再行動（防連鎖），MP照扣39
-	var mu_e2 := a_e1.duplicate(); mu_e2["pos"] = Vector2i(2, 2); mu_e2["hp"] = 13
+	check(mu_e1["hp"] == 0 and bool(mu_res.get("react", false)) and mu_swd["mp"] == 450 and bool(mu_swd.get("musou_used", false)), "無想劍擊殺回滿MP並觸發再行動")
+	# 觸發後再擊殺：不再回MP／再行動（防連鎖），MP照扣30
+	var mu_e2 := a_e1.duplicate(); mu_e2["pos"] = Vector2i(2, 2); mu_e2["hp"] = 130
 	mu_res = Rules.apply_skill(wmap2, mu_swd, mu_e2, [mu_swd, mu_e2], "musou_blade", null, 0)
-	check(mu_e2["hp"] == 0 and not bool(mu_res.get("react", false)) and mu_swd["mp"] == 6, "無想劍每場觸發一次、第二次擊殺不回MP不再行動")
+	check(mu_e2["hp"] == 0 and not bool(mu_res.get("react", false)) and mu_swd["mp"] == 150, "無想劍每場觸發一次、第二次擊殺不回MP不再行動")
 	# 未擊殺不消耗觸發：之後擊殺仍觸發
-	var mu_swd2 := mu_swd.duplicate(); mu_swd2["mp"] = 45; mu_swd2["musou_used"] = false
-	var mu_e3 := a_e1.duplicate(); mu_e3["pos"] = Vector2i(3, 3); mu_e3["hp"] = 20
+	var mu_swd2 := mu_swd.duplicate(); mu_swd2["mp"] = 450; mu_swd2["musou_used"] = false
+	var mu_e3 := a_e1.duplicate(); mu_e3["pos"] = Vector2i(3, 3); mu_e3["hp"] = 200
 	mu_res = Rules.apply_skill(wmap2, mu_swd2, mu_e3, [mu_swd2, mu_e3], "musou_blade", null, 0)
-	check(mu_e3["hp"] == 7 and not bool(mu_res.get("react", false)) and mu_swd2["mp"] == 6 and not bool(mu_swd2.get("musou_used", false)), "無想劍未擊殺不觸發、不消耗每場一次")
-	mu_swd2["mp"] = 45
+	check(mu_e3["hp"] == 70 and not bool(mu_res.get("react", false)) and mu_swd2["mp"] == 150 and not bool(mu_swd2.get("musou_used", false)), "無想劍未擊殺不觸發、不消耗每場一次")
+	mu_swd2["mp"] = 450
 	mu_res = Rules.apply_skill(wmap2, mu_swd2, mu_e3, [mu_swd2, mu_e3], "musou_blade", null, 0)
-	check(mu_e3["hp"] == 0 and bool(mu_res.get("react", false)) and mu_swd2["mp"] == 45, "無想劍未擊殺後再擊殺仍觸發")
+	check(mu_e3["hp"] == 0 and bool(mu_res.get("react", false)) and mu_swd2["mp"] == 450, "無想劍未擊殺後再擊殺仍觸發")
 	# 掩護攔截打死掩護者、目標存活不觸發
-	var mu_swd3 := mu_swd.duplicate(); mu_swd3["mp"] = 45; mu_swd3["musou_used"] = false
-	var mu_e4 := a_e1.duplicate(); mu_e4["pos"] = Vector2i(3, 3); mu_e4["hp"] = 5
-	var mu_coverer := a_e1.duplicate(); mu_coverer["pos"] = Vector2i(3, 2); mu_coverer["hp"] = 13
+	var mu_swd3 := mu_swd.duplicate(); mu_swd3["mp"] = 450; mu_swd3["musou_used"] = false
+	var mu_e4 := a_e1.duplicate(); mu_e4["pos"] = Vector2i(3, 3); mu_e4["hp"] = 50
+	var mu_coverer := a_e1.duplicate(); mu_coverer["pos"] = Vector2i(3, 2); mu_coverer["hp"] = 130
 	mu_e4["covered_by"] = mu_coverer
 	mu_res = Rules.apply_skill(wmap2, mu_swd3, mu_e4, [mu_swd3, mu_e4, mu_coverer], "musou_blade", null, 0)
-	check(mu_coverer["hp"] == 0 and mu_e4["hp"] == 5 and not bool(mu_res.get("react", false)) and mu_swd3["mp"] == 6, "無想劍掩護攔截目標未死不觸發")
+	check(mu_coverer["hp"] == 0 and mu_e4["hp"] == 50 and not bool(mu_res.get("react", false)) and mu_swd3["mp"] == 150, "無想劍掩護攔截目標未死不觸發")
 	# 暴擊擊殺照常觸發；未擊殺受反擊
-	var mu_swd4 := mu_swd.duplicate(); mu_swd4["mp"] = 45; mu_swd4["musou_used"] = false; mu_swd4["hp"] = 26
-	var mu_e5 := a_e1.duplicate(); mu_e5["pos"] = Vector2i(3, 3); mu_e5["hp"] = 19
+	var mu_swd4 := mu_swd.duplicate(); mu_swd4["mp"] = 450; mu_swd4["musou_used"] = false; mu_swd4["hp"] = 260
+	var mu_e5 := a_e1.duplicate(); mu_e5["pos"] = Vector2i(3, 3); mu_e5["hp"] = 190
 	mu_res = Rules.apply_skill(wmap2, mu_swd4, mu_e5, [mu_swd4, mu_e5], "musou_blade", null, 1)
 	check(mu_e5["hp"] == 0 and bool(mu_res.get("react", false)), "無想劍暴擊擊殺觸發再行動")
-	var mu_swd5 := mu_swd.duplicate(); mu_swd5["mp"] = 45; mu_swd5["musou_used"] = false; mu_swd5["hp"] = 26
-	var mu_e6 := a_e1.duplicate(); mu_e6["pos"] = Vector2i(3, 3); mu_e6["hp"] = 20; mu_e6["passives"] = ["passive_counter"]
+	var mu_swd5 := mu_swd.duplicate(); mu_swd5["mp"] = 450; mu_swd5["musou_used"] = false; mu_swd5["hp"] = 260
+	var mu_e6 := a_e1.duplicate(); mu_e6["pos"] = Vector2i(3, 3); mu_e6["hp"] = 200; mu_e6["passives"] = ["passive_counter"]
 	Rules.apply_skill(wmap2, mu_swd5, mu_e6, [mu_swd5, mu_e6], "musou_blade", null, 0)
-	check(mu_e6["hp"] == 7 and mu_swd5["hp"] == 24, "無想劍未擊殺受反擊（30%）")
+	check(mu_e6["hp"] == 70 and mu_swd5["hp"] == 245, "無想劍未擊殺受反擊（30%）")
 	# 不合法目標不扣MP
-	var mu_far := a_e1.duplicate(); mu_far["pos"] = Vector2i(4, 3); mu_far["hp"] = 20
+	var mu_far := a_e1.duplicate(); mu_far["pos"] = Vector2i(4, 3); mu_far["hp"] = 200
 	var mu_bad := Rules.apply_skill(wmap2, mu_swd5, mu_far, [mu_swd5, mu_far], "musou_blade", null, 0)
-	check(mu_bad["effects"].is_empty() and mu_swd5["mp"] == 6, "無想劍非相鄰目標不合法、不扣MP")
-	# 敵AI：能擊殺（普通殺不掉）才用；殺不掉／普通能殺／MP不足（劍士基礎30<39）不用；被掩護目標不用
-	var ai_mu := mu_swd.duplicate(); ai_mu["team"] = "enemy"; ai_mu["mp"] = 45; ai_mu["musou_used"] = false
-	var ai_mu_hero := a_e1.duplicate(); ai_mu_hero["team"] = "ally"; ai_mu_hero["pos"] = Vector2i(3, 3); ai_mu_hero["hp"] = 13
+	check(mu_bad["effects"].is_empty() and mu_swd5["mp"] == 150, "無想劍非相鄰目標不合法、不扣MP")
+	# 敵AI：能擊殺（普通殺不掉）才用；殺不掉／普通能殺／MP不足（29<30）不用；被掩護目標不用
+	var ai_mu := mu_swd.duplicate(); ai_mu["team"] = "enemy"; ai_mu["mp"] = 450; ai_mu["musou_used"] = false
+	var ai_mu_hero := a_e1.duplicate(); ai_mu_hero["team"] = "ally"; ai_mu_hero["pos"] = Vector2i(3, 3); ai_mu_hero["hp"] = 130
 	check(Rules.enemy_skill_decide(wmap2, ai_mu, [ai_mu, ai_mu_hero]).get("skill", "") == "musou_blade", "敵AI無想劍斬殺普通攻擊殺不掉的目標")
-	ai_mu_hero["hp"] = 20
+	ai_mu_hero["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_mu, [ai_mu, ai_mu_hero]).is_empty(), "敵AI無想劍殺不掉不用（留MP）")
-	ai_mu_hero["hp"] = 7
+	ai_mu_hero["hp"] = 70
 	check(Rules.enemy_skill_decide(wmap2, ai_mu, [ai_mu, ai_mu_hero]).is_empty(), "敵AI普通攻擊能擊殺時不用無想劍")
-	ai_mu_hero["hp"] = 13; ai_mu["mp"] = 30
-	check(Rules.enemy_skill_decide(wmap2, ai_mu, [ai_mu, ai_mu_hero]).is_empty(), "敵AI無想劍MP39高於劍士基礎30、放不出不用")
-	ai_mu["mp"] = 45
-	var ai_mu_coverer := a_e1.duplicate(); ai_mu_coverer["team"] = "ally"; ai_mu_coverer["pos"] = Vector2i(3, 2); ai_mu_coverer["hp"] = 20
+	ai_mu_hero["hp"] = 130; ai_mu["mp"] = 290
+	check(Rules.enemy_skill_decide(wmap2, ai_mu, [ai_mu, ai_mu_hero]).is_empty(), "敵AI無想劍MP不足（29<30）放不出不用")
+	ai_mu["mp"] = 450
+	var ai_mu_coverer := a_e1.duplicate(); ai_mu_coverer["team"] = "ally"; ai_mu_coverer["pos"] = Vector2i(3, 2); ai_mu_coverer["hp"] = 200
 	ai_mu_hero["covered_by"] = ai_mu_coverer
 	check(Rules.enemy_skill_decide(wmap2, ai_mu, [ai_mu, ai_mu_hero, ai_mu_coverer]).is_empty(), "敵AI無想劍目標被掩護不觸發、不用")
 	check(Data.skill_by_id("劍士_7")["implemented"] == "musou_blade", "無想劍已接整裝實作對照")
 
 	# ---- 火花（元素法師1）：射程1-2低火傷害＋點燃目標格；火油瓶專精加強 ----
 	var fs_map := [".......", ".......", "..GF...", "...G...", ".......", ".......", "......."]
-	var fs_mage := {"name": "法師", "job": "元素法師", "team": "ally", "pos": Vector2i(1, 3), "hp": 18, "max_hp": 18, "mp": 40, "max_mp": 40, "atk": 12, "def": 2, "move": 4, "min_range": 1, "max_range": 2, "passives": [], "items": [], "skills": ["fire_spark"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var fs_e1 := a_e1.duplicate(); fs_e1["pos"] = Vector2i(3, 3); fs_e1["hp"] = 20
+	var fs_mage := {"name": "法師", "job": "元素法師", "team": "ally", "pos": Vector2i(1, 3), "hp": 180, "max_hp": 180, "mp": 400, "max_mp": 400, "atk": 120, "def": 20, "move": 4, "min_range": 1, "max_range": 2, "passives": [], "items": [], "skills": ["fire_spark"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var fs_e1 := a_e1.duplicate(); fs_e1["pos"] = Vector2i(3, 3); fs_e1["hp"] = 200
 	var fs_tiles := Rules.skill_tiles(fs_map, fs_mage, "fire_spark", [fs_mage, fs_e1])
 	check(Vector2i(3, 3) in fs_tiles and Vector2i(2, 2) in fs_tiles and Vector2i(2, 3) not in fs_tiles and Vector2i(3, 2) not in fs_tiles, "火花可選射程1-2敵人格與空草地格、空平地與3格外森林不可選")
 	check(fs_e1 in Rules.skill_targets(fs_map, fs_mage, [fs_mage, fs_e1], "fire_spark"), "火花敵人列入紅框目標")
-	check(Rules.skill_damage(fs_map, fs_mage, fs_e1, "fire_spark") == 5, "火花低火傷害＝普通傷害-3")
+	check(Rules.skill_damage(fs_map, fs_mage, fs_e1, "fire_spark") == 50, "火花低火傷害＝普通傷害-3")
 	var fs_res := Rules.apply_skill(fs_map, fs_mage, fs_mage, [fs_mage, fs_e1], "fire_spark", null, 0, Vector2i(3, 3))
 	var fs_burn: Dictionary = fs_res["burning"]
-	check(fs_e1["hp"] == 15 and fs_mage["mp"] == 35 and int(fs_burn[Vector2i(3, 3)]["turns"]) == 3 and int(fs_burn[Vector2i(3, 3)]["stacks"]) == 1, "火花傷害敵人並點燃其草地格3回合、扣MP5")
+	check(fs_e1["hp"] == 150 and fs_mage["mp"] == 350 and int(fs_burn[Vector2i(3, 3)]["turns"]) == 3 and int(fs_burn[Vector2i(3, 3)]["stacks"]) == 1, "火花傷害敵人並點燃其草地格3回合、扣MP50")
 	# 純點燃空草地：無傷害、不判暴擊；重複點燃疊層
 	fs_res = Rules.apply_skill(fs_map, fs_mage, fs_mage, [fs_mage, fs_e1], "fire_spark", null, 1, Vector2i(2, 2), {}, fs_burn)
 	fs_burn = fs_res["burning"]
-	check(not bool(fs_res.get("crit", false)) and int(fs_burn[Vector2i(2, 2)]["stacks"]) == 1 and fs_e1["hp"] == 15, "火花純點燃空草地不判暴擊")
+	check(not bool(fs_res.get("crit", false)) and int(fs_burn[Vector2i(2, 2)]["stacks"]) == 1 and fs_e1["hp"] == 150, "火花純點燃空草地不判暴擊")
 	fs_res = Rules.apply_skill(fs_map, fs_mage, fs_mage, [fs_mage, fs_e1], "fire_spark", null, 0, Vector2i(2, 2), {}, fs_burn)
 	fs_burn = fs_res["burning"]
 	check(int(fs_burn[Vector2i(2, 2)]["stacks"]) == 2 and int(fs_burn[Vector2i(2, 2)]["turns"]) == 3, "火花重複點燃草地疊層、持續刷新")
 	# 森林只燒命中格1回合不疊加
-	var fs_mage2 := fs_mage.duplicate(); fs_mage2["pos"] = Vector2i(2, 3); fs_mage2["mp"] = 40
+	var fs_mage2 := fs_mage.duplicate(); fs_mage2["pos"] = Vector2i(2, 3); fs_mage2["mp"] = 400
 	fs_res = Rules.apply_skill(fs_map, fs_mage2, fs_mage2, [fs_mage2], "fire_spark", null, 0, Vector2i(3, 2))
 	fs_burn = fs_res["burning"]
 	check(fs_burn.size() == 1 and int(fs_burn[Vector2i(3, 2)]["turns"]) == 1, "火花點燃森林只燒命中格1回合")
 	# 隊友站的草地格不可選；空平地／射程外不合法不扣MP；城牆阻擋直線
-	var fs_ally := a_e1.duplicate(); fs_ally["team"] = "ally"; fs_ally["pos"] = Vector2i(2, 2); fs_ally["hp"] = 20
+	var fs_ally := a_e1.duplicate(); fs_ally["team"] = "ally"; fs_ally["pos"] = Vector2i(2, 2); fs_ally["hp"] = 200
 	check(Vector2i(2, 2) not in Rules.skill_tiles(fs_map, fs_mage, "fire_spark", [fs_mage, fs_ally]), "火花隊友站的格不可選（不燒隊友腳下）")
 	var fs_bad := Rules.apply_skill(fs_map, fs_mage, fs_mage, [fs_mage, fs_e1], "fire_spark", null, 0, Vector2i(2, 3))
-	check(fs_bad["effects"].is_empty() and fs_mage["mp"] == 25, "火花空平地不合法、不扣MP")
+	check(fs_bad["effects"].is_empty() and fs_mage["mp"] == 250, "火花空平地不合法、不扣MP")
 	fs_bad = Rules.apply_skill(fs_map, fs_mage, fs_mage, [fs_mage, fs_e1], "fire_spark", null, 0, Vector2i(4, 3))
-	check(fs_bad["effects"].is_empty() and fs_mage["mp"] == 25, "火花射程3格外不合法、不扣MP")
+	check(fs_bad["effects"].is_empty() and fs_mage["mp"] == 250, "火花射程3格外不合法、不扣MP")
 	var fs_walls := {Vector2i(2, 3): {"team": "enemy", "turns": 2}}
 	check(Vector2i(3, 3) not in Rules.skill_tiles(fs_map, fs_mage, "fire_spark", [fs_mage, fs_e1], fs_walls), "火花直線被城牆阻擋不可選")
 	# 火油瓶專精加強：法師傷害+30%、燃燒持續+1（草地4／森林2）；非專精不加強
-	var fs_oil := fs_mage.duplicate(); fs_oil["items"] = ["fire_oil"]; fs_oil["mp"] = 40
-	check(Rules.skill_damage(fs_map, fs_oil, fs_e1, "fire_spark") == 7, "火油瓶法師火花傷害+30%（5→7）")
-	fs_e1["hp"] = 20
+	var fs_oil := fs_mage.duplicate(); fs_oil["items"] = ["fire_oil"]; fs_oil["mp"] = 400
+	check(Rules.skill_damage(fs_map, fs_oil, fs_e1, "fire_spark") == 65, "火油瓶法師火花傷害+30%（5→7）")
+	fs_e1["hp"] = 200
 	fs_res = Rules.apply_skill(fs_map, fs_oil, fs_oil, [fs_oil, fs_e1], "fire_spark", null, 0, Vector2i(3, 3))
-	check(fs_e1["hp"] == 13 and int(fs_res["burning"][Vector2i(3, 3)]["turns"]) == 4, "火油瓶法師火花草地燃燒4回合")
+	check(fs_e1["hp"] == 135 and int(fs_res["burning"][Vector2i(3, 3)]["turns"]) == 4, "火油瓶法師火花草地燃燒4回合")
 	var fs_oil2 := fs_oil.duplicate(); fs_oil2["pos"] = Vector2i(2, 3)
 	fs_res = Rules.apply_skill(fs_map, fs_oil2, fs_oil2, [fs_oil2], "fire_spark", null, 0, Vector2i(3, 2))
 	check(int(fs_res["burning"][Vector2i(3, 2)]["turns"]) == 2, "火油瓶法師火花森林燃燒2回合")
-	var fs_non := fs_mage.duplicate(); fs_non["job"] = "劍士"; fs_non["items"] = ["fire_oil"]; fs_non["mp"] = 40
-	check(Rules.skill_damage(fs_map, fs_non, fs_e1, "fire_spark") == 5, "非專精裝火油瓶不加強火花傷害")
+	var fs_non := fs_mage.duplicate(); fs_non["job"] = "劍士"; fs_non["items"] = ["fire_oil"]; fs_non["mp"] = 400
+	check(Rules.skill_damage(fs_map, fs_non, fs_e1, "fire_spark") == 50, "非專精裝火油瓶不加強火花傷害")
 	fs_res = Rules.apply_skill(fs_map, fs_non, fs_non, [fs_non], "fire_spark", null, 0, Vector2i(2, 2))
 	check(int(fs_res["burning"][Vector2i(2, 2)]["turns"]) == 3, "非專精裝火油瓶不加強燃燒持續")
 	# 掩護攔截傷害、點燃仍在原目標格；暴擊；反擊
-	var fs_mage3 := fs_mage.duplicate(); fs_mage3["mp"] = 40; fs_mage3["hp"] = 18
-	var fs_e2 := a_e1.duplicate(); fs_e2["pos"] = Vector2i(3, 3); fs_e2["hp"] = 20
-	var fs_coverer := a_e1.duplicate(); fs_coverer["pos"] = Vector2i(3, 2); fs_coverer["hp"] = 20
+	var fs_mage3 := fs_mage.duplicate(); fs_mage3["mp"] = 400; fs_mage3["hp"] = 180
+	var fs_e2 := a_e1.duplicate(); fs_e2["pos"] = Vector2i(3, 3); fs_e2["hp"] = 200
+	var fs_coverer := a_e1.duplicate(); fs_coverer["pos"] = Vector2i(3, 2); fs_coverer["hp"] = 200
 	fs_e2["covered_by"] = fs_coverer
 	fs_res = Rules.apply_skill(fs_map, fs_mage3, fs_mage3, [fs_mage3, fs_e2, fs_coverer], "fire_spark", null, 0, Vector2i(3, 3))
-	check(fs_e2["hp"] == 20 and fs_coverer["hp"] == 15 and fs_res["burning"].has(Vector2i(3, 3)), "火花掩護攔截傷害、點燃仍在原目標格")
+	check(fs_e2["hp"] == 200 and fs_coverer["hp"] == 150 and fs_res["burning"].has(Vector2i(3, 3)), "火花掩護攔截傷害、點燃仍在原目標格")
 	fs_e2["covered_by"] = null
 	Rules.apply_skill(fs_map, fs_mage3, fs_mage3, [fs_mage3, fs_e2], "fire_spark", null, 1, Vector2i(3, 3))
-	check(fs_e2["hp"] == 12, "火花暴擊傷害1.5倍（5→8）")
-	var fs_e3 := a_e1.duplicate(); fs_e3["pos"] = Vector2i(3, 3); fs_e3["hp"] = 20; fs_e3["passives"] = ["passive_counter"]; fs_e3["max_range"] = 2
+	check(fs_e2["hp"] == 125, "火花暴擊傷害1.5倍（5→8）")
+	var fs_e3 := a_e1.duplicate(); fs_e3["pos"] = Vector2i(3, 3); fs_e3["hp"] = 200; fs_e3["passives"] = ["passive_counter"]; fs_e3["max_range"] = 2
 	Rules.apply_skill(fs_map, fs_mage3, fs_mage3, [fs_mage3, fs_e3], "fire_spark", null, 0, Vector2i(3, 3))
-	check(fs_e3["hp"] == 15 and fs_mage3["hp"] == 16, "火花受擊者依反擊來源反擊（30%）")
+	check(fs_e3["hp"] == 150 and fs_mage3["hp"] == 156, "火花受擊者依反擊來源反擊（30%）")
 	# 敵AI：敵人站草地才用；站平地不用（普通攻擊較痛）；普通能擊殺不用；不點空地
-	var ai_mage := fs_mage.duplicate(); ai_mage["team"] = "enemy"; ai_mage["mp"] = 40
-	var ai_hero2 := a_e1.duplicate(); ai_hero2["team"] = "ally"; ai_hero2["pos"] = Vector2i(3, 3); ai_hero2["hp"] = 20
+	var ai_mage := fs_mage.duplicate(); ai_mage["team"] = "enemy"; ai_mage["mp"] = 400
+	var ai_hero2 := a_e1.duplicate(); ai_hero2["team"] = "ally"; ai_hero2["pos"] = Vector2i(3, 3); ai_hero2["hp"] = 200
 	var ai_fs := Rules.enemy_skill_decide(fs_map, ai_mage, [ai_mage, ai_hero2])
 	check(ai_fs.get("skill", "") == "fire_spark" and ai_fs.get("target_pos", Vector2i.ZERO) == Vector2i(3, 3), "敵AI火花打站草地的敵人並點燃其格")
 	ai_hero2["pos"] = Vector2i(2, 3)
 	check(Rules.enemy_skill_decide(fs_map, ai_mage, [ai_mage, ai_hero2]).is_empty(), "敵AI火花敵人站平地不用")
-	ai_hero2["pos"] = Vector2i(3, 3); ai_hero2["hp"] = 8
+	ai_hero2["pos"] = Vector2i(3, 3); ai_hero2["hp"] = 80
 	check(Rules.enemy_skill_decide(fs_map, ai_mage, [ai_mage, ai_hero2]).is_empty(), "敵AI普通攻擊能擊殺時不用火花")
 	check(Data.skill_by_id("元素法師_1")["implemented"] == "fire_spark", "火花已接整裝實作對照")
 
 	# ---- 冰錐（元素法師2）：射程1-2低冰傷害＋緩速；水面凍結成可走冰面；冰凍裝置專精加強 ----
 	var ic_map := [".......", ".......", "..W....", "...WG..", ".......", ".......", "......."]
-	var ic_mage := {"name": "法師", "job": "元素法師", "team": "ally", "pos": Vector2i(1, 3), "hp": 18, "max_hp": 18, "mp": 40, "max_mp": 40, "atk": 12, "def": 2, "move": 4, "min_range": 1, "max_range": 2, "passives": [], "items": [], "skills": ["ice_cone"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var ic_e1 := a_e1.duplicate(); ic_e1["pos"] = Vector2i(2, 3); ic_e1["hp"] = 20
+	var ic_mage := {"name": "法師", "job": "元素法師", "team": "ally", "pos": Vector2i(1, 3), "hp": 180, "max_hp": 180, "mp": 400, "max_mp": 400, "atk": 120, "def": 20, "move": 4, "min_range": 1, "max_range": 2, "passives": [], "items": [], "skills": ["ice_cone"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var ic_e1 := a_e1.duplicate(); ic_e1["pos"] = Vector2i(2, 3); ic_e1["hp"] = 200
 	var ic_tiles := Rules.skill_tiles(ic_map, ic_mage, "ice_cone", [ic_mage, ic_e1])
 	check(Vector2i(2, 3) in ic_tiles and Vector2i(3, 3) in ic_tiles and Vector2i(2, 2) in ic_tiles and Vector2i(1, 2) not in ic_tiles and Vector2i(4, 3) not in ic_tiles, "冰錐可選射程1-2敵人格與空水面格、空平地與3格外草地不可選")
 	check(ic_e1 in Rules.skill_targets(ic_map, ic_mage, [ic_mage, ic_e1], "ice_cone"), "冰錐敵人列入紅框目標")
-	check(Rules.skill_damage(ic_map, ic_mage, ic_e1, "ice_cone") == 5, "冰錐低冰傷害＝普通傷害-3")
+	check(Rules.skill_damage(ic_map, ic_mage, ic_e1, "ice_cone") == 50, "冰錐低冰傷害＝普通傷害-3")
 	var ic_res := Rules.apply_skill(ic_map, ic_mage, ic_mage, [ic_mage, ic_e1], "ice_cone", null, 0, Vector2i(2, 3))
-	check(ic_e1["hp"] == 15 and ic_e1["slow"] == 2 and ic_mage["mp"] == 32 and ic_res["frozen"].is_empty(), "冰錐傷害敵人＋移動-2、陸地不凍結、扣MP8")
+	check(ic_e1["hp"] == 150 and ic_e1["slow"] == 2 and ic_mage["mp"] == 320 and ic_res["frozen"].is_empty(), "冰錐傷害敵人＋移動-2、陸地不凍結、扣MP80")
 	# 純凍結空水面：無傷害、不判暴擊、冰面3回合；冰面可通行成本1
 	ic_res = Rules.apply_skill(ic_map, ic_mage, ic_mage, [ic_mage, ic_e1], "ice_cone", null, 1, Vector2i(3, 3))
 	var ic_frozen: Dictionary = ic_res["frozen"]
 	check(not bool(ic_res.get("crit", false)) and int(ic_frozen[Vector2i(3, 3)]["turns"]) == 3, "冰錐純凍結水面不判暴擊、冰面3回合")
 	var ic_mover := a_e1.duplicate(); ic_mover["pos"] = Vector2i(2, 3); ic_mover["move"] = 2; ic_mover["slow"] = 0
 	check(int(Rules.move_range(ic_map, ic_mover, [ic_mover], {}, {}, ic_frozen)[Vector2i(4, 3)]) == 2 and not Rules.move_range(ic_map, ic_mover, [ic_mover]).has(Vector2i(4, 3)), "冰面可通行成本1、無冰水面擋路")
-	var ic_far_hero := a_e1.duplicate(); ic_far_hero["team"] = "ally"; ic_far_hero["pos"] = Vector2i(5, 3); ic_far_hero["hp"] = 20
+	var ic_far_hero := a_e1.duplicate(); ic_far_hero["team"] = "ally"; ic_far_hero["pos"] = Vector2i(5, 3); ic_far_hero["hp"] = 200
 	check(Rules.enemy_decide(ic_map, ic_mover, [ic_mover, ic_far_hero], {}, {}, ic_frozen)["move_to"] == Vector2i(4, 3), "敵AI移動範圍含冰面（踏冰靠近）")
 	# 重複凍結只刷新不疊加；tick融化；融化時站在上面不掉水、可走離開
 	ic_frozen[Vector2i(3, 3)]["turns"] = 1
@@ -1542,54 +1542,54 @@ func _init() -> void:
 	check(ic_frozen.is_empty() and Rules.move_range(ic_map, ic_stander, [ic_stander]).has(Vector2i(2, 3)), "冰面融化後站在上面的人可走離開（不掉水）")
 	# 敵人站在冰面：傷害＋緩速並刷新凍結
 	ic_frozen = {Vector2i(3, 3): {"turns": 1}}
-	var ic_e_ice := a_e1.duplicate(); ic_e_ice["pos"] = Vector2i(3, 3); ic_e_ice["hp"] = 20; ic_e_ice["slow"] = 0
+	var ic_e_ice := a_e1.duplicate(); ic_e_ice["pos"] = Vector2i(3, 3); ic_e_ice["hp"] = 200; ic_e_ice["slow"] = 0
 	ic_res = Rules.apply_skill(ic_map, ic_mage, ic_mage, [ic_mage, ic_e_ice], "ice_cone", null, 0, Vector2i(3, 3), {}, {}, {}, ic_frozen)
-	check(ic_e_ice["hp"] == 15 and ic_e_ice["slow"] == 2 and int(ic_res["frozen"][Vector2i(3, 3)]["turns"]) == 3, "冰錐打冰面上的敵人緩速並刷新凍結")
+	check(ic_e_ice["hp"] == 150 and ic_e_ice["slow"] == 2 and int(ic_res["frozen"][Vector2i(3, 3)]["turns"]) == 3, "冰錐打冰面上的敵人緩速並刷新凍結")
 	# 隊友格／空平地不合法不扣MP；城牆阻擋直線、土牆不擋
-	var ic_ally := a_e1.duplicate(); ic_ally["team"] = "ally"; ic_ally["pos"] = Vector2i(2, 3); ic_ally["hp"] = 20
+	var ic_ally := a_e1.duplicate(); ic_ally["team"] = "ally"; ic_ally["pos"] = Vector2i(2, 3); ic_ally["hp"] = 200
 	check(Vector2i(2, 3) not in Rules.skill_tiles(ic_map, ic_mage, "ice_cone", [ic_mage, ic_ally]), "冰錐隊友站的格不可選")
 	var ic_mp_before: int = ic_mage["mp"]
 	var ic_bad := Rules.apply_skill(ic_map, ic_mage, ic_mage, [ic_mage, ic_e1], "ice_cone", null, 0, Vector2i(1, 2))
 	check(ic_bad["effects"].is_empty() and ic_mage["mp"] == ic_mp_before, "冰錐空平地不合法、不扣MP")
-	var ic_e2 := a_e1.duplicate(); ic_e2["pos"] = Vector2i(3, 2); ic_e2["hp"] = 20
+	var ic_e2 := a_e1.duplicate(); ic_e2["pos"] = Vector2i(3, 2); ic_e2["hp"] = 200
 	var ic_city := {Vector2i(2, 3): {"team": "enemy", "turns": 2, "kind": "city"}}
 	var ic_earth := {Vector2i(2, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}
 	var ic_mage2 := ic_mage.duplicate(); ic_mage2["pos"] = Vector2i(1, 2)
 	check(Vector2i(3, 2) not in Rules.skill_tiles(ic_map, ic_mage2, "ice_cone", [ic_mage2, ic_e2], {Vector2i(2, 2): {"team": "enemy", "turns": 2, "kind": "city"}}), "冰錐直線被城牆阻擋不可選")
 	check(Vector2i(3, 2) in Rules.skill_tiles(ic_map, ic_mage2, "ice_cone", [ic_mage2, ic_e2], {Vector2i(2, 2): {"team": "enemy", "turns": 2, "kind": "earth"}}), "冰錐可越過土牆（土牆不擋射擊）")
 	# 冰凍裝置專精加強：法師傷害+30%、凍結+1（4回合）；非專精不加強
-	var ic_dev := ic_mage.duplicate(); ic_dev["items"] = ["freeze_device"]; ic_dev["mp"] = 40
-	check(Rules.skill_damage(ic_map, ic_dev, ic_e1, "ice_cone") == 7, "冰凍裝置法師冰錐傷害+30%（5→7）")
+	var ic_dev := ic_mage.duplicate(); ic_dev["items"] = ["freeze_device"]; ic_dev["mp"] = 400
+	check(Rules.skill_damage(ic_map, ic_dev, ic_e1, "ice_cone") == 65, "冰凍裝置法師冰錐傷害+30%（5→7）")
 	ic_res = Rules.apply_skill(ic_map, ic_dev, ic_dev, [ic_dev], "ice_cone", null, 0, Vector2i(3, 3))
 	check(int(ic_res["frozen"][Vector2i(3, 3)]["turns"]) == 4, "冰凍裝置法師凍結4回合")
-	var ic_non := ic_mage.duplicate(); ic_non["job"] = "劍士"; ic_non["items"] = ["freeze_device"]; ic_non["mp"] = 40
-	check(Rules.skill_damage(ic_map, ic_non, ic_e1, "ice_cone") == 5, "非專精裝冰凍裝置不加強冰錐傷害")
+	var ic_non := ic_mage.duplicate(); ic_non["job"] = "劍士"; ic_non["items"] = ["freeze_device"]; ic_non["mp"] = 400
+	check(Rules.skill_damage(ic_map, ic_non, ic_e1, "ice_cone") == 50, "非專精裝冰凍裝置不加強冰錐傷害")
 	ic_res = Rules.apply_skill(ic_map, ic_non, ic_non, [ic_non], "ice_cone", null, 0, Vector2i(3, 3))
 	check(int(ic_res["frozen"][Vector2i(3, 3)]["turns"]) == 3, "非專精裝冰凍裝置不加強凍結持續")
 	# 掩護攔截傷害、緩速仍作用原目標；暴擊；反擊
-	var ic_mage3 := ic_mage.duplicate(); ic_mage3["mp"] = 40; ic_mage3["hp"] = 18
-	var ic_e3 := a_e1.duplicate(); ic_e3["pos"] = Vector2i(2, 3); ic_e3["hp"] = 20; ic_e3["slow"] = 0
-	var ic_coverer := a_e1.duplicate(); ic_coverer["pos"] = Vector2i(2, 2); ic_coverer["hp"] = 20
+	var ic_mage3 := ic_mage.duplicate(); ic_mage3["mp"] = 400; ic_mage3["hp"] = 180
+	var ic_e3 := a_e1.duplicate(); ic_e3["pos"] = Vector2i(2, 3); ic_e3["hp"] = 200; ic_e3["slow"] = 0
+	var ic_coverer := a_e1.duplicate(); ic_coverer["pos"] = Vector2i(2, 2); ic_coverer["hp"] = 200
 	ic_e3["covered_by"] = ic_coverer
 	Rules.apply_skill(ic_map, ic_mage3, ic_mage3, [ic_mage3, ic_e3, ic_coverer], "ice_cone", null, 0, Vector2i(2, 3))
-	check(ic_e3["hp"] == 20 and ic_coverer["hp"] == 15 and ic_e3["slow"] == 2, "冰錐掩護攔截傷害、緩速仍作用原目標")
+	check(ic_e3["hp"] == 200 and ic_coverer["hp"] == 150 and ic_e3["slow"] == 2, "冰錐掩護攔截傷害、緩速仍作用原目標")
 	ic_e3["covered_by"] = null; ic_e3["slow"] = 0
 	Rules.apply_skill(ic_map, ic_mage3, ic_mage3, [ic_mage3, ic_e3], "ice_cone", null, 1, Vector2i(2, 3))
-	check(ic_e3["hp"] == 12 and ic_e3["slow"] == 2, "冰錐暴擊傷害1.5倍（5→8）＋緩速")
-	var ic_e4 := a_e1.duplicate(); ic_e4["pos"] = Vector2i(2, 3); ic_e4["hp"] = 20; ic_e4["passives"] = ["passive_counter"]; ic_e4["max_range"] = 2
+	check(ic_e3["hp"] == 125 and ic_e3["slow"] == 2, "冰錐暴擊傷害1.5倍（5→8）＋緩速")
+	var ic_e4 := a_e1.duplicate(); ic_e4["pos"] = Vector2i(2, 3); ic_e4["hp"] = 200; ic_e4["passives"] = ["passive_counter"]; ic_e4["max_range"] = 2
 	Rules.apply_skill(ic_map, ic_mage3, ic_mage3, [ic_mage3, ic_e4], "ice_cone", null, 0, Vector2i(2, 3))
-	check(ic_e4["hp"] == 15 and ic_mage3["hp"] == 16, "冰錐受擊者依反擊來源反擊（30%）")
+	check(ic_e4["hp"] == 150 and ic_mage3["hp"] == 156, "冰錐受擊者依反擊來源反擊（30%）")
 	# 冰面與位移互動：擊退上冰面／跳劈落冰面／擒抱落冰面／鐵壁推進踏冰面
 	var ic_ice := {Vector2i(3, 3): {"turns": 3}}
 	check(not bool(Rules.knockback_result(ic_map, Vector2i(1, 3), ic_e1, [ic_e1], {}, ic_ice)["blocked"]) and bool(Rules.knockback_result(ic_map, Vector2i(1, 3), ic_e1, [ic_e1])["blocked"]), "擊退可退上冰面、退入水面被擋")
 	check(Vector2i(3, 3) in Rules.skill_tiles(ic_map, ic_mage, "leap_strike", [ic_mage], {}, ic_ice) and Vector2i(3, 3) not in Rules.skill_tiles(ic_map, ic_mage, "leap_strike", [ic_mage]), "跳劈可落冰面、不可落水面")
 	check(Vector2i(3, 3) in Rules.grapple_landing_tiles(ic_map, ic_mage, [ic_mage], {}, ic_ice), "擒抱投擲可落冰面")
-	var ic_pusher := {"name": "重裝", "job": "重裝", "team": "ally", "pos": Vector2i(1, 3), "hp": 34, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["iron_push"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var ic_pusher := {"name": "重裝", "job": "重裝", "team": "ally", "pos": Vector2i(1, 3), "hp": 340, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["iron_push"], "slow": 0, "taunted_by": null, "covered_by": null}
 	Rules.apply_skill(ic_map, ic_pusher, ic_pusher, [ic_pusher], "iron_push", null, 0, Vector2i(3, 3), {}, {}, {}, ic_ice)
 	check(ic_pusher["pos"] == Vector2i(3, 3), "鐵壁推進可踏上冰面")
 	# 敵AI：距離2近戰敵人緩速；已緩速／遠攻／貼身不用；普通能擊殺不用
-	var ai_ic_mage := ic_mage.duplicate(); ai_ic_mage["team"] = "enemy"; ai_ic_mage["mp"] = 40
-	var ai_ic_hero := a_e1.duplicate(); ai_ic_hero["team"] = "ally"; ai_ic_hero["pos"] = Vector2i(3, 3); ai_ic_hero["hp"] = 20; ai_ic_hero["slow"] = 0; ai_ic_hero["max_range"] = 1
+	var ai_ic_mage := ic_mage.duplicate(); ai_ic_mage["team"] = "enemy"; ai_ic_mage["mp"] = 400
+	var ai_ic_hero := a_e1.duplicate(); ai_ic_hero["team"] = "ally"; ai_ic_hero["pos"] = Vector2i(3, 3); ai_ic_hero["hp"] = 200; ai_ic_hero["slow"] = 0; ai_ic_hero["max_range"] = 1
 	var ai_ic := Rules.enemy_skill_decide(wmap2, ai_ic_mage, [ai_ic_mage, ai_ic_hero])
 	check(ai_ic.get("skill", "") == "ice_cone" and ai_ic.get("target_pos", Vector2i.ZERO) == Vector2i(3, 3), "敵AI冰錐緩速距離2近戰敵人")
 	ai_ic_hero["slow"] = 2
@@ -1602,184 +1602,184 @@ func _init() -> void:
 
 	# ---- 土牆（元素法師4）：2格內空格築1格牆2回合，只擋移動不擋射擊、無掩護；路障工具持續+1 ----
 	var ew_map := [".......", ".......", "..R....", "...W...", ".......", ".......", "......."]
-	var ew_mage := ic_mage.duplicate(); ew_mage["skills"] = ["earth_wall"]; ew_mage["mp"] = 40
-	var ew_e1 := a_e1.duplicate(); ew_e1["pos"] = Vector2i(2, 3); ew_e1["hp"] = 20
+	var ew_mage := ic_mage.duplicate(); ew_mage["skills"] = ["earth_wall"]; ew_mage["mp"] = 400
+	var ew_e1 := a_e1.duplicate(); ew_e1["pos"] = Vector2i(2, 3); ew_e1["hp"] = 200
 	var ew_tiles := Rules.skill_tiles(ew_map, ew_mage, "earth_wall", [ew_mage, ew_e1])
 	check(Vector2i(1, 2) in ew_tiles and Vector2i(3, 3) not in ew_tiles and Vector2i(2, 2) not in ew_tiles and Vector2i(2, 3) not in ew_tiles and Vector2i(4, 3) not in ew_tiles, "土牆可選2格內空格、水面／岩石／有單位格／3格外不可選")
 	var ew_walls: Dictionary = {}
 	Rules.apply_skill(ew_map, ew_mage, ew_mage, [ew_mage, ew_e1], "earth_wall", null, 0, Vector2i(1, 2), ew_walls)
-	check(ew_walls.size() == 1 and String(ew_walls[Vector2i(1, 2)]["kind"]) == "earth" and int(ew_walls[Vector2i(1, 2)]["turns"]) == 2 and ew_mage["mp"] == 22, "土牆生成1格2回合、扣MP18")
+	check(ew_walls.size() == 1 and String(ew_walls[Vector2i(1, 2)]["kind"]) == "earth" and int(ew_walls[Vector2i(1, 2)]["turns"]) == 2 and ew_mage["mp"] == 220, "土牆生成1格2回合、扣MP180")
 	check(not Rules.move_range(ew_map, ew_e1, [ew_e1], ew_walls).has(Vector2i(1, 2)), "土牆阻擋移動")
 	var ew_bad := Rules.apply_skill(ew_map, ew_mage, ew_mage, [ew_mage, ew_e1], "earth_wall", null, 0, Vector2i(2, 3), ew_walls)
-	check(ew_bad["effects"].is_empty() and ew_mage["mp"] == 22 and ew_walls.size() == 1, "土牆選有單位格不合法、不扣MP")
+	check(ew_bad["effects"].is_empty() and ew_mage["mp"] == 220 and ew_walls.size() == 1, "土牆選有單位格不合法、不扣MP")
 	# 不擋直線射擊、無掩護（對照城牆）
 	var ew_shooter := a_e1.duplicate(); ew_shooter["team"] = "ally"; ew_shooter["pos"] = Vector2i(5, 3); ew_shooter["min_range"] = 2; ew_shooter["max_range"] = 3
-	var ew_target := a_e1.duplicate(); ew_target["pos"] = Vector2i(2, 3); ew_target["hp"] = 20
+	var ew_target := a_e1.duplicate(); ew_target["pos"] = Vector2i(2, 3); ew_target["hp"] = 200
 	var ew_mid := {Vector2i(3, 3): {"team": "ally", "turns": 2, "kind": "earth"}}
 	var ew_mid_city := {Vector2i(3, 3): {"team": "ally", "turns": 2, "kind": "city"}}
 	check(ew_target in Rules.action_targets(ew_shooter, [ew_shooter, ew_target], ew_mid) and ew_target not in Rules.action_targets(ew_shooter, [ew_shooter, ew_target], ew_mid_city), "土牆不擋直線射擊、城牆擋")
 	check(not Rules.wall_cover(ew_shooter, ew_target, {Vector2i(3, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}) and Rules.wall_cover(ew_shooter, ew_target, {Vector2i(3, 3): {"team": "enemy", "turns": 2, "kind": "city"}}), "土牆無掩護減半、城牆有")
 	# 突刺可穿土牆打牆後敵人；擊退撞土牆被擋追加傷害
-	var ew_swd := {"name": "劍士", "job": "劍士", "team": "ally", "pos": Vector2i(1, 3), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["thrust"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var ew_e2 := a_e1.duplicate(); ew_e2["pos"] = Vector2i(3, 3); ew_e2["hp"] = 20
+	var ew_swd := {"name": "劍士", "job": "劍士", "team": "ally", "pos": Vector2i(1, 3), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["thrust"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var ew_e2 := a_e1.duplicate(); ew_e2["pos"] = Vector2i(3, 3); ew_e2["hp"] = 200
 	var ew_wall2 := {Vector2i(2, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}
 	check(Vector2i(3, 3) in Rules.skill_tiles(wmap2, ew_swd, "thrust", [ew_swd, ew_e2], ew_wall2), "突刺範圍穿過土牆")
 	Rules.apply_skill(wmap2, ew_swd, ew_swd, [ew_swd, ew_e2], "thrust", null, 0, Vector2i(2, 3), ew_wall2)
-	check(ew_e2["hp"] < 20, "突刺可打土牆後敵人")
+	check(ew_e2["hp"] < 200, "突刺可打土牆後敵人")
 	check(bool(Rules.knockback_result(wmap2, Vector2i(1, 3), ew_e2, [ew_e2], {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "earth"}})["blocked"]), "擊退撞土牆被擋（追加傷害）")
 	# 路障工具專精加強持續+1；tick消失
-	var ew_tool := ew_mage.duplicate(); ew_tool["items"] = ["barricade_tool"]; ew_tool["mp"] = 40
+	var ew_tool := ew_mage.duplicate(); ew_tool["items"] = ["barricade_tool"]; ew_tool["mp"] = 400
 	var ew_walls3: Dictionary = {}
 	Rules.apply_skill(ew_map, ew_tool, ew_tool, [ew_tool], "earth_wall", null, 0, Vector2i(2, 3), ew_walls3)
 	check(int(ew_walls3[Vector2i(2, 3)]["turns"]) == 3, "路障工具加強土牆持續3回合")
 	Rules.tick_walls(ew_walls); Rules.tick_walls(ew_walls)
 	check(ew_walls.is_empty(), "土牆2回合後消失")
 	# 敵AI：低HP法師朝近戰敵人築牆；滿血／遠攻敵人不用
-	var ai_ew_mage := ew_mage.duplicate(); ai_ew_mage["team"] = "enemy"; ai_ew_mage["hp"] = 7; ai_ew_mage["mp"] = 40
-	var ai_ew_hero := a_e1.duplicate(); ai_ew_hero["team"] = "ally"; ai_ew_hero["pos"] = Vector2i(4, 3); ai_ew_hero["hp"] = 20; ai_ew_hero["max_range"] = 1
+	var ai_ew_mage := ew_mage.duplicate(); ai_ew_mage["team"] = "enemy"; ai_ew_mage["hp"] = 70; ai_ew_mage["mp"] = 400
+	var ai_ew_hero := a_e1.duplicate(); ai_ew_hero["team"] = "ally"; ai_ew_hero["pos"] = Vector2i(4, 3); ai_ew_hero["hp"] = 200; ai_ew_hero["max_range"] = 1
 	var ai_ew := Rules.enemy_skill_decide(wmap2, ai_ew_mage, [ai_ew_mage, ai_ew_hero])
 	check(ai_ew.get("skill", "") == "earth_wall" and ai_ew.get("target_pos", Vector2i.ZERO) == Vector2i(2, 3), "敵AI低HP法師朝近戰敵人築土牆")
-	ai_ew_mage["hp"] = 18
+	ai_ew_mage["hp"] = 180
 	check(Rules.enemy_skill_decide(wmap2, ai_ew_mage, [ai_ew_mage, ai_ew_hero]).is_empty(), "敵AI滿血法師不用土牆")
-	ai_ew_mage["hp"] = 7; ai_ew_hero["max_range"] = 3
+	ai_ew_mage["hp"] = 70; ai_ew_hero["max_range"] = 3
 	check(Rules.enemy_skill_decide(wmap2, ai_ew_mage, [ai_ew_mage, ai_ew_hero]).is_empty(), "敵AI土牆對遠攻敵人不用（擋不住射擊）")
 	check(Data.skill_by_id("元素法師_4")["implemented"] == "earth_wall", "土牆已接整裝實作對照")
 
 	# ---- 烈焰十字（元素法師5）：射程1-3十字中火傷敵，草地點燃沿草地擴散、森林只燒十字內1回合；火油瓶加強 ----
 	var fc_map := [".........", "..GGG....", "..GFG....", "..GGG....", "....G....", ".........", ".....G..."]
-	var fc_mage := ic_mage.duplicate(); fc_mage["skills"] = ["flame_cross"]; fc_mage["mp"] = 40
+	var fc_mage := ic_mage.duplicate(); fc_mage["skills"] = ["flame_cross"]; fc_mage["mp"] = 400
 	var fc_tiles := Rules.skill_tiles(fc_map, fc_mage, "flame_cross", [fc_mage])
 	check(Vector2i(3, 3) in fc_tiles and Vector2i(4, 3) in fc_tiles and Vector2i(1, 3) not in fc_tiles and Vector2i(5, 3) not in fc_tiles, "烈焰十字中心射程1-3、自身格與4格外不可選")
 	check(Vector2i(3, 3) not in Rules.skill_tiles(fc_map, fc_mage, "flame_cross", [fc_mage], {Vector2i(2, 3): {"team": "enemy", "turns": 2, "kind": "city"}}) and Vector2i(3, 3) in Rules.skill_tiles(fc_map, fc_mage, "flame_cross", [fc_mage], {Vector2i(2, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}), "烈焰十字中心直線被城牆阻擋不可選、土牆不擋")
-	var fc_e1 := a_e1.duplicate(); fc_e1["pos"] = Vector2i(4, 3); fc_e1["hp"] = 20
-	var fc_e2 := a_e1.duplicate(); fc_e2["pos"] = Vector2i(2, 1); fc_e2["hp"] = 20
-	var fc_ally := a_e1.duplicate(); fc_ally["team"] = "ally"; fc_ally["pos"] = Vector2i(2, 3); fc_ally["hp"] = 20
-	check(Rules.skill_damage(fc_map, fc_mage, fc_e1, "flame_cross") == 8, "烈焰十字中火傷害＝普通傷害")
+	var fc_e1 := a_e1.duplicate(); fc_e1["pos"] = Vector2i(4, 3); fc_e1["hp"] = 200
+	var fc_e2 := a_e1.duplicate(); fc_e2["pos"] = Vector2i(2, 1); fc_e2["hp"] = 200
+	var fc_ally := a_e1.duplicate(); fc_ally["team"] = "ally"; fc_ally["pos"] = Vector2i(2, 3); fc_ally["hp"] = 200
+	check(Rules.skill_damage(fc_map, fc_mage, fc_e1, "flame_cross") == 80, "烈焰十字中火傷害＝普通傷害")
 	var fc_res := Rules.apply_skill(fc_map, fc_mage, fc_mage, [fc_mage, fc_e1, fc_e2, fc_ally], "flame_cross", null, 0, Vector2i(3, 3))
-	check(fc_e1["hp"] == 12 and fc_ally["hp"] == 20 and fc_e2["hp"] == 20 and fc_mage["mp"] == 14, "烈焰十字十字傷敵、隊友與十字外敵人不受傷、扣MP26")
+	check(fc_e1["hp"] == 120 and fc_ally["hp"] == 200 and fc_e2["hp"] == 200 and fc_mage["mp"] == 140, "烈焰十字十字傷敵、隊友與十字外敵人不受傷、扣MP260")
 	var fc_burn: Dictionary = fc_res["burning"]
 	check(fc_burn.has(Vector2i(2, 1)) and fc_burn.has(Vector2i(4, 4)) and int(fc_burn[Vector2i(2, 1)]["turns"]) == 3 and int(fc_burn[Vector2i(3, 2)]["turns"]) == 1 and not fc_burn.has(Vector2i(5, 6)), "烈焰十字草地沿相鄰草地擴散不限十字、森林只燒十字內1回合、孤立草地不燒")
 	check(Vector2i(2, 1) in Rules.flame_ignite_preview(fc_map, Vector2i(3, 3)) and Vector2i(5, 6) not in Rules.flame_ignite_preview(fc_map, Vector2i(3, 3)), "烈焰十字點燃預覽含擴散格（hover警示）")
 	# 重複施放草地疊層；射程外不合法不扣MP；純點燃不判暴擊
-	fc_mage["mp"] = 40
+	fc_mage["mp"] = 400
 	fc_res = Rules.apply_skill(fc_map, fc_mage, fc_mage, [fc_mage], "flame_cross", null, 1, Vector2i(3, 3), {}, fc_burn)
 	check(int(fc_res["burning"][Vector2i(3, 3)]["stacks"]) == 2 and not bool(fc_res["crit"]), "烈焰十字重複施放草地燃燒疊層、純點燃不判暴擊")
 	var fc_bad := Rules.apply_skill(fc_map, fc_mage, fc_mage, [fc_mage], "flame_cross", null, 0, Vector2i(5, 3))
-	check(fc_bad["effects"].is_empty() and fc_mage["mp"] == 14, "烈焰十字中心射程外不合法、不扣MP")
+	check(fc_bad["effects"].is_empty() and fc_mage["mp"] == 140, "烈焰十字中心射程外不合法、不扣MP")
 	# 火油瓶專精加強：傷害+30%、燃燒+1（草地4／森林2）；非專精不加強
-	var fc_oil := fc_mage.duplicate(); fc_oil["items"] = ["fire_oil"]; fc_oil["mp"] = 40
-	check(Rules.skill_damage(fc_map, fc_oil, fc_e1, "flame_cross") == 10, "火油瓶法師烈焰十字傷害+30%（8→10）")
+	var fc_oil := fc_mage.duplicate(); fc_oil["items"] = ["fire_oil"]; fc_oil["mp"] = 400
+	check(Rules.skill_damage(fc_map, fc_oil, fc_e1, "flame_cross") == 104, "火油瓶法師烈焰十字傷害+30%（8→10）")
 	fc_res = Rules.apply_skill(fc_map, fc_oil, fc_oil, [fc_oil], "flame_cross", null, 0, Vector2i(3, 3))
 	check(int(fc_res["burning"][Vector2i(3, 3)]["turns"]) == 4 and int(fc_res["burning"][Vector2i(3, 2)]["turns"]) == 2, "火油瓶法師烈焰十字燃燒持續+1（草地4／森林2）")
 	var fc_non := fc_mage.duplicate(); fc_non["job"] = "劍士"; fc_non["items"] = ["fire_oil"]
-	check(Rules.skill_damage(fc_map, fc_non, fc_e1, "flame_cross") == 8, "非專精裝火油瓶不加強烈焰十字")
+	check(Rules.skill_damage(fc_map, fc_non, fc_e1, "flame_cross") == 80, "非專精裝火油瓶不加強烈焰十字")
 	# 暴擊；掩護攔截；反擊
-	var fc_mage2 := fc_mage.duplicate(); fc_mage2["mp"] = 40; fc_mage2["hp"] = 18
-	var fc_e3 := a_e1.duplicate(); fc_e3["pos"] = Vector2i(4, 3); fc_e3["hp"] = 20
+	var fc_mage2 := fc_mage.duplicate(); fc_mage2["mp"] = 400; fc_mage2["hp"] = 180
+	var fc_e3 := a_e1.duplicate(); fc_e3["pos"] = Vector2i(4, 3); fc_e3["hp"] = 200
 	Rules.apply_skill(fc_map, fc_mage2, fc_mage2, [fc_mage2, fc_e3], "flame_cross", null, 1, Vector2i(3, 3))
-	check(fc_e3["hp"] == 8, "烈焰十字暴擊傷害1.5倍（8→12）")
-	var fc_coverer := a_e1.duplicate(); fc_coverer["pos"] = Vector2i(4, 2); fc_coverer["hp"] = 20
-	fc_e3["hp"] = 20; fc_e3["covered_by"] = fc_coverer; fc_mage2["mp"] = 40
+	check(fc_e3["hp"] == 80, "烈焰十字暴擊傷害1.5倍（8→12）")
+	var fc_coverer := a_e1.duplicate(); fc_coverer["pos"] = Vector2i(4, 2); fc_coverer["hp"] = 200
+	fc_e3["hp"] = 200; fc_e3["covered_by"] = fc_coverer; fc_mage2["mp"] = 400
 	Rules.apply_skill(fc_map, fc_mage2, fc_mage2, [fc_mage2, fc_e3, fc_coverer], "flame_cross", null, 0, Vector2i(3, 3))
-	check(fc_e3["hp"] == 20 and fc_coverer["hp"] == 12, "烈焰十字掩護攔截傷害")
-	fc_e3["covered_by"] = null; fc_e3["hp"] = 20; fc_mage2["mp"] = 40; fc_e3["passives"] = ["passive_counter"]; fc_e3["max_range"] = 3
+	check(fc_e3["hp"] == 200 and fc_coverer["hp"] == 120, "烈焰十字掩護攔截傷害")
+	fc_e3["covered_by"] = null; fc_e3["hp"] = 200; fc_mage2["mp"] = 400; fc_e3["passives"] = ["passive_counter"]; fc_e3["max_range"] = 3
 	Rules.apply_skill(fc_map, fc_mage2, fc_mage2, [fc_mage2, fc_e3], "flame_cross", null, 0, Vector2i(3, 3))
-	check(fc_e3["hp"] == 12 and fc_mage2["hp"] == 16, "烈焰十字受擊者依反擊來源反擊（30%）")
+	check(fc_e3["hp"] == 120 and fc_mage2["hp"] == 156, "烈焰十字受擊者依反擊來源反擊（30%）")
 	# 敵AI：十字波及兩名才用；擴散會燒隊友腳下草地時不用；單名不斬殺不用
-	var ai_fc_mage := fc_mage.duplicate(); ai_fc_mage["team"] = "enemy"; ai_fc_mage["mp"] = 40
-	var ai_fc_h1 := a_e1.duplicate(); ai_fc_h1["team"] = "ally"; ai_fc_h1["pos"] = Vector2i(4, 3); ai_fc_h1["hp"] = 20
-	var ai_fc_h2 := a_e1.duplicate(); ai_fc_h2["team"] = "ally"; ai_fc_h2["pos"] = Vector2i(3, 4); ai_fc_h2["hp"] = 20
+	var ai_fc_mage := fc_mage.duplicate(); ai_fc_mage["team"] = "enemy"; ai_fc_mage["mp"] = 400
+	var ai_fc_h1 := a_e1.duplicate(); ai_fc_h1["team"] = "ally"; ai_fc_h1["pos"] = Vector2i(4, 3); ai_fc_h1["hp"] = 200
+	var ai_fc_h2 := a_e1.duplicate(); ai_fc_h2["team"] = "ally"; ai_fc_h2["pos"] = Vector2i(3, 4); ai_fc_h2["hp"] = 200
 	var ai_fc := Rules.enemy_skill_decide(fc_map, ai_fc_mage, [ai_fc_mage, ai_fc_h1, ai_fc_h2])
 	check(ai_fc.get("skill", "") == "flame_cross" and ai_fc.get("target_pos", Vector2i.ZERO) == Vector2i(3, 3), "敵AI烈焰十字選十字波及兩名的中心")
-	var ai_fc_ally := a_e1.duplicate(); ai_fc_ally["pos"] = Vector2i(2, 1); ai_fc_ally["hp"] = 20
+	var ai_fc_ally := a_e1.duplicate(); ai_fc_ally["pos"] = Vector2i(2, 1); ai_fc_ally["hp"] = 200
 	check(Rules.enemy_skill_decide(fc_map, ai_fc_mage, [ai_fc_mage, ai_fc_h1, ai_fc_h2, ai_fc_ally]).is_empty(), "敵AI烈焰十字擴散會燒隊友腳下草地時不用")
 	check(Rules.enemy_skill_decide(fc_map, ai_fc_mage, [ai_fc_mage, ai_fc_h1]).is_empty(), "敵AI烈焰十字只波及一名且不斬殺不用")
 	check(Data.skill_by_id("元素法師_5")["implemented"] == "flame_cross", "烈焰十字已接整裝實作對照")
 
 	# ---- 暴風雪（元素法師6）：環形2-4低冰傷敵＋緩速，環內水面大片凍結；冰凍裝置加強 ----
 	var bz_map := ["....W....", "....W....", "....W....", "W.....W.W", ".........", ".........", "....W...."]
-	var bz_mage := ic_mage.duplicate(); bz_mage["pos"] = Vector2i(4, 3); bz_mage["skills"] = ["blizzard"]; bz_mage["mp"] = 40
+	var bz_mage := ic_mage.duplicate(); bz_mage["pos"] = Vector2i(4, 3); bz_mage["skills"] = ["blizzard"]; bz_mage["mp"] = 400
 	var bz_tiles := Rules.skill_tiles(bz_map, bz_mage, "blizzard", [bz_mage])
 	check(Vector2i(4, 3) not in bz_tiles and Vector2i(4, 4) not in bz_tiles and Vector2i(4, 5) in bz_tiles and Vector2i(0, 3) in bz_tiles and Vector2i(8, 3) in bz_tiles and Vector2i(0, 0) not in bz_tiles, "暴風雪環形2-4、自身與貼身格不在範圍")
-	var bz_e1 := a_e1.duplicate(); bz_e1["pos"] = Vector2i(6, 4); bz_e1["hp"] = 20; bz_e1["slow"] = 0
-	var bz_e2 := a_e1.duplicate(); bz_e2["pos"] = Vector2i(2, 3); bz_e2["hp"] = 20; bz_e2["slow"] = 0
-	var bz_adj := a_e1.duplicate(); bz_adj["pos"] = Vector2i(4, 4); bz_adj["hp"] = 20; bz_adj["slow"] = 0
-	var bz_ally := a_e1.duplicate(); bz_ally["team"] = "ally"; bz_ally["pos"] = Vector2i(4, 5); bz_ally["hp"] = 20; bz_ally["slow"] = 0
+	var bz_e1 := a_e1.duplicate(); bz_e1["pos"] = Vector2i(6, 4); bz_e1["hp"] = 200; bz_e1["slow"] = 0
+	var bz_e2 := a_e1.duplicate(); bz_e2["pos"] = Vector2i(2, 3); bz_e2["hp"] = 200; bz_e2["slow"] = 0
+	var bz_adj := a_e1.duplicate(); bz_adj["pos"] = Vector2i(4, 4); bz_adj["hp"] = 200; bz_adj["slow"] = 0
+	var bz_ally := a_e1.duplicate(); bz_ally["team"] = "ally"; bz_ally["pos"] = Vector2i(4, 5); bz_ally["hp"] = 200; bz_ally["slow"] = 0
 	check(bz_e1 in Rules.skill_targets(bz_map, bz_mage, [bz_mage, bz_e1, bz_ally], "blizzard") and bz_ally not in Rules.skill_targets(bz_map, bz_mage, [bz_mage, bz_e1, bz_ally], "blizzard"), "暴風雪紅框只列環內敵人")
-	check(Rules.skill_damage(bz_map, bz_mage, bz_e1, "blizzard") == 5, "暴風雪低冰傷害＝普通傷害-3")
+	check(Rules.skill_damage(bz_map, bz_mage, bz_e1, "blizzard") == 50, "暴風雪低冰傷害＝普通傷害-3")
 	var bz_res := Rules.apply_skill(bz_map, bz_mage, bz_mage, [bz_mage, bz_e1, bz_e2, bz_adj, bz_ally], "blizzard", null, 0)
-	check(bz_e1["hp"] == 15 and bz_e2["hp"] == 15 and bz_e1["slow"] == 2 and bz_adj["hp"] == 20 and bz_ally["hp"] == 20 and bz_ally["slow"] == 0 and bz_mage["mp"] == 2, "暴風雪環內敵人傷害＋移動-2、貼身敵人與環內隊友不受影響、扣MP38")
+	check(bz_e1["hp"] == 150 and bz_e2["hp"] == 150 and bz_e1["slow"] == 2 and bz_adj["hp"] == 200 and bz_ally["hp"] == 200 and bz_ally["slow"] == 0 and bz_mage["mp"] == 80, "暴風雪環內敵人傷害＋移動-2、貼身敵人與環內隊友不受影響、扣MP320")
 	var bz_frozen: Dictionary = bz_res["frozen"]
 	check(bz_frozen.size() == 6 and int(bz_frozen[Vector2i(6, 3)]["turns"]) == 3 and not bz_frozen.has(Vector2i(4, 2)), "暴風雪環內水面大片凍結3回合、環外貼身水面不凍")
 	bz_e2["slow"] = 0
 	check(Rules.move_range(bz_map, bz_e2, [bz_e2], {}, {}, bz_frozen).has(Vector2i(6, 3)), "暴風雪凍結水面可通行（冰面）")
 	# 純凍結可施放不判暴擊；環內無敵人無水面不合法不扣MP
-	var bz_mage2 := bz_mage.duplicate(); bz_mage2["mp"] = 40
+	var bz_mage2 := bz_mage.duplicate(); bz_mage2["mp"] = 400
 	bz_res = Rules.apply_skill(bz_map, bz_mage2, bz_mage2, [bz_mage2], "blizzard", null, 1)
 	check(bz_res["frozen"].size() == 6 and not bool(bz_res["crit"]), "暴風雪純凍結水面可施放、不判暴擊")
 	var bz_bad := Rules.apply_skill(wmap2, bz_mage2, bz_mage2, [bz_mage2], "blizzard", null, 0)
-	check(bz_bad["effects"].is_empty() and bz_mage2["mp"] == 2, "暴風雪環內無敵人無水面不合法、不扣MP")
+	check(bz_bad["effects"].is_empty() and bz_mage2["mp"] == 80, "暴風雪環內無敵人無水面不合法、不扣MP")
 	# 冰凍裝置專精加強：傷害+30%、凍結4回合；非專精不加強
-	var bz_dev := bz_mage.duplicate(); bz_dev["items"] = ["freeze_device"]; bz_dev["mp"] = 40
-	check(Rules.skill_damage(bz_map, bz_dev, bz_e1, "blizzard") == 7, "冰凍裝置法師暴風雪傷害+30%（5→7）")
+	var bz_dev := bz_mage.duplicate(); bz_dev["items"] = ["freeze_device"]; bz_dev["mp"] = 400
+	check(Rules.skill_damage(bz_map, bz_dev, bz_e1, "blizzard") == 65, "冰凍裝置法師暴風雪傷害+30%（5→7）")
 	bz_res = Rules.apply_skill(bz_map, bz_dev, bz_dev, [bz_dev], "blizzard", null, 0)
 	check(int(bz_res["frozen"][Vector2i(6, 3)]["turns"]) == 4, "冰凍裝置法師暴風雪凍結4回合")
-	var bz_non := bz_mage.duplicate(); bz_non["job"] = "劍士"; bz_non["items"] = ["freeze_device"]; bz_non["mp"] = 40
-	check(Rules.skill_damage(bz_map, bz_non, bz_e1, "blizzard") == 5, "非專精裝冰凍裝置不加強暴風雪")
+	var bz_non := bz_mage.duplicate(); bz_non["job"] = "劍士"; bz_non["items"] = ["freeze_device"]; bz_non["mp"] = 400
+	check(Rules.skill_damage(bz_map, bz_non, bz_e1, "blizzard") == 50, "非專精裝冰凍裝置不加強暴風雪")
 	# 掩護攔截傷害、緩速仍作用原目標；暴擊；反擊
-	var bz_mage3 := bz_mage.duplicate(); bz_mage3["mp"] = 40; bz_mage3["hp"] = 18
-	var bz_e3 := a_e1.duplicate(); bz_e3["pos"] = Vector2i(6, 3); bz_e3["hp"] = 20; bz_e3["slow"] = 0
-	var bz_coverer := a_e1.duplicate(); bz_coverer["pos"] = Vector2i(5, 3); bz_coverer["hp"] = 20
+	var bz_mage3 := bz_mage.duplicate(); bz_mage3["mp"] = 400; bz_mage3["hp"] = 180
+	var bz_e3 := a_e1.duplicate(); bz_e3["pos"] = Vector2i(6, 3); bz_e3["hp"] = 200; bz_e3["slow"] = 0
+	var bz_coverer := a_e1.duplicate(); bz_coverer["pos"] = Vector2i(5, 3); bz_coverer["hp"] = 200
 	bz_e3["covered_by"] = bz_coverer
 	Rules.apply_skill(bz_map, bz_mage3, bz_mage3, [bz_mage3, bz_e3, bz_coverer], "blizzard", null, 0)
-	check(bz_e3["hp"] == 20 and bz_coverer["hp"] == 15 and bz_e3["slow"] == 2, "暴風雪掩護攔截傷害、緩速仍作用原目標")
-	bz_e3["covered_by"] = null; bz_e3["slow"] = 0; bz_mage3["mp"] = 40
+	check(bz_e3["hp"] == 200 and bz_coverer["hp"] == 150 and bz_e3["slow"] == 2, "暴風雪掩護攔截傷害、緩速仍作用原目標")
+	bz_e3["covered_by"] = null; bz_e3["slow"] = 0; bz_mage3["mp"] = 400
 	Rules.apply_skill(bz_map, bz_mage3, bz_mage3, [bz_mage3, bz_e3], "blizzard", null, 1)
-	check(bz_e3["hp"] == 12 and bz_e3["slow"] == 2, "暴風雪暴擊傷害1.5倍（5→8）＋緩速")
-	bz_e3["hp"] = 20; bz_e3["slow"] = 0; bz_e3["passives"] = ["passive_counter"]; bz_e3["max_range"] = 3; bz_mage3["mp"] = 40
+	check(bz_e3["hp"] == 125 and bz_e3["slow"] == 2, "暴風雪暴擊傷害1.5倍（5→8）＋緩速")
+	bz_e3["hp"] = 200; bz_e3["slow"] = 0; bz_e3["passives"] = ["passive_counter"]; bz_e3["max_range"] = 3; bz_mage3["mp"] = 400
 	Rules.apply_skill(bz_map, bz_mage3, bz_mage3, [bz_mage3, bz_e3], "blizzard", null, 0)
-	check(bz_e3["hp"] == 15 and bz_mage3["hp"] == 16, "暴風雪受擊者依反擊來源反擊（30%）")
+	check(bz_e3["hp"] == 150 and bz_mage3["hp"] == 156, "暴風雪受擊者依反擊來源反擊（30%）")
 	# 敵AI：環內兩名才用；單名不斬殺不用；環外殘血能斬殺用
-	var ai_bz_mage := bz_mage.duplicate(); ai_bz_mage["team"] = "enemy"; ai_bz_mage["mp"] = 40
-	var ai_bz_h1 := a_e1.duplicate(); ai_bz_h1["team"] = "ally"; ai_bz_h1["pos"] = Vector2i(6, 3); ai_bz_h1["hp"] = 20; ai_bz_h1["slow"] = 0
-	var ai_bz_h2 := a_e1.duplicate(); ai_bz_h2["team"] = "ally"; ai_bz_h2["pos"] = Vector2i(2, 3); ai_bz_h2["hp"] = 20; ai_bz_h2["slow"] = 0
+	var ai_bz_mage := bz_mage.duplicate(); ai_bz_mage["team"] = "enemy"; ai_bz_mage["mp"] = 400
+	var ai_bz_h1 := a_e1.duplicate(); ai_bz_h1["team"] = "ally"; ai_bz_h1["pos"] = Vector2i(6, 3); ai_bz_h1["hp"] = 200; ai_bz_h1["slow"] = 0
+	var ai_bz_h2 := a_e1.duplicate(); ai_bz_h2["team"] = "ally"; ai_bz_h2["pos"] = Vector2i(2, 3); ai_bz_h2["hp"] = 200; ai_bz_h2["slow"] = 0
 	check(Rules.enemy_skill_decide(bz_map, ai_bz_mage, [ai_bz_mage, ai_bz_h1, ai_bz_h2]).get("skill", "") == "blizzard", "敵AI暴風雪環內兩名敵人時使用")
 	check(Rules.enemy_skill_decide(bz_map, ai_bz_mage, [ai_bz_mage, ai_bz_h1]).is_empty(), "敵AI暴風雪只波及一名且不斬殺不用（不為凍水面單獨施放）")
-	ai_bz_h1["pos"] = Vector2i(7, 3); ai_bz_h1["hp"] = 5
+	ai_bz_h1["pos"] = Vector2i(7, 3); ai_bz_h1["hp"] = 50
 	check(Rules.enemy_skill_decide(bz_map, ai_bz_mage, [ai_bz_mage, ai_bz_h1]).get("skill", "") == "blizzard", "敵AI暴風雪斬殺普通攻擊打不到的殘血敵人")
 	check(Data.skill_by_id("元素法師_6")["implemented"] == "blizzard", "暴風雪已接整裝實作對照")
 
 	# ---- 標記（遊俠2）：射程2-4無傷害，標記者一方對其傷害+3持續2回合，刷新不疊加 ----
-	var rg_ranger := {"name": "遊俠", "job": "遊俠", "team": "ally", "pos": Vector2i(1, 3), "hp": 20, "max_hp": 20, "mp": 30, "max_mp": 30, "atk": 10, "def": 3, "move": 6, "min_range": 2, "max_range": 3, "passives": [], "items": [], "skills": ["mark", "retreat_shot", "trap"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var rg_foe := a_e1.duplicate(); rg_foe["pos"] = Vector2i(5, 3); rg_foe["hp"] = 20
+	var rg_ranger := {"name": "遊俠", "job": "遊俠", "team": "ally", "pos": Vector2i(1, 3), "hp": 200, "max_hp": 200, "mp": 300, "max_mp": 300, "atk": 100, "def": 30, "move": 6, "min_range": 2, "max_range": 3, "passives": [], "items": [], "skills": ["mark", "retreat_shot", "trap"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var rg_foe := a_e1.duplicate(); rg_foe["pos"] = Vector2i(5, 3); rg_foe["hp"] = 200
 	var rg_tiles := Rules.skill_tiles(wmap2, rg_ranger, "mark", [rg_ranger, rg_foe])
 	check(Vector2i(2, 3) not in rg_tiles and Vector2i(3, 3) in rg_tiles and Vector2i(5, 3) in rg_tiles and Vector2i(6, 3) not in rg_tiles, "標記射程2-4、貼身與5格外不可選")
 	var rg_eagle := rg_ranger.duplicate(); rg_eagle["items"] = ["eagle_eye_lens"]
 	check(Vector2i(2, 3) in Rules.skill_tiles(wmap2, rg_eagle, "mark") and Vector2i(6, 3) in Rules.skill_tiles(wmap2, rg_eagle, "mark"), "鷹眼透鏡標記射程1-5（單體技能）")
 	check(rg_foe in Rules.skill_targets(wmap2, rg_ranger, [rg_ranger, rg_foe], "mark") and rg_foe not in Rules.skill_targets(wmap2, rg_ranger, [rg_ranger, rg_foe], "mark", {Vector2i(3, 3): {"team": "enemy", "turns": 2, "kind": "city"}}), "標記目標直線被城牆阻擋不可選")
 	Rules.apply_skill(wmap2, rg_ranger, rg_foe, [rg_ranger, rg_foe], "mark", null, 0)
-	check(rg_foe["hp"] == 20 and Rules.is_marked(rg_foe) and int(rg_foe["marked_turns"]) == 2 and rg_ranger["mp"] == 24, "標記無傷害、持續2回合、扣MP6")
+	check(rg_foe["hp"] == 200 and Rules.is_marked(rg_foe) and int(rg_foe["marked_turns"]) == 2 and rg_ranger["mp"] == 240, "標記無傷害、持續2回合、扣MP60")
 	Rules.resolve_attack(wmap2, rg_ranger, rg_foe, Rules.damage(wmap2, rg_ranger, rg_foe))
-	check(rg_foe["hp"] == 11, "標記後我方普通攻擊傷害+3（6+3）")
+	check(rg_foe["hp"] == 110, "標記後我方普通攻擊傷害+3（6+3）")
 	# 掩護攔截：傷害打在掩護者身上不吃標記加成
-	var rg_coverer := a_e1.duplicate(); rg_coverer["pos"] = Vector2i(5, 2); rg_coverer["hp"] = 20
+	var rg_coverer := a_e1.duplicate(); rg_coverer["pos"] = Vector2i(5, 2); rg_coverer["hp"] = 200
 	rg_foe["covered_by"] = rg_coverer
 	Rules.resolve_attack(wmap2, rg_ranger, rg_foe, Rules.damage(wmap2, rg_ranger, rg_foe))
-	check(rg_foe["hp"] == 11 and rg_coverer["hp"] == 14, "標記掩護攔截傷害不吃加成（掩護者只受6）")
+	check(rg_foe["hp"] == 110 and rg_coverer["hp"] == 140, "標記掩護攔截傷害不吃加成（掩護者只受6）")
 	# 刷新不疊加、過期；非標記者一方無加成
 	Rules.tick_statuses([rg_foe])
-	rg_ranger["mp"] = 30
+	rg_ranger["mp"] = 300
 	Rules.apply_skill(wmap2, rg_ranger, rg_foe, [rg_ranger, rg_foe], "mark", null, 0)
-	check(int(rg_foe["marked_turns"]) == 2 and int(rg_foe["marked_amount"]) == 3, "標記刷新持續不疊加幅度")
+	check(int(rg_foe["marked_turns"]) == 2 and int(rg_foe["marked_amount"]) == 30, "標記刷新持續不疊加幅度")
 	Rules.tick_statuses([rg_foe]); Rules.tick_statuses([rg_foe])
 	check(not Rules.is_marked(rg_foe), "標記2回合後過期")
 	var rg_ally_victim := rg_ranger.duplicate(); Rules.apply_mark(rg_ally_victim, "enemy")
-	check(Rules.marked_bonus(rg_ranger, rg_ally_victim) == 0 and Rules.marked_bonus(rg_foe, rg_ally_victim) == 3, "標記加成只給標記者一方")
+	check(Rules.marked_bonus(rg_ranger, rg_ally_victim) == 0 and Rules.marked_bonus(rg_foe, rg_ally_victim) == 30, "標記加成只給標記者一方")
 	var rg_bad := Rules.apply_skill(wmap2, rg_ranger, rg_ranger, [rg_ranger], "mark", null, 0)
-	check(rg_bad["effects"].is_empty() and rg_ranger["mp"] == 24, "標記選非敵人不合法、不扣MP")
+	check(rg_bad["effects"].is_empty() and rg_ranger["mp"] == 240, "標記選非敵人不合法、不扣MP")
 
 	# ---- 退射（遊俠3）：射程2-3低傷害，兩段選擇退的落點（2格內空地且更遠離目標）----
-	var rt_foe := a_e1.duplicate(); rt_foe["pos"] = Vector2i(3, 3); rt_foe["hp"] = 20
+	var rt_foe := a_e1.duplicate(); rt_foe["pos"] = Vector2i(3, 3); rt_foe["hp"] = 200
 	var rt_close := a_e1.duplicate(); rt_close["pos"] = Vector2i(2, 3)
 	var rt_far := a_e1.duplicate(); rt_far["pos"] = Vector2i(5, 3)
 	check(rt_foe in Rules.skill_targets(wmap2, rg_ranger, [rg_ranger, rt_foe], "retreat_shot") and rt_close not in Rules.skill_targets(wmap2, rg_ranger, [rg_ranger, rt_close], "retreat_shot") and rt_far not in Rules.skill_targets(wmap2, rg_ranger, [rg_ranger, rt_far], "retreat_shot"), "退射射程2-3、貼身與4格外不可選")
@@ -1790,95 +1790,95 @@ func _init() -> void:
 	check(Vector2i(0, 3) not in Rules.retreat_landing_tiles(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe, rt_blocker]) and Vector2i(0, 2) not in Rules.retreat_landing_tiles(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe], {Vector2i(0, 2): {"team": "enemy", "turns": 2, "kind": "earth"}}), "退射落點有單位／牆不可選")
 	var rt_ice_map := [".........", ".........", ".........", "W........", ".........", ".........", "........."]
 	check(Vector2i(0, 3) in Rules.retreat_landing_tiles(rt_ice_map, rg_ranger, rt_foe, [rg_ranger, rt_foe], {}, {Vector2i(0, 3): {"turns": 3}}) and Vector2i(0, 3) not in Rules.retreat_landing_tiles(rt_ice_map, rg_ranger, rt_foe, [rg_ranger, rt_foe]), "退射落點認冰面、水面不可選")
-	rg_ranger["mp"] = 30; rg_ranger["pos"] = Vector2i(1, 3)
+	rg_ranger["mp"] = 300; rg_ranger["pos"] = Vector2i(1, 3)
 	Rules.apply_skill(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe], "retreat_shot", null, 0, Vector2i(0, 3))
-	check(rt_foe["hp"] == 17 and rg_ranger["pos"] == Vector2i(0, 3) and rg_ranger["mp"] == 21, "退射低傷害（普通-3）後退到落點、扣MP9")
-	rg_ranger["pos"] = Vector2i(1, 3); rt_foe["hp"] = 20
+	check(rt_foe["hp"] == 170 and rg_ranger["pos"] == Vector2i(0, 3) and rg_ranger["mp"] == 210, "退射低傷害（普通-3）後退到落點、扣MP90")
+	rg_ranger["pos"] = Vector2i(1, 3); rt_foe["hp"] = 200
 	var rt_bad := Rules.apply_skill(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe], "retreat_shot", null, 0, Vector2i(2, 2))
-	check(rt_bad["effects"].is_empty() and rg_ranger["mp"] == 21 and rt_foe["hp"] == 20, "退射落點未更遠離目標不合法、不扣MP")
+	check(rt_bad["effects"].is_empty() and rg_ranger["mp"] == 210 and rt_foe["hp"] == 200, "退射落點未更遠離目標不合法、不扣MP")
 	# 掩護／暴擊／擊殺照常退；反擊以退後位置判定（退遠避開、退近仍吃）
-	var rt_coverer := a_e1.duplicate(); rt_coverer["pos"] = Vector2i(3, 2); rt_coverer["hp"] = 20
-	rt_foe["covered_by"] = rt_coverer; rg_ranger["mp"] = 30
+	var rt_coverer := a_e1.duplicate(); rt_coverer["pos"] = Vector2i(3, 2); rt_coverer["hp"] = 200
+	rt_foe["covered_by"] = rt_coverer; rg_ranger["mp"] = 300
 	Rules.apply_skill(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe, rt_coverer], "retreat_shot", null, 0, Vector2i(0, 3))
-	check(rt_foe["hp"] == 20 and rt_coverer["hp"] == 17 and rg_ranger["pos"] == Vector2i(0, 3), "退射掩護攔截傷害、施放者照常退")
-	rt_foe["covered_by"] = null; rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["mp"] = 30
+	check(rt_foe["hp"] == 200 and rt_coverer["hp"] == 170 and rg_ranger["pos"] == Vector2i(0, 3), "退射掩護攔截傷害、施放者照常退")
+	rt_foe["covered_by"] = null; rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["mp"] = 300
 	Rules.apply_skill(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe], "retreat_shot", null, 1, Vector2i(0, 3))
-	check(rt_foe["hp"] == 15, "退射暴擊傷害1.5倍（3→5）")
-	rt_foe["hp"] = 3; rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["mp"] = 30
+	check(rt_foe["hp"] == 155, "退射暴擊傷害1.5倍（3→5）")
+	rt_foe["hp"] = 30; rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["mp"] = 300
 	Rules.apply_skill(wmap2, rg_ranger, rt_foe, [rg_ranger, rt_foe], "retreat_shot", null, 0, Vector2i(0, 3))
 	check(rt_foe["hp"] == 0 and rg_ranger["pos"] == Vector2i(0, 3), "退射擊殺目標照常退")
-	var rt_counter := a_e1.duplicate(); rt_counter["pos"] = Vector2i(4, 3); rt_counter["hp"] = 20; rt_counter["passives"] = ["passive_counter"]; rt_counter["min_range"] = 1; rt_counter["max_range"] = 3
-	rg_ranger["pos"] = Vector2i(2, 3); rg_ranger["hp"] = 20; rg_ranger["mp"] = 30
+	var rt_counter := a_e1.duplicate(); rt_counter["pos"] = Vector2i(4, 3); rt_counter["hp"] = 200; rt_counter["passives"] = ["passive_counter"]; rt_counter["min_range"] = 1; rt_counter["max_range"] = 3
+	rg_ranger["pos"] = Vector2i(2, 3); rg_ranger["hp"] = 200; rg_ranger["mp"] = 300
 	Rules.apply_skill(wmap2, rg_ranger, rt_counter, [rg_ranger, rt_counter], "retreat_shot", null, 0, Vector2i(0, 3))
-	check(rg_ranger["hp"] == 20, "退射退到反擊射程外避開反擊（反擊在退移動後結算）")
-	rg_ranger["pos"] = Vector2i(2, 3); rg_ranger["mp"] = 30; rt_counter["hp"] = 20
+	check(rg_ranger["hp"] == 200, "退射退到反擊射程外避開反擊（反擊在退移動後結算）")
+	rg_ranger["pos"] = Vector2i(2, 3); rg_ranger["mp"] = 300; rt_counter["hp"] = 200
 	Rules.apply_skill(wmap2, rg_ranger, rt_counter, [rg_ranger, rt_counter], "retreat_shot", null, 0, Vector2i(1, 3))
-	check(rg_ranger["hp"] == 18, "退射落點仍在反擊射程內照常吃反擊")
+	check(rg_ranger["hp"] == 179, "退射落點仍在反擊射程內照常吃反擊")
 
 	# ---- 陷阱（遊俠4）：相鄰空格放置2回合，敵人踩上中傷害＋定身1回合；專精加強 ----
-	rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["hp"] = 20; rg_ranger["mp"] = 30; rg_ranger["items"] = []
-	var tr_foe := a_e1.duplicate(); tr_foe["pos"] = Vector2i(2, 3); tr_foe["hp"] = 20
+	rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["hp"] = 200; rg_ranger["mp"] = 300; rg_ranger["items"] = []
+	var tr_foe := a_e1.duplicate(); tr_foe["pos"] = Vector2i(2, 3); tr_foe["hp"] = 200
 	var tr_tiles := Rules.trap_tiles(wmap2, rg_ranger, [rg_ranger, tr_foe], {Vector2i(1, 2): {"team": "enemy", "turns": 2, "kind": "earth"}})
 	check(Vector2i(0, 3) in tr_tiles and Vector2i(1, 4) in tr_tiles and Vector2i(2, 3) not in tr_tiles and Vector2i(1, 2) not in tr_tiles and Vector2i(3, 3) not in tr_tiles, "陷阱只放相鄰空格（有單位／牆／非相鄰不可放）")
 	var tr_traps: Dictionary = {}
 	var tr_res := Rules.apply_skill(wmap2, rg_ranger, rg_ranger, [rg_ranger], "trap", null, 0, Vector2i(2, 3), {}, {}, {}, {}, tr_traps)
-	check(tr_traps.has(Vector2i(2, 3)) and int(tr_traps[Vector2i(2, 3)]["turns"]) == 2 and int(tr_traps[Vector2i(2, 3)]["root_turns"]) == 1 and rg_ranger["mp"] == 17, "陷阱放置2回合定身1回合、扣MP13")
+	check(tr_traps.has(Vector2i(2, 3)) and int(tr_traps[Vector2i(2, 3)]["turns"]) == 2 and int(tr_traps[Vector2i(2, 3)]["root_turns"]) == 1 and rg_ranger["mp"] == 170, "陷阱放置2回合定身1回合、扣MP130")
 	check(Vector2i(2, 3) not in Rules.trap_tiles(wmap2, rg_ranger, [rg_ranger], {}, {}, tr_traps), "已有陷阱格不可重複放置")
-	var tr_ally := rg_ranger.duplicate(); tr_ally["pos"] = Vector2i(2, 3); tr_ally["hp"] = 20
-	check(Rules.check_trap(wmap2, tr_ally, tr_traps).is_empty() and tr_ally["hp"] == 20 and tr_traps.has(Vector2i(2, 3)), "己方踩陷阱不觸發不消耗")
+	var tr_ally := rg_ranger.duplicate(); tr_ally["pos"] = Vector2i(2, 3); tr_ally["hp"] = 200
+	check(Rules.check_trap(wmap2, tr_ally, tr_traps).is_empty() and tr_ally["hp"] == 200 and tr_traps.has(Vector2i(2, 3)), "己方踩陷阱不觸發不消耗")
 	tr_foe["pos"] = Vector2i(2, 3)
 	var tr_fx := Rules.check_trap(wmap2, tr_foe, tr_traps)
-	check(not tr_fx.is_empty() and tr_foe["hp"] == 11 and tr_traps.is_empty() and int(tr_foe["rooted_turns"]) == 1, "敵人踩陷阱受中傷害（普通+3=9）＋定身、陷阱消耗")
+	check(not tr_fx.is_empty() and tr_foe["hp"] == 110 and tr_traps.is_empty() and int(tr_foe["rooted_turns"]) == 1, "敵人踩陷阱受中傷害（普通+3=9）＋定身、陷阱消耗")
 	Rules.clear_root_fresh([tr_foe], "enemy")
 	check(Rules.is_rooted(tr_foe) and Rules.move_range(wmap2, tr_foe, [tr_foe]).size() == 1, "定身回合移動力歸零")
 	Rules.tick_rooted([tr_foe], "enemy")
 	check(int(tr_foe["rooted_turns"]) == 0 and Rules.move_range(wmap2, tr_foe, [tr_foe]).size() > 1, "定身1回合後解除")
 	# 專精加強：陷阱工具傷害+50%定身2；強化版+100%定身2持續3；非遊俠不加強
-	var tr_tool := rg_ranger.duplicate(); tr_tool["items"] = ["trap_tool"]; tr_tool["mp"] = 30
+	var tr_tool := rg_ranger.duplicate(); tr_tool["items"] = ["trap_tool"]; tr_tool["mp"] = 300
 	var tr_traps2: Dictionary = {}
 	Rules.apply_skill(wmap2, tr_tool, tr_tool, [tr_tool], "trap", null, 0, Vector2i(2, 3), {}, {}, {}, {}, tr_traps2)
-	var tr_victim := a_e1.duplicate(); tr_victim["pos"] = Vector2i(2, 3); tr_victim["hp"] = 30; tr_victim["max_hp"] = 30
+	var tr_victim := a_e1.duplicate(); tr_victim["pos"] = Vector2i(2, 3); tr_victim["hp"] = 300; tr_victim["max_hp"] = 300
 	Rules.check_trap(wmap2, tr_victim, tr_traps2)
-	check(tr_victim["hp"] == 16 and int(tr_victim["rooted_turns"]) == 2, "陷阱工具遊俠傷害+50%（9→14）、定身2回合")
-	var tr_heavy := rg_ranger.duplicate(); tr_heavy["items"] = ["heavy_trap_tool"]; tr_heavy["mp"] = 30
+	check(tr_victim["hp"] == 165 and int(tr_victim["rooted_turns"]) == 2, "陷阱工具遊俠傷害+50%（9→14）、定身2回合")
+	var tr_heavy := rg_ranger.duplicate(); tr_heavy["items"] = ["heavy_trap_tool"]; tr_heavy["mp"] = 300
 	var tr_traps3: Dictionary = {}
 	Rules.apply_skill(wmap2, tr_heavy, tr_heavy, [tr_heavy], "trap", null, 0, Vector2i(2, 3), {}, {}, {}, {}, tr_traps3)
 	check(int(tr_traps3[Vector2i(2, 3)]["turns"]) == 3, "強化陷阱工具持續+1回合（3回合）")
-	tr_victim["hp"] = 30; tr_victim["rooted_turns"] = 0
+	tr_victim["hp"] = 300; tr_victim["rooted_turns"] = 0
 	Rules.check_trap(wmap2, tr_victim, tr_traps3)
-	check(tr_victim["hp"] == 12 and int(tr_victim["rooted_turns"]) == 2, "強化陷阱工具傷害+100%（9→18）、定身2回合")
+	check(tr_victim["hp"] == 120 and int(tr_victim["rooted_turns"]) == 2, "強化陷阱工具傷害+100%（9→18）、定身2回合")
 	var tr_non := rg_ranger.duplicate(); tr_non["job"] = "劍士"; tr_non["items"] = ["trap_tool"]
 	check(Rules.trap_damage_mult(tr_non) == 1.0 and Rules.trap_root_turns(tr_non) == 1, "非專精裝陷阱工具不加強陷阱")
-	var tr_traps4: Dictionary = {Vector2i(2, 3): {"team": "ally", "turns": 2, "atk": 10, "mult": 1.0, "root_turns": 1}}
+	var tr_traps4: Dictionary = {Vector2i(2, 3): {"team": "ally", "turns": 2, "atk": 100, "mult": 1.0, "root_turns": 1}}
 	Rules.tick_traps(tr_traps4); Rules.tick_traps(tr_traps4)
 	check(tr_traps4.is_empty(), "陷阱2回合後消失")
 	# 位移落點觸發：擒抱投擲落上陷阱、退射落上敵方陷阱
-	var tr_grappler := {"name": "狂戰", "job": "狂戰", "team": "ally", "pos": Vector2i(2, 3), "hp": 28, "max_hp": 28, "mp": 30, "max_mp": 30, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["grapple_throw"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var tr_thrown := a_e1.duplicate(); tr_thrown["pos"] = Vector2i(3, 3); tr_thrown["hp"] = 30; tr_thrown["max_hp"] = 30
-	var tr_traps5: Dictionary = {Vector2i(4, 3): {"team": "ally", "turns": 2, "atk": 10, "mult": 1.0, "root_turns": 1}}
+	var tr_grappler := {"name": "狂戰", "job": "狂戰", "team": "ally", "pos": Vector2i(2, 3), "hp": 280, "max_hp": 280, "mp": 300, "max_mp": 300, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["grapple_throw"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var tr_thrown := a_e1.duplicate(); tr_thrown["pos"] = Vector2i(3, 3); tr_thrown["hp"] = 300; tr_thrown["max_hp"] = 300
+	var tr_traps5: Dictionary = {Vector2i(4, 3): {"team": "ally", "turns": 2, "atk": 100, "mult": 1.0, "root_turns": 1}}
 	Rules.apply_skill(wmap2, tr_grappler, tr_thrown, [tr_grappler, tr_thrown], "grapple_throw", null, 0, Vector2i(4, 3), {}, {}, {}, {}, tr_traps5)
-	check(tr_thrown["hp"] == 15 and tr_traps5.is_empty() and int(tr_thrown["rooted_turns"]) == 1, "擒抱投擲落點踩陷阱觸發（擒抱6＋陷阱9）")
-	rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["hp"] = 20; rg_ranger["mp"] = 30
-	var rt_foe2 := a_e1.duplicate(); rt_foe2["pos"] = Vector2i(3, 3); rt_foe2["hp"] = 20
-	var tr_traps6: Dictionary = {Vector2i(0, 3): {"team": "enemy", "turns": 2, "atk": 10, "mult": 1.0, "root_turns": 1}}
+	check(tr_thrown["hp"] == 150 and tr_traps5.is_empty() and int(tr_thrown["rooted_turns"]) == 1, "擒抱投擲落點踩陷阱觸發（擒抱6＋陷阱9）")
+	rg_ranger["pos"] = Vector2i(1, 3); rg_ranger["hp"] = 200; rg_ranger["mp"] = 300
+	var rt_foe2 := a_e1.duplicate(); rt_foe2["pos"] = Vector2i(3, 3); rt_foe2["hp"] = 200
+	var tr_traps6: Dictionary = {Vector2i(0, 3): {"team": "enemy", "turns": 2, "atk": 100, "mult": 1.0, "root_turns": 1}}
 	Rules.apply_skill(wmap2, rg_ranger, rt_foe2, [rg_ranger, rt_foe2], "retreat_shot", null, 0, Vector2i(0, 3), {}, {}, {}, {}, tr_traps6)
-	check(rg_ranger["hp"] == 10 and tr_traps6.is_empty() and int(rg_ranger["rooted_turns"]) == 1, "退射落點踩敵方陷阱觸發（中傷害10）")
+	check(rg_ranger["hp"] == 100 and tr_traps6.is_empty() and int(rg_ranger["rooted_turns"]) == 1, "退射落點踩敵方陷阱觸發（中傷害10）")
 
 	# 敵AI三招：標記打不到的高血目標／退射被逼近／陷阱敵人接近中打不到人
-	var ai_rg := rg_ranger.duplicate(); ai_rg["team"] = "enemy"; ai_rg["pos"] = Vector2i(1, 3); ai_rg["mp"] = 30; ai_rg["skills"] = ["mark"]
-	var ai_rg_mate := a_e1.duplicate(); ai_rg_mate["pos"] = Vector2i(0, 0); ai_rg_mate["hp"] = 20
-	var ai_rg_hero := a_e1.duplicate(); ai_rg_hero["team"] = "ally"; ai_rg_hero["pos"] = Vector2i(5, 3); ai_rg_hero["hp"] = 20
+	var ai_rg := rg_ranger.duplicate(); ai_rg["team"] = "enemy"; ai_rg["pos"] = Vector2i(1, 3); ai_rg["mp"] = 300; ai_rg["skills"] = ["mark"]
+	var ai_rg_mate := a_e1.duplicate(); ai_rg_mate["pos"] = Vector2i(0, 0); ai_rg_mate["hp"] = 200
+	var ai_rg_hero := a_e1.duplicate(); ai_rg_hero["team"] = "ally"; ai_rg_hero["pos"] = Vector2i(5, 3); ai_rg_hero["hp"] = 200
 	check(Rules.enemy_skill_decide(wmap2, ai_rg, [ai_rg, ai_rg_mate, ai_rg_hero]).get("skill", "") == "mark", "敵AI標記普通射程外的高血目標")
-	ai_rg_hero["hp"] = 5
+	ai_rg_hero["hp"] = 50
 	check(Rules.enemy_skill_decide(wmap2, ai_rg, [ai_rg, ai_rg_mate, ai_rg_hero]).is_empty(), "敵AI不標記殘血可斬殺目標")
-	ai_rg["skills"] = ["retreat_shot"]; ai_rg["pos"] = Vector2i(2, 3); ai_rg["hp"] = 20
-	ai_rg_hero["pos"] = Vector2i(4, 3); ai_rg_hero["hp"] = 20
+	ai_rg["skills"] = ["retreat_shot"]; ai_rg["pos"] = Vector2i(2, 3); ai_rg["hp"] = 200
+	ai_rg_hero["pos"] = Vector2i(4, 3); ai_rg_hero["hp"] = 200
 	var ai_rt := Rules.enemy_skill_decide(wmap2, ai_rg, [ai_rg, ai_rg_hero])
 	check(ai_rt.get("skill", "") == "retreat_shot" and Rules.manhattan(ai_rt.get("target_pos", Vector2i.ZERO), ai_rg_hero["pos"]) > 2, "敵AI被近戰逼近時退射拉開距離")
 	ai_rg_hero["pos"] = Vector2i(5, 3)
 	check(Rules.enemy_skill_decide(wmap2, ai_rg, [ai_rg, ai_rg_hero]).is_empty(), "敵AI未被逼近不用退射")
 	ai_rg["skills"] = ["trap"]; ai_rg["pos"] = Vector2i(1, 3)
-	ai_rg_hero["pos"] = Vector2i(6, 3); ai_rg_hero["hp"] = 20
+	ai_rg_hero["pos"] = Vector2i(6, 3); ai_rg_hero["hp"] = 200
 	var ai_tr := Rules.enemy_skill_decide(wmap2, ai_rg, [ai_rg, ai_rg_hero])
 	check(ai_tr.get("skill", "") == "trap" and ai_tr.get("target_pos", Vector2i.ZERO) == Vector2i(2, 3), "敵AI打不到人、敵人接近中朝敵方向放陷阱")
 	ai_rg_hero["pos"] = Vector2i(3, 3)
@@ -1887,10 +1887,10 @@ func _init() -> void:
 
 	# ---- 林間隱匿（遊俠5）／牽制射擊（遊俠6）----
 	var fh_map := [".........", ".........", ".........", "...F.....", ".........", ".........", "........."]
-	var fh_ranger := {"name": "遊俠", "job": "遊俠", "team": "ally", "pos": Vector2i(3, 3), "hp": 15, "max_hp": 20, "mp": 30, "max_mp": 30, "atk": 10, "def": 3, "move": 6, "min_range": 2, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["forest_hide", "suppression_shot"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var fh_shooter := {"name": "敵射手", "job": "弓手", "team": "enemy", "pos": Vector2i(6, 3), "hp": 20, "max_hp": 20, "mp": 30, "max_mp": 30, "atk": 10, "def": 4, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["mark", "pin_arrow"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var fh_ranger := {"name": "遊俠", "job": "遊俠", "team": "ally", "pos": Vector2i(3, 3), "hp": 150, "max_hp": 200, "mp": 300, "max_mp": 300, "atk": 100, "def": 30, "move": 6, "min_range": 2, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["forest_hide", "suppression_shot"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var fh_shooter := {"name": "敵射手", "job": "弓手", "team": "enemy", "pos": Vector2i(6, 3), "hp": 200, "max_hp": 200, "mp": 300, "max_mp": 300, "atk": 100, "def": 40, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["mark", "pin_arrow"], "slow": 0, "taunted_by": null, "covered_by": null}
 	Rules.apply_skill(fh_map, fh_ranger, fh_ranger, [fh_ranger, fh_shooter], "forest_hide", null, 0)
-	check(Rules.hidden_active(fh_map, fh_ranger) and fh_ranger["mp"] == 12, "林間隱匿森林格生效、扣MP18")
+	check(Rules.hidden_active(fh_map, fh_ranger) and fh_ranger["mp"] == 120, "林間隱匿森林格生效、扣MP180")
 	var fh_ally_shooter := fh_shooter.duplicate(); fh_ally_shooter["team"] = "ally"; fh_ally_shooter["pos"] = Vector2i(6, 3)
 	var fh_enemy_hidden := fh_ranger.duplicate(); fh_enemy_hidden["team"] = "enemy"
 	check(fh_enemy_hidden not in Rules.action_targets(fh_ally_shooter, [fh_ally_shooter, fh_enemy_hidden], {}, fh_map) and not Rules.can_be_targeted_by(fh_map, fh_shooter, fh_ranger), "隱匿中不可被選為普通攻擊目標")
@@ -1898,7 +1898,7 @@ func _init() -> void:
 	check(Vector2i(3, 3) not in Rules.fire_spark_tiles(fh_map, fh_shooter, [fh_shooter, fh_ranger]), "隱匿中不可點其格施放火花")
 	var fh_far := fh_shooter.duplicate(); fh_far["items"] = ["far_sight_lens"]
 	check(Rules.can_be_targeted_by(fh_map, fh_far, fh_ranger) and fh_ranger in Rules.skill_targets(fh_map, fh_far, [fh_far, fh_ranger], "mark"), "遠望鏡看穿隱匿可選為目標")
-	var fh_healer := {"name": "治療師", "job": "治療師", "team": "ally", "pos": Vector2i(3, 1), "hp": 20, "max_hp": 20, "mp": 40, "max_mp": 40, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["minor_heal"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var fh_healer := {"name": "治療師", "job": "治療師", "team": "ally", "pos": Vector2i(3, 1), "hp": 200, "max_hp": 200, "mp": 400, "max_mp": 400, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["minor_heal"], "slow": 0, "taunted_by": null, "covered_by": null}
 	check(fh_ranger in Rules.skill_targets(fh_map, fh_healer, [fh_healer, fh_ranger], "minor_heal"), "隱匿不擋同隊治療選目標")
 	# 離開森林暫時失效、回到森林恢復（解讀待確認）
 	fh_ranger["pos"] = Vector2i(2, 3)
@@ -1906,113 +1906,113 @@ func _init() -> void:
 	fh_ranger["pos"] = Vector2i(3, 3)
 	check(Rules.hidden_active(fh_map, fh_ranger), "回到森林隱匿恢復生效")
 	# 非傷害行動不解除；傷害技能／普通攻擊解除
-	fh_ranger["mp"] = 30
+	fh_ranger["mp"] = 300
 	Rules.apply_skill(fh_map, fh_ranger, fh_shooter, [fh_ranger, fh_shooter], "mark", null, 0)
 	check(Rules.is_hidden(fh_ranger), "標記（非傷害）不解除隱匿")
 	Rules.apply_skill(fh_map, fh_ranger, fh_shooter, [fh_ranger, fh_shooter], "retreat_shot", null, 0, Vector2i(2, 3))
 	check(not Rules.is_hidden(fh_ranger) and fh_ranger["pos"] == Vector2i(2, 3), "傷害技能解除隱匿（退射）")
-	fh_ranger["pos"] = Vector2i(3, 3); fh_ranger["mp"] = 30; fh_shooter["hp"] = 20
+	fh_ranger["pos"] = Vector2i(3, 3); fh_ranger["mp"] = 300; fh_shooter["hp"] = 200
 	Rules.apply_skill(fh_map, fh_ranger, fh_ranger, [fh_ranger, fh_shooter], "forest_hide", null, 0)
 	Rules.resolve_attack(fh_map, fh_ranger, fh_shooter, Rules.damage(fh_map, fh_ranger, fh_shooter))
 	check(not Rules.is_hidden(fh_ranger), "普通攻擊解除隱匿")
 	# 範圍技能仍波及＋受傷打破（爆裂箭十字）
-	fh_ranger["mp"] = 30; fh_ranger["hp"] = 15
+	fh_ranger["mp"] = 300; fh_ranger["hp"] = 150
 	Rules.apply_skill(fh_map, fh_ranger, fh_ranger, [fh_ranger, fh_shooter], "forest_hide", null, 0)
-	var fh_blaster := fh_shooter.duplicate(); fh_blaster["pos"] = Vector2i(1, 3); fh_blaster["mp"] = 24; fh_blaster["items"] = []
+	var fh_blaster := fh_shooter.duplicate(); fh_blaster["pos"] = Vector2i(1, 3); fh_blaster["mp"] = 240; fh_blaster["items"] = []
 	Rules.apply_skill(fh_map, fh_blaster, fh_blaster, [fh_blaster, fh_ranger], "blast_arrow", null, 0, Vector2i(3, 3))
-	check(fh_ranger["hp"] < 15 and not Rules.is_hidden(fh_ranger), "範圍技能十字波及隱匿者、受傷打破隱匿")
+	check(fh_ranger["hp"] < 150 and not Rules.is_hidden(fh_ranger), "範圍技能十字波及隱匿者、受傷打破隱匿")
 	# 煙霧工具專精加強不限森林；非遊俠不加強
-	var fh_smoke := fh_ranger.duplicate(); fh_smoke["pos"] = Vector2i(2, 3); fh_smoke["mp"] = 30; fh_smoke["hp"] = 20; fh_smoke["items"] = ["smoke_tool"]
+	var fh_smoke := fh_ranger.duplicate(); fh_smoke["pos"] = Vector2i(2, 3); fh_smoke["mp"] = 300; fh_smoke["hp"] = 200; fh_smoke["items"] = ["smoke_tool"]
 	Rules.apply_skill(fh_map, fh_smoke, fh_smoke, [fh_smoke], "forest_hide", null, 0)
 	check(Rules.hidden_active(fh_map, fh_smoke), "煙霧工具遊俠隱匿不限森林格")
-	var fh_non := fh_smoke.duplicate(); fh_non["job"] = "劍士"; fh_non["mp"] = 30
+	var fh_non := fh_smoke.duplicate(); fh_non["job"] = "劍士"; fh_non["mp"] = 300
 	Rules.apply_skill(fh_map, fh_non, fh_non, [fh_non], "forest_hide", null, 0)
 	check(Rules.is_hidden(fh_non) and not Rules.hidden_active(fh_map, fh_non), "非遊俠裝煙霧工具不加強隱匿（平地未生效）")
 	# 濃霧裝置：不限森林＋被打破再觸發一次，第二次受傷正式解除
-	var fh_dense := fh_ranger.duplicate(); fh_dense["pos"] = Vector2i(2, 3); fh_dense["mp"] = 30; fh_dense["hp"] = 20; fh_dense["items"] = ["dense_fog_device"]
+	var fh_dense := fh_ranger.duplicate(); fh_dense["pos"] = Vector2i(2, 3); fh_dense["mp"] = 300; fh_dense["hp"] = 200; fh_dense["items"] = ["dense_fog_device"]
 	Rules.apply_skill(fh_map, fh_dense, fh_dense, [fh_dense], "forest_hide", null, 0)
 	check(Rules.hidden_active(fh_map, fh_dense) and bool(fh_dense["hidden_retrigger"]), "濃霧裝置隱匿不限森林且可再觸發一次")
-	fh_blaster["mp"] = 24; fh_blaster["pos"] = Vector2i(0, 3)
+	fh_blaster["mp"] = 240; fh_blaster["pos"] = Vector2i(0, 3)
 	Rules.apply_skill(fh_map, fh_blaster, fh_blaster, [fh_blaster, fh_dense], "blast_arrow", null, 0, Vector2i(2, 3))
-	check(fh_dense["hp"] < 20 and Rules.is_hidden(fh_dense) and not bool(fh_dense["hidden_retrigger"]), "濃霧隱匿被波及打破後自動再隱匿一次")
+	check(fh_dense["hp"] < 200 and Rules.is_hidden(fh_dense) and not bool(fh_dense["hidden_retrigger"]), "濃霧隱匿被波及打破後自動再隱匿一次")
 	var fh_dense_hp: int = fh_dense["hp"]
-	fh_blaster["mp"] = 24
+	fh_blaster["mp"] = 240
 	Rules.apply_skill(fh_map, fh_blaster, fh_blaster, [fh_blaster, fh_dense], "blast_arrow", null, 0, Vector2i(2, 3))
 	check(fh_dense["hp"] < fh_dense_hp and not Rules.is_hidden(fh_dense), "濃霧再觸發後第二次受傷正式解除隱匿")
 	# 敵AI選目標遵守隱匿：有可見目標打可見的，只剩隱匿者不攻擊
-	var fh_melee := {"name": "敵近戰", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 3), "hp": 20, "max_hp": 20, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
-	fh_ranger["pos"] = Vector2i(3, 3); fh_ranger["mp"] = 30; fh_ranger["hp"] = 15; fh_ranger["items"] = []
+	var fh_melee := {"name": "敵近戰", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 3), "hp": 200, "max_hp": 200, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
+	fh_ranger["pos"] = Vector2i(3, 3); fh_ranger["mp"] = 300; fh_ranger["hp"] = 150; fh_ranger["items"] = []
 	Rules.apply_skill(fh_map, fh_ranger, fh_ranger, [fh_ranger], "forest_hide", null, 0)
 	var fh_visible := fh_ranger.duplicate(); fh_visible["name"] = "可見隊友"; fh_visible["pos"] = Vector2i(5, 3); fh_visible["hidden"] = false
 	check(Rules.enemy_decide(fh_map, fh_melee, [fh_melee, fh_ranger, fh_visible])["target"] == fh_visible, "敵AI普通攻擊不選隱匿目標、改打可見目標")
 	check(Rules.enemy_decide(fh_map, fh_melee, [fh_melee, fh_ranger])["target"] == null, "敵AI只剩隱匿目標時不攻擊")
 	# 敵AI施放隱匿：森林殘血敵接近時用；平地無專精不用；煙霧平地可用；滿血打得到人不用；已隱匿不重複
-	var ai_hide := fh_ranger.duplicate(); ai_hide["team"] = "enemy"; ai_hide["pos"] = Vector2i(3, 3); ai_hide["hp"] = 10; ai_hide["mp"] = 30; ai_hide["skills"] = ["forest_hide"]; ai_hide["hidden"] = false; ai_hide["items"] = []
-	var ai_hide_foe := fh_visible.duplicate(); ai_hide_foe["pos"] = Vector2i(6, 3); ai_hide_foe["hp"] = 20
+	var ai_hide := fh_ranger.duplicate(); ai_hide["team"] = "enemy"; ai_hide["pos"] = Vector2i(3, 3); ai_hide["hp"] = 100; ai_hide["mp"] = 300; ai_hide["skills"] = ["forest_hide"]; ai_hide["hidden"] = false; ai_hide["items"] = []
+	var ai_hide_foe := fh_visible.duplicate(); ai_hide_foe["pos"] = Vector2i(6, 3); ai_hide_foe["hp"] = 200
 	check(Rules.enemy_skill_decide(fh_map, ai_hide, [ai_hide, ai_hide_foe]).get("skill", "") == "forest_hide", "敵AI森林殘血、敵人接近時施放林間隱匿")
 	ai_hide["pos"] = Vector2i(2, 3)
 	check(Rules.enemy_skill_decide(fh_map, ai_hide, [ai_hide, ai_hide_foe]).is_empty(), "敵AI平地無專精加強不用林間隱匿")
 	ai_hide["items"] = ["smoke_tool"]
 	check(Rules.enemy_skill_decide(fh_map, ai_hide, [ai_hide, ai_hide_foe]).get("skill", "") == "forest_hide", "敵AI煙霧工具平地可用林間隱匿")
-	ai_hide["pos"] = Vector2i(3, 3); ai_hide["items"] = []; ai_hide["hp"] = 20; ai_hide_foe["min_range"] = 1; ai_hide_foe["max_range"] = 1
+	ai_hide["pos"] = Vector2i(3, 3); ai_hide["items"] = []; ai_hide["hp"] = 200; ai_hide_foe["min_range"] = 1; ai_hide_foe["max_range"] = 1
 	check(Rules.enemy_skill_decide(fh_map, ai_hide, [ai_hide, ai_hide_foe]).is_empty(), "敵AI滿血打得到人不用林間隱匿")
-	ai_hide["hp"] = 10; ai_hide["hidden"] = true; ai_hide["hidden_anywhere"] = false
+	ai_hide["hp"] = 100; ai_hide["hidden"] = true; ai_hide["hidden_anywhere"] = false
 	check(Rules.enemy_skill_decide(fh_map, ai_hide, [ai_hide, ai_hide_foe]).is_empty(), "敵AI已隱匿不重複施放")
 	# 牽制射擊：射程2-4點中心、十字低傷害＋移動-2、只傷敵人
-	var sup_ranger := fh_ranger.duplicate(); sup_ranger["pos"] = Vector2i(1, 3); sup_ranger["mp"] = 30; sup_ranger["hp"] = 20; sup_ranger["hidden"] = false; sup_ranger["items"] = []
-	var sup_e1 := fh_shooter.duplicate(); sup_e1["pos"] = Vector2i(4, 3); sup_e1["hp"] = 20; sup_e1["slow"] = 0; sup_e1["marked_turns"] = 0; sup_e1["marked_amount"] = 0; sup_e1["items"] = []
-	var sup_e2 := fh_shooter.duplicate(); sup_e2["pos"] = Vector2i(4, 2); sup_e2["hp"] = 20; sup_e2["slow"] = 0; sup_e2["marked_turns"] = 0; sup_e2["marked_amount"] = 0
-	var sup_diag := fh_shooter.duplicate(); sup_diag["pos"] = Vector2i(5, 2); sup_diag["hp"] = 20; sup_diag["slow"] = 0; sup_diag["marked_turns"] = 0; sup_diag["marked_amount"] = 0
-	var sup_ally := fh_ranger.duplicate(); sup_ally["pos"] = Vector2i(4, 4); sup_ally["hp"] = 20; sup_ally["slow"] = 0; sup_ally["hidden"] = false
+	var sup_ranger := fh_ranger.duplicate(); sup_ranger["pos"] = Vector2i(1, 3); sup_ranger["mp"] = 300; sup_ranger["hp"] = 200; sup_ranger["hidden"] = false; sup_ranger["items"] = []
+	var sup_e1 := fh_shooter.duplicate(); sup_e1["pos"] = Vector2i(4, 3); sup_e1["hp"] = 200; sup_e1["slow"] = 0; sup_e1["marked_turns"] = 0; sup_e1["marked_amount"] = 0; sup_e1["items"] = []
+	var sup_e2 := fh_shooter.duplicate(); sup_e2["pos"] = Vector2i(4, 2); sup_e2["hp"] = 200; sup_e2["slow"] = 0; sup_e2["marked_turns"] = 0; sup_e2["marked_amount"] = 0
+	var sup_diag := fh_shooter.duplicate(); sup_diag["pos"] = Vector2i(5, 2); sup_diag["hp"] = 200; sup_diag["slow"] = 0; sup_diag["marked_turns"] = 0; sup_diag["marked_amount"] = 0
+	var sup_ally := fh_ranger.duplicate(); sup_ally["pos"] = Vector2i(4, 4); sup_ally["hp"] = 200; sup_ally["slow"] = 0; sup_ally["hidden"] = false
 	var sup_tiles := Rules.skill_tiles(fh_map, sup_ranger, "suppression_shot", [sup_ranger, sup_e1, sup_e2, sup_diag, sup_ally])
 	check(Vector2i(4, 3) in sup_tiles and Vector2i(2, 3) not in sup_tiles, "牽制射擊中心射程2-4、貼身1格不可選")
 	check(Vector2i(1, 1) not in sup_tiles, "牽制射擊十字內無敵人的中心不可選")
 	Rules.apply_skill(fh_map, sup_ranger, sup_ranger, [sup_ranger, sup_e1, sup_e2, sup_diag, sup_ally], "suppression_shot", null, 0, Vector2i(4, 3))
-	check(sup_e1["hp"] == 17 and sup_e2["hp"] == 17 and int(sup_e1["slow"]) == 2 and int(sup_e2["slow"]) == 2 and sup_ranger["mp"] == 4, "牽制射擊十字低傷害（普通-3）＋移動-2、扣MP26")
-	check(sup_diag["hp"] == 20 and sup_ally["hp"] == 20 and int(sup_ally["slow"]) == 0, "牽制射擊斜格不波及、隊友十字內不受傷不緩速")
+	check(sup_e1["hp"] == 170 and sup_e2["hp"] == 170 and int(sup_e1["slow"]) == 2 and int(sup_e2["slow"]) == 2 and sup_ranger["mp"] == 40, "牽制射擊十字低傷害（普通-3）＋移動-2、扣MP260")
+	check(sup_diag["hp"] == 200 and sup_ally["hp"] == 200 and int(sup_ally["slow"]) == 0, "牽制射擊斜格不波及、隊友十字內不受傷不緩速")
 	# 中心可空格；城牆阻擋中心直線、土牆不擋；鷹眼不適用
-	var sup_e3 := fh_shooter.duplicate(); sup_e3["pos"] = Vector2i(5, 3); sup_e3["hp"] = 20; sup_e3["slow"] = 0; sup_e3["marked_turns"] = 0; sup_e3["marked_amount"] = 0
-	sup_ranger["mp"] = 30
+	var sup_e3 := fh_shooter.duplicate(); sup_e3["pos"] = Vector2i(5, 3); sup_e3["hp"] = 200; sup_e3["slow"] = 0; sup_e3["marked_turns"] = 0; sup_e3["marked_amount"] = 0
+	sup_ranger["mp"] = 300
 	check(Vector2i(4, 3) in Rules.skill_tiles(fh_map, sup_ranger, "suppression_shot", [sup_ranger, sup_e2, sup_e3]), "牽制射擊中心可為空格（十字波及敵人）")
 	Rules.apply_skill(fh_map, sup_ranger, sup_ranger, [sup_ranger, sup_e2, sup_e3], "suppression_shot", null, 0, Vector2i(4, 3))
-	check(sup_e3["hp"] == 17 and int(sup_e3["slow"]) == 2, "牽制射擊空格中心十字波及結算")
+	check(sup_e3["hp"] == 170 and int(sup_e3["slow"]) == 2, "牽制射擊空格中心十字波及結算")
 	var sup_city := {Vector2i(3, 3): {"team": "enemy", "turns": 2, "kind": "city"}}
 	var sup_earth := {Vector2i(3, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}
 	check(Vector2i(4, 3) not in Rules.skill_tiles(fh_map, sup_ranger, "suppression_shot", [sup_ranger, sup_e1], sup_city) and Vector2i(4, 3) in Rules.skill_tiles(fh_map, sup_ranger, "suppression_shot", [sup_ranger, sup_e1], sup_earth), "牽制射擊中心直線被城牆阻擋不可選、土牆不擋")
 	var sup_eagle := sup_ranger.duplicate(); sup_eagle["items"] = ["eagle_eye_lens"]
-	var sup_far := fh_shooter.duplicate(); sup_far["pos"] = Vector2i(6, 3); sup_far["hp"] = 20
+	var sup_far := fh_shooter.duplicate(); sup_far["pos"] = Vector2i(6, 3); sup_far["hp"] = 200
 	check(Vector2i(6, 3) not in Rules.skill_tiles(fh_map, sup_eagle, "suppression_shot", [sup_eagle, sup_far]) and Vector2i(2, 3) not in Rules.skill_tiles(fh_map, sup_eagle, "suppression_shot", [sup_eagle, sup_e1]), "鷹眼透鏡不適用牽制射擊（非單體，射程仍2-4）")
-	sup_ranger["mp"] = 30
+	sup_ranger["mp"] = 300
 	var sup_bad := Rules.apply_skill(fh_map, sup_ranger, sup_ranger, [sup_ranger, sup_e1], "suppression_shot", null, 0, Vector2i(2, 3))
-	check(sup_bad["effects"].is_empty() and sup_ranger["mp"] == 30, "牽制射擊射程下限外中心不合法、不扣MP")
+	check(sup_bad["effects"].is_empty() and sup_ranger["mp"] == 300, "牽制射擊射程下限外中心不合法、不扣MP")
 	# 掩護攔截：傷害在掩護者、緩速在原目標
-	var sup_coverer := fh_shooter.duplicate(); sup_coverer["pos"] = Vector2i(4, 2); sup_coverer["hp"] = 20; sup_coverer["slow"] = 0; sup_coverer["marked_turns"] = 0; sup_coverer["marked_amount"] = 0
-	var sup_covered := fh_shooter.duplicate(); sup_covered["pos"] = Vector2i(4, 3); sup_covered["hp"] = 20; sup_covered["slow"] = 0; sup_covered["marked_turns"] = 0; sup_covered["marked_amount"] = 0; sup_covered["covered_by"] = sup_coverer
-	sup_ranger["mp"] = 30
+	var sup_coverer := fh_shooter.duplicate(); sup_coverer["pos"] = Vector2i(4, 2); sup_coverer["hp"] = 200; sup_coverer["slow"] = 0; sup_coverer["marked_turns"] = 0; sup_coverer["marked_amount"] = 0
+	var sup_covered := fh_shooter.duplicate(); sup_covered["pos"] = Vector2i(4, 3); sup_covered["hp"] = 200; sup_covered["slow"] = 0; sup_covered["marked_turns"] = 0; sup_covered["marked_amount"] = 0; sup_covered["covered_by"] = sup_coverer
+	sup_ranger["mp"] = 300
 	Rules.apply_skill(fh_map, sup_ranger, sup_ranger, [sup_ranger, sup_covered, sup_coverer], "suppression_shot", null, 0, Vector2i(4, 3))
-	check(sup_covered["hp"] == 20 and int(sup_covered["slow"]) == 2 and sup_coverer["hp"] == 14, "牽制射擊掩護攔截傷害、緩速仍作用原目標")
+	check(sup_covered["hp"] == 200 and int(sup_covered["slow"]) == 2 and sup_coverer["hp"] == 140, "牽制射擊掩護攔截傷害、緩速仍作用原目標")
 	# 牽制十字波及隱匿者並打破
-	var sup_hidden := fh_ranger.duplicate(); sup_hidden["team"] = "enemy"; sup_hidden["pos"] = Vector2i(3, 3); sup_hidden["hp"] = 20; sup_hidden["slow"] = 0; sup_hidden["mp"] = 30; sup_hidden["items"] = []
+	var sup_hidden := fh_ranger.duplicate(); sup_hidden["team"] = "enemy"; sup_hidden["pos"] = Vector2i(3, 3); sup_hidden["hp"] = 200; sup_hidden["slow"] = 0; sup_hidden["mp"] = 300; sup_hidden["items"] = []
 	Rules.apply_skill(fh_map, sup_hidden, sup_hidden, [sup_hidden], "forest_hide", null, 0)
-	sup_ranger["mp"] = 30
+	sup_ranger["mp"] = 300
 	Rules.apply_skill(fh_map, sup_ranger, sup_ranger, [sup_ranger, sup_hidden], "suppression_shot", null, 0, Vector2i(3, 3))
-	check(sup_hidden["hp"] < 20 and int(sup_hidden["slow"]) == 2 and not Rules.is_hidden(sup_hidden), "牽制射擊十字波及隱匿者、緩速並打破隱匿")
+	check(sup_hidden["hp"] < 200 and int(sup_hidden["slow"]) == 2 and not Rules.is_hidden(sup_hidden), "牽制射擊十字波及隱匿者、緩速並打破隱匿")
 	# 敵AI牽制：十字波及兩名選最高收益中心；單名不斬殺不用；射程外斬殺用
-	var ai_sup := sup_ranger.duplicate(); ai_sup["team"] = "enemy"; ai_sup["pos"] = Vector2i(1, 3); ai_sup["mp"] = 30; ai_sup["skills"] = ["suppression_shot"]; ai_sup["items"] = []
-	var ai_sup_h1 := fh_visible.duplicate(); ai_sup_h1["pos"] = Vector2i(4, 3); ai_sup_h1["hp"] = 20; ai_sup_h1["slow"] = 0; ai_sup_h1["hidden"] = false
-	var ai_sup_h2 := fh_visible.duplicate(); ai_sup_h2["pos"] = Vector2i(4, 4); ai_sup_h2["hp"] = 20; ai_sup_h2["slow"] = 0; ai_sup_h2["hidden"] = false
+	var ai_sup := sup_ranger.duplicate(); ai_sup["team"] = "enemy"; ai_sup["pos"] = Vector2i(1, 3); ai_sup["mp"] = 300; ai_sup["skills"] = ["suppression_shot"]; ai_sup["items"] = []
+	var ai_sup_h1 := fh_visible.duplicate(); ai_sup_h1["pos"] = Vector2i(4, 3); ai_sup_h1["hp"] = 200; ai_sup_h1["slow"] = 0; ai_sup_h1["hidden"] = false
+	var ai_sup_h2 := fh_visible.duplicate(); ai_sup_h2["pos"] = Vector2i(4, 4); ai_sup_h2["hp"] = 200; ai_sup_h2["slow"] = 0; ai_sup_h2["hidden"] = false
 	var ai_sup_decide := Rules.enemy_skill_decide(fh_map, ai_sup, [ai_sup, ai_sup_h1, ai_sup_h2])
 	check(ai_sup_decide.get("skill", "") == "suppression_shot" and ai_sup_decide.get("target_pos", Vector2i.ZERO) == Vector2i(4, 3), "敵AI牽制射擊選十字波及兩名的中心")
 	check(Rules.enemy_skill_decide(fh_map, ai_sup, [ai_sup, ai_sup_h1]).is_empty(), "敵AI牽制射擊只波及一名且不斬殺不用")
-	ai_sup_h1["pos"] = Vector2i(5, 3); ai_sup_h1["hp"] = 3
+	ai_sup_h1["pos"] = Vector2i(5, 3); ai_sup_h1["hp"] = 30
 	check(Rules.enemy_skill_decide(fh_map, ai_sup, [ai_sup, ai_sup_h1]).get("skill", "") == "suppression_shot", "敵AI牽制射擊斬殺普通射程外殘血敵人")
 	check(Data.skill_by_id("遊俠_5")["implemented"] == "forest_hide" and Data.skill_by_id("遊俠_6")["implemented"] == "suppression_shot", "林間隱匿／牽制射擊已接整裝實作對照")
 
 	# ---- 淨化（治療師2）／庇護（治療師4）----
 	var ps_map := [".........", ".........", ".........", ".........", ".........", ".........", "........."]
-	var ps_healer := {"name": "希雅", "job": "治療師", "team": "ally", "pos": Vector2i(2, 3), "hp": 20, "max_hp": 20, "mp": 40, "max_mp": 40, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["purify", "sanctuary", "heal", "cross_heal"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var ps_ally := {"name": "隊友", "job": "劍士", "team": "ally", "pos": Vector2i(3, 3), "hp": 20, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
-	var ps_foe := {"name": "敵", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 3), "hp": 20, "max_hp": 20, "mp": 30, "max_mp": 30, "atk": 11, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
+	var ps_healer := {"name": "希雅", "job": "治療師", "team": "ally", "pos": Vector2i(2, 3), "hp": 200, "max_hp": 200, "mp": 400, "max_mp": 400, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["purify", "sanctuary", "heal", "cross_heal"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var ps_ally := {"name": "隊友", "job": "劍士", "team": "ally", "pos": Vector2i(3, 3), "hp": 200, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
+	var ps_foe := {"name": "敵", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 3), "hp": 200, "max_hp": 200, "mp": 300, "max_mp": 300, "atk": 110, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
 	# 淨化範圍0-2含自己；目標須有負面狀態、只選隊友
 	var ps_tiles := Rules.skill_tiles(ps_map, ps_healer, "purify")
 	check(Vector2i(2, 3) in ps_tiles and Vector2i(4, 3) in ps_tiles and Vector2i(5, 3) not in ps_tiles, "淨化射程0-2含自身格")
@@ -2029,7 +2029,7 @@ func _init() -> void:
 	Rules.apply_mark(ps_ally, "enemy")
 	ps_ally["taunted_by"] = ps_foe
 	Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally, ps_foe], "purify", null, 0)
-	check(int(ps_ally["rooted_turns"]) == 0 and int(ps_ally["slow"]) == 2 and Rules.is_def_down(ps_ally) and Rules.is_marked(ps_ally) and ps_ally["taunted_by"] == ps_foe and ps_healer["mp"] == 33, "淨化先解除定身、其餘負面保留、扣MP7")
+	check(int(ps_ally["rooted_turns"]) == 0 and int(ps_ally["slow"]) == 2 and Rules.is_def_down(ps_ally) and Rules.is_marked(ps_ally) and ps_ally["taunted_by"] == ps_foe and ps_healer["mp"] == 330, "淨化先解除定身、其餘負面保留、扣MP70")
 	check(Rules.cleanse_negative(ps_ally, 1) == ["緩速"] and Rules.cleanse_negative(ps_ally, 1) == ["破甲"] and Rules.cleanse_negative(ps_ally, 1) == ["標記"] and Rules.cleanse_negative(ps_ally, 1) == ["挑釁"] and not Rules.has_negative(ps_ally), "淨化順序緩速＞破甲＞標記＞挑釁")
 	# 正面狀態不解除
 	ps_ally["slow"] = 2; ps_ally["immovable_turns"] = 2; ps_ally["blood_rage_turns"] = 2; ps_ally["stance"] = true; ps_ally["hidden"] = true; ps_ally["shield_turns"] = 2; ps_ally["covered_by"] = ps_healer
@@ -2043,117 +2043,117 @@ func _init() -> void:
 	ps_ally["slow"] = 2; ps_ally["rooted_turns"] = 1
 	Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally], "purify", null, 0)
 	check(int(ps_ally["rooted_turns"]) == 0 and int(ps_ally["slow"]) == 0, "淨化符使淨化額外解除一個負面狀態")
-	ps_ally["hp"] = 10; ps_ally["slow"] = 2
+	ps_ally["hp"] = 100; ps_ally["slow"] = 2
 	Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally], "heal", null, 0)
-	check(ps_ally["hp"] > 10 and int(ps_ally["slow"]) == 0, "淨化符治療時附加解除一個負面狀態")
-	ps_healer["pos"] = Vector2i(3, 3); ps_healer["mp"] = 40; ps_ally["pos"] = Vector2i(4, 3); ps_ally["hp"] = 10; ps_ally["slow"] = 2
-	var ps_ally2 := ps_ally.duplicate(); ps_ally2["pos"] = Vector2i(3, 4); ps_ally2["hp"] = 10; ps_ally2["slow"] = 0; ps_ally2["rooted_turns"] = 1
+	check(ps_ally["hp"] > 100 and int(ps_ally["slow"]) == 0, "淨化符治療時附加解除一個負面狀態")
+	ps_healer["pos"] = Vector2i(3, 3); ps_healer["mp"] = 400; ps_ally["pos"] = Vector2i(4, 3); ps_ally["hp"] = 100; ps_ally["slow"] = 2
+	var ps_ally2 := ps_ally.duplicate(); ps_ally2["pos"] = Vector2i(3, 4); ps_ally2["hp"] = 100; ps_ally2["slow"] = 0; ps_ally2["rooted_turns"] = 1
 	Rules.apply_skill(ps_map, ps_healer, ps_healer, [ps_healer, ps_ally, ps_ally2], "cross_heal", null, 0, ps_healer["pos"])
 	check(int(ps_ally["slow"]) == 0 and int(ps_ally2["rooted_turns"]) == 0, "淨化符範圍治療每名受治療者附加解除一個")
-	ps_healer["items"] = []; ps_healer["pos"] = Vector2i(2, 3); ps_ally["pos"] = Vector2i(3, 3); ps_ally["hp"] = 10; ps_ally["slow"] = 2
+	ps_healer["items"] = []; ps_healer["pos"] = Vector2i(2, 3); ps_ally["pos"] = Vector2i(3, 3); ps_ally["hp"] = 100; ps_ally["slow"] = 2
 	Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally], "heal", null, 0)
 	check(int(ps_ally["slow"]) == 2, "無淨化符治療不解除負面狀態")
-	ps_ally["slow"] = 0; ps_ally["hp"] = 20
-	# 庇護：射程0-2含自己、已有護盾不可重複、扣MP17、2回合到期
-	ps_healer["mp"] = 40
+	ps_ally["slow"] = 0; ps_ally["hp"] = 200
+	# 庇護：射程0-2含自己、已有護盾不可重複、扣MP170、2回合到期
+	ps_healer["mp"] = 400
 	check(ps_ally in Rules.skill_targets(ps_map, ps_healer, [ps_healer, ps_ally, ps_foe], "sanctuary") and ps_healer in Rules.skill_targets(ps_map, ps_healer, [ps_healer, ps_ally], "sanctuary") and ps_foe not in Rules.skill_targets(ps_map, ps_healer, [ps_healer, ps_foe], "sanctuary"), "庇護選射程內隊友含自己、不選敵方")
 	Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally], "sanctuary", null, 0)
-	check(Rules.has_shield(ps_ally) and int(ps_ally["shield_turns"]) == 2 and ps_healer["mp"] == 23, "庇護給護盾2回合、扣MP17")
-	check(ps_ally not in Rules.skill_targets(ps_map, ps_healer, [ps_healer, ps_ally], "sanctuary") and Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally], "sanctuary", null, 0)["effects"].is_empty() and ps_healer["mp"] == 23, "已有護盾不可重複庇護、不扣MP")
+	check(Rules.has_shield(ps_ally) and int(ps_ally["shield_turns"]) == 2 and ps_healer["mp"] == 230, "庇護給護盾2回合、扣MP170")
+	check(ps_ally not in Rules.skill_targets(ps_map, ps_healer, [ps_healer, ps_ally], "sanctuary") and Rules.apply_skill(ps_map, ps_healer, ps_ally, [ps_healer, ps_ally], "sanctuary", null, 0)["effects"].is_empty() and ps_healer["mp"] == 230, "已有護盾不可重複庇護、不扣MP")
 	Rules.tick_statuses([ps_ally])
 	check(Rules.has_shield(ps_ally) and int(ps_ally["shield_turns"]) == 1, "護盾剩1回合仍在")
 	Rules.tick_statuses([ps_ally])
 	check(not Rules.has_shield(ps_ally), "護盾2回合到期消失")
 	# 普通攻擊＋暴擊整次吸收；吸收後下一擊照常傷害
-	ps_ally["shield_turns"] = 2; ps_ally["hp"] = 20
-	Rules.resolve_attack(ps_map, ps_foe, ps_ally, 15, null, true)
-	check(ps_ally["hp"] == 20 and not Rules.has_shield(ps_ally), "護盾吸收暴擊整次傷害")
-	Rules.resolve_attack(ps_map, ps_foe, ps_ally, 5, null, false)
-	check(ps_ally["hp"] == 15, "護盾吸收後消失、下一擊照常傷害")
+	ps_ally["shield_turns"] = 2; ps_ally["hp"] = 200
+	Rules.resolve_attack(ps_map, ps_foe, ps_ally, 150, null, true)
+	check(ps_ally["hp"] == 200 and not Rules.has_shield(ps_ally), "護盾吸收暴擊整次傷害")
+	Rules.resolve_attack(ps_map, ps_foe, ps_ally, 50, null, false)
+	check(ps_ally["hp"] == 150, "護盾吸收後消失、下一擊照常傷害")
 	# 掩護攔截先轉移：吃掩護者護盾、原目標護盾保留
-	var ps_coverer := ps_ally.duplicate(); ps_coverer["pos"] = Vector2i(3, 2); ps_coverer["hp"] = 20; ps_coverer["shield_turns"] = 2
-	ps_ally["hp"] = 20; ps_ally["shield_turns"] = 2; ps_ally["covered_by"] = ps_coverer
+	var ps_coverer := ps_ally.duplicate(); ps_coverer["pos"] = Vector2i(3, 2); ps_coverer["hp"] = 200; ps_coverer["shield_turns"] = 2
+	ps_ally["hp"] = 200; ps_ally["shield_turns"] = 2; ps_ally["covered_by"] = ps_coverer
 	Rules.resolve_attack(ps_map, ps_foe, ps_ally, 9, null, false)
-	check(ps_coverer["hp"] == 20 and not Rules.has_shield(ps_coverer) and Rules.has_shield(ps_ally) and ps_ally["covered_by"] == null, "掩護攔截傷害吃掩護者護盾、原目標護盾保留")
+	check(ps_coverer["hp"] == 200 and not Rules.has_shield(ps_coverer) and Rules.has_shield(ps_ally) and ps_ally["covered_by"] == null, "掩護攔截傷害吃掩護者護盾、原目標護盾保留")
 	ps_ally["shield_turns"] = 0
 	# 標記加成／不敗旗幟先結算、護盾吸收最終傷害
-	Rules.apply_mark(ps_ally, "enemy"); ps_ally["items"] = ["undefeated_banner"]; ps_ally["shield_turns"] = 2; ps_ally["hp"] = 20
+	Rules.apply_mark(ps_ally, "enemy"); ps_ally["items"] = ["undefeated_banner"]; ps_ally["shield_turns"] = 2; ps_ally["hp"] = 200
 	var ps_banner_dmg := Rules.damage(ps_map, ps_foe, ps_ally)
 	Rules.resolve_attack(ps_map, ps_foe, ps_ally, ps_banner_dmg, null, false)
-	check(ps_ally["hp"] == 20 and not Rules.has_shield(ps_ally), "護盾吸收標記加成與不敗旗幟結算後的最終傷害")
+	check(ps_ally["hp"] == 200 and not Rules.has_shield(ps_ally), "護盾吸收標記加成與不敗旗幟結算後的最終傷害")
 	ps_ally["items"] = []; ps_ally["marked_turns"] = 0; ps_ally["marked_amount"] = 0
 	# 被吸收仍反擊＋荊棘；反擊被攻擊者護盾吸收、荊棘為另一次傷害照常打
-	ps_ally["stance"] = true; ps_ally["items"] = ["thorn_armor"]; ps_ally["shield_turns"] = 2; ps_ally["hp"] = 20
-	ps_foe["hp"] = 20; ps_foe["shield_turns"] = 2
+	ps_ally["stance"] = true; ps_ally["items"] = ["thorn_armor"]; ps_ally["shield_turns"] = 2; ps_ally["hp"] = 200
+	ps_foe["hp"] = 200; ps_foe["shield_turns"] = 2
 	Rules.resolve_attack(ps_map, ps_foe, ps_ally, 8, null, false)
-	check(ps_ally["hp"] == 20 and not Rules.has_shield(ps_ally) and not Rules.has_shield(ps_foe) and ps_foe["hp"] == 15, "護盾吸收後仍反擊（被攻擊者護盾吸收）＋荊棘反傷照常")
+	check(ps_ally["hp"] == 200 and not Rules.has_shield(ps_ally) and not Rules.has_shield(ps_foe) and ps_foe["hp"] == 150, "護盾吸收後仍反擊（被攻擊者護盾吸收）＋荊棘反傷照常")
 	ps_ally["stance"] = false; ps_ally["items"] = []
 	# 技能範圍：護盾者吸收、其他人照常；連擊第一擊吸收第二擊傷害
-	var ps_ber := ps_foe.duplicate(); ps_ber["pos"] = Vector2i(4, 3); ps_ber["hp"] = 28; ps_ber["max_hp"] = 28; ps_ber["mp"] = 24; ps_ber["shield_turns"] = 0
-	ps_ally["pos"] = Vector2i(3, 3); ps_ally["hp"] = 20; ps_ally["shield_turns"] = 2
-	var ps_foe2 := ps_foe.duplicate(); ps_foe2["pos"] = Vector2i(5, 3); ps_foe2["hp"] = 20; ps_foe2["shield_turns"] = 0
+	var ps_ber := ps_foe.duplicate(); ps_ber["pos"] = Vector2i(4, 3); ps_ber["hp"] = 280; ps_ber["max_hp"] = 280; ps_ber["mp"] = 240; ps_ber["shield_turns"] = 0
+	ps_ally["pos"] = Vector2i(3, 3); ps_ally["hp"] = 200; ps_ally["shield_turns"] = 2
+	var ps_foe2 := ps_foe.duplicate(); ps_foe2["pos"] = Vector2i(5, 3); ps_foe2["hp"] = 200; ps_foe2["shield_turns"] = 0
 	Rules.apply_skill(ps_map, ps_ber, ps_ber, [ps_ber, ps_ally, ps_foe2], "whirlwind", null, 0)
-	check(ps_ally["hp"] == 20 and ps_foe2["hp"] < 20, "旋風斬護盾者吸收、其他單位照常受傷")
-	ps_ally["team"] = "enemy"; ps_ally["shield_turns"] = 2; ps_ally["hp"] = 20
-	var ps_sword := ps_foe.duplicate(); ps_sword["team"] = "ally"; ps_sword["pos"] = Vector2i(4, 3); ps_sword["hp"] = 26; ps_sword["max_hp"] = 26; ps_sword["mp"] = 30; ps_sword["shield_turns"] = 0
+	check(ps_ally["hp"] == 200 and ps_foe2["hp"] < 200, "旋風斬護盾者吸收、其他單位照常受傷")
+	ps_ally["team"] = "enemy"; ps_ally["shield_turns"] = 2; ps_ally["hp"] = 200
+	var ps_sword := ps_foe.duplicate(); ps_sword["team"] = "ally"; ps_sword["pos"] = Vector2i(4, 3); ps_sword["hp"] = 260; ps_sword["max_hp"] = 260; ps_sword["mp"] = 300; ps_sword["shield_turns"] = 0
 	Rules.apply_skill(ps_map, ps_sword, ps_ally, [ps_sword, ps_ally], "gale_combo", null, 0, ps_ally["pos"])
-	check(ps_ally["hp"] == 20 - Rules.skill_damage(ps_map, ps_sword, ps_ally, "gale_combo"), "疾風連斬第一擊被護盾吸收、第二擊照常傷害")
+	check(ps_ally["hp"] == 200 - Rules.skill_damage(ps_map, ps_sword, ps_ally, "gale_combo"), "疾風連斬第一擊被護盾吸收、第二擊照常傷害")
 	ps_ally["team"] = "ally"
 	# 附加效果照常：釘足箭緩速、盾擊擊退（傷害被吸收）
-	ps_ally["team"] = "enemy"; ps_ally["pos"] = Vector2i(5, 3); ps_ally["hp"] = 20; ps_ally["slow"] = 0; ps_ally["shield_turns"] = 2
-	var ps_archer := ps_foe.duplicate(); ps_archer["team"] = "ally"; ps_archer["pos"] = Vector2i(2, 3); ps_archer["mp"] = 24; ps_archer["min_range"] = 2; ps_archer["max_range"] = 3; ps_archer["shield_turns"] = 0
+	ps_ally["team"] = "enemy"; ps_ally["pos"] = Vector2i(5, 3); ps_ally["hp"] = 200; ps_ally["slow"] = 0; ps_ally["shield_turns"] = 2
+	var ps_archer := ps_foe.duplicate(); ps_archer["team"] = "ally"; ps_archer["pos"] = Vector2i(2, 3); ps_archer["mp"] = 240; ps_archer["min_range"] = 2; ps_archer["max_range"] = 3; ps_archer["shield_turns"] = 0
 	Rules.apply_skill(ps_map, ps_archer, ps_ally, [ps_archer, ps_ally], "pin_arrow", null, 0)
-	check(ps_ally["hp"] == 20 and int(ps_ally["slow"]) == 2, "釘足箭傷害被護盾吸收、緩速照常作用")
+	check(ps_ally["hp"] == 200 and int(ps_ally["slow"]) == 2, "釘足箭傷害被護盾吸收、緩速照常作用")
 	ps_ally["slow"] = 0; ps_ally["pos"] = Vector2i(3, 3); ps_ally["shield_turns"] = 2
-	var ps_tank := ps_foe.duplicate(); ps_tank["team"] = "ally"; ps_tank["pos"] = Vector2i(2, 3); ps_tank["mp"] = 24; ps_tank["shield_turns"] = 0
+	var ps_tank := ps_foe.duplicate(); ps_tank["team"] = "ally"; ps_tank["pos"] = Vector2i(2, 3); ps_tank["mp"] = 240; ps_tank["shield_turns"] = 0
 	Rules.apply_skill(ps_map, ps_tank, ps_ally, [ps_tank, ps_ally], "shield_bash", null, 0)
-	check(ps_ally["hp"] == 20 and ps_ally["pos"] == Vector2i(4, 3), "盾擊傷害被護盾吸收、擊退照常")
+	check(ps_ally["hp"] == 200 and ps_ally["pos"] == Vector2i(4, 3), "盾擊傷害被護盾吸收、擊退照常")
 	ps_ally["team"] = "ally"; ps_ally["pos"] = Vector2i(3, 3)
 	# 陷阱：傷害吸收、定身照常
-	ps_ally["hp"] = 20; ps_ally["shield_turns"] = 2; ps_ally["rooted_turns"] = 0
-	var ps_traps := {Vector2i(3, 3): {"team": "enemy", "turns": 2, "atk": 10, "mult": 1.0, "root_turns": 1}}
+	ps_ally["hp"] = 200; ps_ally["shield_turns"] = 2; ps_ally["rooted_turns"] = 0
+	var ps_traps := {Vector2i(3, 3): {"team": "enemy", "turns": 2, "atk": 100, "mult": 1.0, "root_turns": 1}}
 	Rules.check_trap(ps_map, ps_ally, ps_traps)
-	check(ps_ally["hp"] == 20 and int(ps_ally["rooted_turns"]) == 1 and ps_traps.is_empty(), "陷阱傷害被護盾吸收、定身照常、陷阱消耗")
+	check(ps_ally["hp"] == 200 and int(ps_ally["rooted_turns"]) == 1 and ps_traps.is_empty(), "陷阱傷害被護盾吸收、定身照常、陷阱消耗")
 	ps_ally["rooted_turns"] = 0
 	# 燃燒 tick：吸收該回合、下一回合照常燒
-	ps_ally["shield_turns"] = 2; ps_ally["hp"] = 20
+	ps_ally["shield_turns"] = 2; ps_ally["hp"] = 200
 	var ps_burn := Rules.tick_burning([ps_ally], {Vector2i(3, 3): {"turns": 3, "stacks": 1}})
-	check(ps_ally["hp"] == 20 and not Rules.has_shield(ps_ally), "護盾吸收燃燒 tick 傷害")
+	check(ps_ally["hp"] == 200 and not Rules.has_shield(ps_ally), "護盾吸收燃燒 tick 傷害")
 	Rules.tick_burning([ps_ally], ps_burn["burning"])
-	check(ps_ally["hp"] == 17, "燃燒下一回合照常傷害")
+	check(ps_ally["hp"] == 170, "燃燒下一回合照常傷害")
 	# 捨身反傷被自己護盾吸收
-	ps_ber["team"] = "ally"; ps_ber["pos"] = Vector2i(2, 3); ps_ber["hp"] = 28; ps_ber["mp"] = 24; ps_ber["shield_turns"] = 2
-	ps_foe["pos"] = Vector2i(3, 3); ps_foe["hp"] = 20; ps_foe["shield_turns"] = 0
+	ps_ber["team"] = "ally"; ps_ber["pos"] = Vector2i(2, 3); ps_ber["hp"] = 280; ps_ber["mp"] = 240; ps_ber["shield_turns"] = 2
+	ps_foe["pos"] = Vector2i(3, 3); ps_foe["hp"] = 200; ps_foe["shield_turns"] = 0
 	Rules.apply_skill(ps_map, ps_ber, ps_foe, [ps_ber, ps_foe], "reckless_strike", null, 0)
-	check(ps_ber["hp"] == 28 and not Rules.has_shield(ps_ber) and ps_foe["hp"] < 20, "捨身擊反傷被自己護盾吸收")
+	check(ps_ber["hp"] == 280 and not Rules.has_shield(ps_ber) and ps_foe["hp"] < 200, "捨身擊反傷被自己護盾吸收")
 	# 修羅場 HP降至1非傷害：自己護盾不消耗；十字內護盾者吸收
-	ps_ber["hp"] = 28; ps_ber["mp"] = 40; ps_ber["shield_turns"] = 2
-	ps_foe["pos"] = Vector2i(4, 3); ps_foe["hp"] = 20; ps_foe["shield_turns"] = 2
+	ps_ber["hp"] = 280; ps_ber["mp"] = 400; ps_ber["shield_turns"] = 2
+	ps_foe["pos"] = Vector2i(4, 3); ps_foe["hp"] = 200; ps_foe["shield_turns"] = 2
 	Rules.apply_skill(ps_map, ps_ber, ps_ber, [ps_ber, ps_foe], "asura_field", null, 0)
-	check(ps_ber["hp"] == 1 and Rules.has_shield(ps_ber) and ps_foe["hp"] == 20 and not Rules.has_shield(ps_foe), "修羅場降至1不消耗自己護盾、十字內護盾吸收傷害")
+	check(ps_ber["hp"] == 1 and Rules.has_shield(ps_ber) and ps_foe["hp"] == 200 and not Rules.has_shield(ps_foe), "修羅場降至1不消耗自己護盾、十字內護盾吸收傷害")
 	# 隱匿被範圍波及但傷害吸收：隱匿不打破（緩速照常）
-	var ps_hidden := ps_ally.duplicate(); ps_hidden["team"] = "enemy"; ps_hidden["pos"] = Vector2i(5, 3); ps_hidden["hp"] = 20; ps_hidden["slow"] = 0; ps_hidden["shield_turns"] = 2; ps_hidden["hidden"] = true; ps_hidden["hidden_anywhere"] = true; ps_hidden["hidden_retrigger"] = false
-	var ps_ranger := ps_foe.duplicate(); ps_ranger["team"] = "ally"; ps_ranger["pos"] = Vector2i(2, 3); ps_ranger["mp"] = 30; ps_ranger["shield_turns"] = 0
+	var ps_hidden := ps_ally.duplicate(); ps_hidden["team"] = "enemy"; ps_hidden["pos"] = Vector2i(5, 3); ps_hidden["hp"] = 200; ps_hidden["slow"] = 0; ps_hidden["shield_turns"] = 2; ps_hidden["hidden"] = true; ps_hidden["hidden_anywhere"] = true; ps_hidden["hidden_retrigger"] = false
+	var ps_ranger := ps_foe.duplicate(); ps_ranger["team"] = "ally"; ps_ranger["pos"] = Vector2i(2, 3); ps_ranger["mp"] = 300; ps_ranger["shield_turns"] = 0
 	Rules.apply_skill(ps_map, ps_ranger, ps_ranger, [ps_ranger, ps_hidden], "suppression_shot", null, 0, Vector2i(5, 3))
-	check(ps_hidden["hp"] == 20 and Rules.is_hidden(ps_hidden) and int(ps_hidden["slow"]) == 2, "牽制波及隱匿者傷害被護盾吸收、隱匿不打破、緩速照常")
+	check(ps_hidden["hp"] == 200 and Rules.is_hidden(ps_hidden) and int(ps_hidden["slow"]) == 2, "牽制波及隱匿者傷害被護盾吸收、隱匿不打破、緩速照常")
 	# 敵AI：淨化有負面隊友（定身優先）、無負面不用
-	var ps_ai_healer := ps_healer.duplicate(); ps_ai_healer["team"] = "enemy"; ps_ai_healer["pos"] = Vector2i(6, 3); ps_ai_healer["mp"] = 40; ps_ai_healer["items"] = []; ps_ai_healer["skills"] = ["purify", "sanctuary"]; ps_ai_healer["shield_turns"] = 0
-	var ps_ai_ally := ps_ally.duplicate(); ps_ai_ally["team"] = "enemy"; ps_ai_ally["pos"] = Vector2i(5, 3); ps_ai_ally["hp"] = 20; ps_ai_ally["max_hp"] = 26; ps_ai_ally["slow"] = 2; ps_ai_ally["rooted_turns"] = 0; ps_ai_ally["shield_turns"] = 0
-	var ps_ai_ally2 := ps_ally.duplicate(); ps_ai_ally2["team"] = "enemy"; ps_ai_ally2["pos"] = Vector2i(6, 4); ps_ai_ally2["hp"] = 26; ps_ai_ally2["slow"] = 0; ps_ai_ally2["rooted_turns"] = 1; ps_ai_ally2["shield_turns"] = 0
-	var ps_ai_foe := ps_foe.duplicate(); ps_ai_foe["team"] = "ally"; ps_ai_foe["pos"] = Vector2i(0, 3); ps_ai_foe["hp"] = 20; ps_ai_foe["shield_turns"] = 0
+	var ps_ai_healer := ps_healer.duplicate(); ps_ai_healer["team"] = "enemy"; ps_ai_healer["pos"] = Vector2i(6, 3); ps_ai_healer["mp"] = 400; ps_ai_healer["items"] = []; ps_ai_healer["skills"] = ["purify", "sanctuary"]; ps_ai_healer["shield_turns"] = 0
+	var ps_ai_ally := ps_ally.duplicate(); ps_ai_ally["team"] = "enemy"; ps_ai_ally["pos"] = Vector2i(5, 3); ps_ai_ally["hp"] = 200; ps_ai_ally["max_hp"] = 260; ps_ai_ally["slow"] = 2; ps_ai_ally["rooted_turns"] = 0; ps_ai_ally["shield_turns"] = 0
+	var ps_ai_ally2 := ps_ally.duplicate(); ps_ai_ally2["team"] = "enemy"; ps_ai_ally2["pos"] = Vector2i(6, 4); ps_ai_ally2["hp"] = 260; ps_ai_ally2["slow"] = 0; ps_ai_ally2["rooted_turns"] = 1; ps_ai_ally2["shield_turns"] = 0
+	var ps_ai_foe := ps_foe.duplicate(); ps_ai_foe["team"] = "ally"; ps_ai_foe["pos"] = Vector2i(0, 3); ps_ai_foe["hp"] = 200; ps_ai_foe["shield_turns"] = 0
 	var ps_ai_decide := Rules.enemy_skill_decide(ps_map, ps_ai_healer, [ps_ai_healer, ps_ai_ally, ps_ai_ally2, ps_ai_foe])
 	check(ps_ai_decide.get("skill", "") == "purify" and ps_ai_decide.get("target", {}) == ps_ai_ally2, "敵AI治療師優先淨化定身隊友")
 	ps_ai_ally["slow"] = 0; ps_ai_ally2["rooted_turns"] = 0
 	check(Rules.enemy_skill_decide(ps_map, ps_ai_healer, [ps_ai_healer, ps_ai_ally, ps_ai_ally2, ps_ai_foe]).is_empty(), "敵AI隊友無負面且滿血不用淨化／庇護")
 	# 敵AI庇護：殘血隊友敵人接近時上護盾；已有護盾不重複
-	ps_ai_ally["hp"] = 8; ps_ai_foe["pos"] = Vector2i(2, 3)
+	ps_ai_ally["hp"] = 80; ps_ai_foe["pos"] = Vector2i(2, 3)
 	ps_ai_decide = Rules.enemy_skill_decide(ps_map, ps_ai_healer, [ps_ai_healer, ps_ai_ally, ps_ai_ally2, ps_ai_foe])
 	check(ps_ai_decide.get("skill", "") == "sanctuary" and ps_ai_decide.get("target", {}) == ps_ai_ally, "敵AI治療師對殘血被逼近隊友上庇護")
 	ps_ai_ally["shield_turns"] = 2
 	check(Rules.enemy_skill_decide(ps_map, ps_ai_healer, [ps_ai_healer, ps_ai_ally, ps_ai_ally2, ps_ai_foe]).is_empty(), "敵AI不對已有護盾隊友重複庇護")
 	# 敵AI無想劍不對護盾目標浪費斬殺
-	var ps_ai_sword := ps_foe.duplicate(); ps_ai_sword["team"] = "enemy"; ps_ai_sword["pos"] = Vector2i(4, 3); ps_ai_sword["mp"] = 40; ps_ai_sword["skills"] = ["musou_blade"]; ps_ai_sword["shield_turns"] = 0
-	var ps_ai_victim := ps_ally.duplicate(); ps_ai_victim["team"] = "ally"; ps_ai_victim["pos"] = Vector2i(3, 3); ps_ai_victim["hp"] = 10; ps_ai_victim["shield_turns"] = 2; ps_ai_victim["covered_by"] = null
+	var ps_ai_sword := ps_foe.duplicate(); ps_ai_sword["team"] = "enemy"; ps_ai_sword["pos"] = Vector2i(4, 3); ps_ai_sword["mp"] = 400; ps_ai_sword["skills"] = ["musou_blade"]; ps_ai_sword["shield_turns"] = 0
+	var ps_ai_victim := ps_ally.duplicate(); ps_ai_victim["team"] = "ally"; ps_ai_victim["pos"] = Vector2i(3, 3); ps_ai_victim["hp"] = 100; ps_ai_victim["shield_turns"] = 2; ps_ai_victim["covered_by"] = null
 	check(Rules.enemy_skill_decide(ps_map, ps_ai_sword, [ps_ai_sword, ps_ai_victim]).is_empty(), "敵AI無想劍不對護盾目標施放（吸收斬殺）")
 	ps_ai_victim["shield_turns"] = 0
 	check(Rules.enemy_skill_decide(ps_map, ps_ai_sword, [ps_ai_sword, ps_ai_victim]).get("skill", "") == "musou_blade", "敵AI無想劍對無護盾斬殺目標施放")
@@ -2213,19 +2213,19 @@ func _init() -> void:
 	eagle_m["items"] = ["hunting_bow", "cloth", "eagle_eye_lens"]
 	var eagle_st := Data.member_stats(eagle_m)
 	check(eagle_st["rmin"] == 1 and eagle_st["rmax"] == 4, "鷹眼透鏡射程2-3→1-4（取消最小射程、最大+1）")
-	var eagle_unit := {"name": "米菈", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 1, "max_range": 4, "passives": [], "items": ["eagle_eye_lens"], "slow": 0, "taunted_by": null}
+	var eagle_unit := {"name": "米菈", "team": "ally", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 1, "max_range": 4, "passives": [], "items": ["eagle_eye_lens"], "slow": 0, "taunted_by": null}
 	check(Vector2i(3, 2) in Rules.skill_tiles([".......",".......",".......",".......","......."], eagle_unit, "pin_arrow") and Vector2i(6, 2) in Rules.skill_tiles([".......",".......",".......",".......","......."], eagle_unit, "pin_arrow"), "鷹眼透鏡單體技能射程同步（釘足箭1-4）")
 	var fire_m := Data.make_member({"name": "火力員", "branch": "遠攻", "job": "元素法師", "bg": ""})
 	fire_m["items"] = ["apprentice_staff", "cloth"]
 	var fire_base: int = Data.member_stats(fire_m)["atk"]
 	fire_m["items"].append("strongest_firepower")
 	check(Data.member_stats(fire_m)["atk"] == fire_base * 2, "最強火力攻擊加倍")
-	var fire_healer := {"name": "希雅", "team": "ally", "pos": Vector2i(0, 0), "hp": 10, "max_hp": 20, "atk": 16, "def": 3, "passives": [], "items": ["strongest_firepower"]}
-	check(Rules.heal_amount(fire_healer) == 14, "最強火力不加倍治療量")
+	var fire_healer := {"name": "希雅", "team": "ally", "pos": Vector2i(0, 0), "hp": 100, "max_hp": 200, "atk": 160, "def": 30, "passives": [], "items": ["strongest_firepower"]}
+	check(Rules.heal_amount(fire_healer) == 140, "最強火力不加倍治療量")
 	# 不敗旗幟減傷30%（普通傷害/技能/燃燒）
-	var banner_def := {"name": "旗手", "team": "enemy", "pos": Vector2i(3, 2), "hp": 34, "max_hp": 34, "atk": 9, "def": 4, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": ["undefeated_banner"], "passives_x": []}
-	check(Rules.damage(cmap, c_atk, banner_def) == 5, "不敗旗幟傷害減輕30%（7→5）")
-	check(Rules.reduce_damage(banner_def, 10) == 7 and Rules.reduce_damage(c_tank, 10) == 10, "不敗旗幟固定傷害同樣減輕")
+	var banner_def := {"name": "旗手", "team": "enemy", "pos": Vector2i(3, 2), "hp": 340, "max_hp": 340, "atk": 90, "def": 40, "move": 4, "min_range": 1, "max_range": 1, "passives": [], "items": ["undefeated_banner"], "passives_x": []}
+	check(Rules.damage(cmap, c_atk, banner_def) == 49, "不敗旗幟傷害減輕30%（7→5）")
+	check(Rules.reduce_damage(banner_def, 100) == 70 and Rules.reduce_damage(c_tank, 100) == 100, "不敗旗幟固定傷害同樣減輕")
 	# 決賽編成判定
 	var roster_melee: Array = []
 	for i in range(6):
@@ -2274,45 +2274,45 @@ func _init() -> void:
 
 	# 突刺只打選定方向（舊實作四方向全打已修正）；範圍治療中心驗證與AI
 	var fx_map := [".......", ".......", ".......", ".......", "......."]
-	var fx_caster := {"name": "劍", "team": "ally", "pos": Vector2i(3, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["thrust"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var fx_east := fx_caster.duplicate(); fx_east["name"] = "東敵"; fx_east["team"] = "enemy"; fx_east["pos"] = Vector2i(4, 2); fx_east["hp"] = 20; fx_east["max_hp"] = 20
-	var fx_north := fx_caster.duplicate(); fx_north["name"] = "北敵"; fx_north["team"] = "enemy"; fx_north["pos"] = Vector2i(3, 1); fx_north["hp"] = 20; fx_north["max_hp"] = 20
+	var fx_caster := {"name": "劍", "team": "ally", "pos": Vector2i(3, 2), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "passives": [], "items": [], "skills": ["thrust"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var fx_east := fx_caster.duplicate(); fx_east["name"] = "東敵"; fx_east["team"] = "enemy"; fx_east["pos"] = Vector2i(4, 2); fx_east["hp"] = 200; fx_east["max_hp"] = 200
+	var fx_north := fx_caster.duplicate(); fx_north["name"] = "北敵"; fx_north["team"] = "enemy"; fx_north["pos"] = Vector2i(3, 1); fx_north["hp"] = 200; fx_north["max_hp"] = 200
 	var fx_units := [fx_caster, fx_east, fx_north]
 	check(Rules.thrust_preview_tiles(fx_map, fx_caster, Vector2i(4, 2)) == [Vector2i(4, 2), Vector2i(5, 2)], "突刺hover預覽只亮該方向2格")
 	Rules.apply_skill(fx_map, fx_caster, fx_caster, fx_units, "thrust", null, 0, Vector2i(4, 2))
-	check(fx_east["hp"] < 20 and fx_north["hp"] == 20, "突刺只打選定方向、不打其他方向")
-	var fx_healer := {"name": "治", "team": "enemy", "pos": Vector2i(1, 2), "hp": 20, "max_hp": 20, "mp": 40, "max_mp": 40, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["cross_heal"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var fx_a1 := fx_healer.duplicate(); fx_a1["name"] = "傷1"; fx_a1["pos"] = Vector2i(3, 2); fx_a1["hp"] = 8; fx_a1["skills"] = []
-	var fx_a2 := fx_healer.duplicate(); fx_a2["name"] = "傷2"; fx_a2["pos"] = Vector2i(3, 3); fx_a2["hp"] = 9; fx_a2["skills"] = []
+	check(fx_east["hp"] < 200 and fx_north["hp"] == 200, "突刺只打選定方向、不打其他方向")
+	var fx_healer := {"name": "治", "team": "enemy", "pos": Vector2i(1, 2), "hp": 200, "max_hp": 200, "mp": 400, "max_mp": 400, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["cross_heal"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var fx_a1 := fx_healer.duplicate(); fx_a1["name"] = "傷1"; fx_a1["pos"] = Vector2i(3, 2); fx_a1["hp"] = 80; fx_a1["skills"] = []
+	var fx_a2 := fx_healer.duplicate(); fx_a2["name"] = "傷2"; fx_a2["pos"] = Vector2i(3, 3); fx_a2["hp"] = 90; fx_a2["skills"] = []
 	var fx_decision := Rules.enemy_skill_decide(fx_map, fx_healer, [fx_healer, fx_a1, fx_a2])
 	check(String(fx_decision.get("skill", "")) == "cross_heal" and fx_decision.get("target_pos", Vector2i(-1, -1)) == Vector2i(3, 2), "敵AI範圍治療選十字回復最高中心")
-	check(Rules.apply_skill(fx_map, fx_healer, fx_healer, [fx_healer, fx_a1, fx_a2], "cross_heal", null, 0, Vector2i(6, 4))["effects"].is_empty() and fx_healer["mp"] == 40, "範圍治療中心超出射程不合法、不扣MP")
+	check(Rules.apply_skill(fx_map, fx_healer, fx_healer, [fx_healer, fx_a1, fx_a2], "cross_heal", null, 0, Vector2i(6, 4))["effects"].is_empty() and fx_healer["mp"] == 400, "範圍治療中心超出射程不合法、不扣MP")
 
 	# ---- 鼓舞（祝福者1）／疾風祝福（祝福者2）／鐵壁祝福（祝福者3）----
 	var bf_map := [".........", ".........", ".........", ".........", "........."]
-	var bf_caster := {"name": "奧托", "job": "祝福者", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 36, "max_mp": 36, "atk": 7, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "passives": [], "items": [], "skills": ["inspire", "swift_blessing", "aegis_blessing"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var bf_ally := {"name": "洛恩", "job": "劍士", "team": "ally", "pos": Vector2i(3, 2), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
-	var bf_foe := {"name": "敵", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 2), "hp": 30, "max_hp": 30, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
+	var bf_caster := {"name": "奧托", "job": "祝福者", "team": "ally", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 360, "max_mp": 360, "atk": 70, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "passives": [], "items": [], "skills": ["inspire", "swift_blessing", "aegis_blessing"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var bf_ally := {"name": "洛恩", "job": "劍士", "team": "ally", "pos": Vector2i(3, 2), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
+	var bf_foe := {"name": "敵", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 2), "hp": 300, "max_hp": 300, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
 	var bf_far := bf_ally.duplicate(); bf_far["name"] = "遠隊友"; bf_far["pos"] = Vector2i(6, 2)
 	var bf_units := [bf_caster, bf_ally, bf_foe, bf_far]
 	# 射程0-2含自己、只選隊友
 	check(bf_ally in Rules.skill_targets(bf_map, bf_caster, bf_units, "inspire") and bf_caster in Rules.skill_targets(bf_map, bf_caster, bf_units, "inspire") and bf_foe not in Rules.skill_targets(bf_map, bf_caster, bf_units, "inspire") and bf_far not in Rules.skill_targets(bf_map, bf_caster, bf_units, "inspire"), "鼓舞射程0-2只選隊友（含自己）")
 	check(Vector2i(2, 2) in Rules.skill_tiles(bf_map, bf_caster, "swift_blessing") and Vector2i(4, 2) in Rules.skill_tiles(bf_map, bf_caster, "aegis_blessing") and Vector2i(5, 2) not in Rules.skill_tiles(bf_map, bf_caster, "inspire"), "祝福三招範圍格0-2")
-	# 鼓舞：攻擊+3（普通傷害11-5=6→9）、扣MP5、2回合
-	check(Rules.damage(bf_map, bf_ally, bf_foe) == 6, "鼓舞前普通傷害6")
+	# 鼓舞：攻擊+3（普通傷害11-5=6→9）、扣MP50、2回合
+	check(Rules.damage(bf_map, bf_ally, bf_foe) == 60, "鼓舞前普通傷害6")
 	Rules.apply_skill(bf_map, bf_caster, bf_ally, bf_units, "inspire", null, 0)
-	check(Rules.buff_amount(bf_ally, "atk") == 3 and int(bf_ally["atk_up_turns"]) == 2 and bf_caster["mp"] == 31, "鼓舞攻擊+3持續2回合、扣MP5")
-	check(Rules.damage(bf_map, bf_ally, bf_foe) == 9 and Rules.attack_total(bf_map, bf_ally) == 14, "鼓舞後傷害+3")
+	check(Rules.buff_amount(bf_ally, "atk") == 30 and int(bf_ally["atk_up_turns"]) == 2 and bf_caster["mp"] == 315, "鼓舞攻擊+30持續2回合、扣MP45")
+	check(Rules.damage(bf_map, bf_ally, bf_foe) == 90 and Rules.attack_total(bf_map, bf_ally) == 140, "鼓舞後傷害+3")
 	# 重複施加只刷新不疊加；祝福符持續+1
 	bf_ally["atk_up_turns"] = 1
 	bf_caster["items"] = ["bless_talisman"]
 	Rules.apply_skill(bf_map, bf_caster, bf_ally, bf_units, "inspire", null, 0)
-	check(Rules.buff_amount(bf_ally, "atk") == 3 and int(bf_ally["atk_up_turns"]) == 3, "鼓舞重複不疊加、祝福符持續+1（2→3）")
+	check(Rules.buff_amount(bf_ally, "atk") == 30 and int(bf_ally["atk_up_turns"]) == 3, "鼓舞重複不疊加、祝福符持續+1（2→3）")
 	bf_caster["items"] = []
 	# 疾風祝福：移動+2進move_range；與緩速相抵；定身歸零優先
 	var bf_reach_before := Rules.move_range(bf_map, bf_ally, [bf_ally])
 	Rules.apply_skill(bf_map, bf_caster, bf_ally, bf_units, "swift_blessing", null, 0)
-	check(Rules.buff_amount(bf_ally, "move") == 2 and bf_caster["mp"] == 31 - 5 - 7, "疾風祝福移動+2、扣MP7")
+	check(Rules.buff_amount(bf_ally, "move") == 2 and bf_caster["mp"] == 200, "疾風祝福移動+2、扣MP70")
 	check(Rules.move_range(bf_map, bf_ally, [bf_ally]).size() > bf_reach_before.size() and Rules.move_range(bf_map, bf_ally, [bf_ally]).has(Vector2i(8, 2)), "疾風祝福移動範圍擴大（4→6格）")
 	bf_ally["slow"] = 2
 	check(not Rules.move_range(bf_map, bf_ally, [bf_ally]).has(Vector2i(8, 2)) and Rules.move_range(bf_map, bf_ally, [bf_ally]).has(Vector2i(7, 2)), "疾風+2與緩速-2相抵")
@@ -2322,9 +2322,9 @@ func _init() -> void:
 	bf_ally["rooted_turns"] = 0
 	# 鐵壁祝福：防禦+4（受傷11-(5+4)=2）、與破甲相抵
 	Rules.apply_skill(bf_map, bf_caster, bf_ally, bf_units, "aegis_blessing", null, 0)
-	check(Rules.buff_amount(bf_ally, "def") == 4 and Rules.defense_total(bf_map, bf_ally) == 9 and Rules.damage(bf_map, bf_foe, bf_ally) == 2, "鐵壁祝福防禦+4、受傷減少")
+	check(Rules.buff_amount(bf_ally, "def") == 40 and Rules.defense_total(bf_map, bf_ally) == 90 and Rules.damage(bf_map, bf_foe, bf_ally) == 20, "鐵壁祝福防禦+4、受傷減少")
 	Rules.apply_def_down(bf_ally)
-	check(Rules.defense_total(bf_map, bf_ally) == 5, "鐵壁+4與破甲-4相抵")
+	check(Rules.defense_total(bf_map, bf_ally) == 50, "鐵壁+4與破甲-4相抵")
 	bf_ally["def_down_turns"] = 0; bf_ally["def_down_amount"] = 0
 	# 不合法目標（敵方／射程外）不扣MP
 	var bf_mp_before: int = bf_caster["mp"]
@@ -2332,25 +2332,25 @@ func _init() -> void:
 	check(Rules.apply_skill(bf_map, bf_caster, bf_far, bf_units, "aegis_blessing", null, 0)["effects"].is_empty() and bf_caster["mp"] == bf_mp_before, "鐵壁祝福射程外不合法、不扣MP")
 	# 淨化不解除增益
 	bf_ally["slow"] = 2
-	check(Rules.cleanse_negative(bf_ally, 1) == ["緩速"] and Rules.buff_amount(bf_ally, "atk") == 3 and Rules.buff_amount(bf_ally, "def") == 4, "淨化不解除祝福增益")
+	check(Rules.cleanse_negative(bf_ally, 1) == ["緩速"] and Rules.buff_amount(bf_ally, "atk") == 30 and Rules.buff_amount(bf_ally, "def") == 40, "淨化不解除祝福增益")
 	# tick遞減：2回合後消失（鼓舞經祝福符剩3回合，tick兩次剩1）
 	Rules.tick_statuses([bf_ally])
 	check(int(bf_ally["move_up_turns"]) == 1 and int(bf_ally["def_up_turns"]) == 1 and int(bf_ally["atk_up_turns"]) == 2, "祝福增益tick遞減")
 	Rules.tick_statuses([bf_ally])
-	check(Rules.buff_amount(bf_ally, "move") == 0 and Rules.buff_amount(bf_ally, "def") == 0 and Rules.buff_amount(bf_ally, "atk") == 3, "疾風／鐵壁2回合到期、祝福符鼓舞仍在")
+	check(Rules.buff_amount(bf_ally, "move") == 0 and Rules.buff_amount(bf_ally, "def") == 0 and Rules.buff_amount(bf_ally, "atk") == 30, "疾風／鐵壁2回合到期、祝福符鼓舞仍在")
 	Rules.tick_statuses([bf_ally])
 	check(Rules.buff_amount(bf_ally, "atk") == 0 and int(bf_ally["atk_up_amount"]) == 0, "鼓舞到期清零")
 	# 目錄接通：祝福者1-3階implemented
 	check(Data.skill_by_id("祝福者_1")["implemented"] == "inspire" and Data.skill_by_id("祝福者_2")["implemented"] == "swift_blessing" and Data.skill_by_id("祝福者_3")["implemented"] == "aegis_blessing", "祝福者1-3階目錄接通戰鬥效果")
 	# 敵AI鐵壁：殘血隊友敵人接近時上防禦
-	var bf_e_caster := {"name": "敵祝福", "job": "祝福者", "team": "enemy", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 36, "max_mp": 36, "atk": 6, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "passives": [], "items": [], "skills": ["aegis_blessing"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var bf_e_ally := bf_ally.duplicate(); bf_e_ally["team"] = "enemy"; bf_e_ally["pos"] = Vector2i(3, 2); bf_e_ally["hp"] = 10
+	var bf_e_caster := {"name": "敵祝福", "job": "祝福者", "team": "enemy", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 360, "max_mp": 360, "atk": 60, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "passives": [], "items": [], "skills": ["aegis_blessing"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var bf_e_ally := bf_ally.duplicate(); bf_e_ally["team"] = "enemy"; bf_e_ally["pos"] = Vector2i(3, 2); bf_e_ally["hp"] = 100
 	var bf_p_foe := bf_foe.duplicate(); bf_p_foe["team"] = "ally"; bf_p_foe["pos"] = Vector2i(5, 2)
 	var bf_dec := Rules.enemy_skill_decide(bf_map, bf_e_caster, [bf_e_caster, bf_e_ally, bf_p_foe])
 	check(String(bf_dec.get("skill", "")) == "aegis_blessing" and bf_dec.get("target", {}) == bf_e_ally, "敵AI鐵壁祝福給殘血近敵隊友")
 	# 敵AI鼓舞：給即將交戰的攻擊最高隊友、不給自己
 	bf_e_caster["skills"] = ["inspire"]
-	bf_e_ally["hp"] = 26
+	bf_e_ally["hp"] = 260
 	bf_dec = Rules.enemy_skill_decide(bf_map, bf_e_caster, [bf_e_caster, bf_e_ally, bf_p_foe])
 	check(String(bf_dec.get("skill", "")) == "inspire" and bf_dec.get("target", {}) == bf_e_ally, "敵AI鼓舞給交戰隊友")
 	# 敵AI疾風：隊友差2格搆得到敵人時給移動
@@ -2363,57 +2363,57 @@ func _init() -> void:
 	check(Rules.enemy_skill_decide(bf_map, bf_e_caster, [bf_e_caster, bf_e_ally, bf_p_foe]).is_empty(), "敵AI疾風祝福搆不到也不亂放")
 
 	# ---- 連鎖祝福（祝福者4）／回魔之歌（祝福者5）／再行動（祝福者6）----
-	var cb_caster := bf_caster.duplicate(); cb_caster["pos"] = Vector2i(2, 2); cb_caster["mp"] = 36; cb_caster["items"] = []; cb_caster["skills"] = ["chain_blessing", "mana_song", "re_action"]
-	var cb_a := bf_ally.duplicate(); cb_a["name"] = "甲"; cb_a["pos"] = Vector2i(3, 2); cb_a["atk_up_amount"] = 0; cb_a["atk_up_turns"] = 0; cb_a["def_up_amount"] = 0; cb_a["def_up_turns"] = 0; cb_a["mp"] = 10; cb_a["max_mp"] = 40; cb_a["acted"] = true; cb_a["reaction_blessed"] = false
-	var cb_b := bf_ally.duplicate(); cb_b["name"] = "乙"; cb_b["pos"] = Vector2i(4, 2); cb_b["atk_up_amount"] = 0; cb_b["atk_up_turns"] = 0; cb_b["def_up_amount"] = 0; cb_b["def_up_turns"] = 0; cb_b["mp"] = 29; cb_b["max_mp"] = 30; cb_b["acted"] = false; cb_b["reaction_blessed"] = false
+	var cb_caster := bf_caster.duplicate(); cb_caster["pos"] = Vector2i(2, 2); cb_caster["mp"] = 360; cb_caster["items"] = []; cb_caster["skills"] = ["chain_blessing", "mana_song", "re_action"]
+	var cb_a := bf_ally.duplicate(); cb_a["name"] = "甲"; cb_a["pos"] = Vector2i(3, 2); cb_a["atk_up_amount"] = 0; cb_a["atk_up_turns"] = 0; cb_a["def_up_amount"] = 0; cb_a["def_up_turns"] = 0; cb_a["mp"] = 100; cb_a["max_mp"] = 400; cb_a["acted"] = true; cb_a["reaction_blessed"] = false
+	var cb_b := bf_ally.duplicate(); cb_b["name"] = "乙"; cb_b["pos"] = Vector2i(4, 2); cb_b["atk_up_amount"] = 0; cb_b["atk_up_turns"] = 0; cb_b["def_up_amount"] = 0; cb_b["def_up_turns"] = 0; cb_b["mp"] = 290; cb_b["max_mp"] = 300; cb_b["acted"] = false; cb_b["reaction_blessed"] = false
 	var cb_foe := bf_foe.duplicate(); cb_foe["pos"] = Vector2i(4, 1); cb_foe["mp"] = 0; cb_foe["acted"] = true
-	var cb_far := bf_ally.duplicate(); cb_far["name"] = "遠"; cb_far["pos"] = Vector2i(7, 2); cb_far["mp"] = 0; cb_far["max_mp"] = 30; cb_far["acted"] = true; cb_far["reaction_blessed"] = false
+	var cb_far := bf_ally.duplicate(); cb_far["name"] = "遠"; cb_far["pos"] = Vector2i(7, 2); cb_far["mp"] = 0; cb_far["max_mp"] = 300; cb_far["acted"] = true; cb_far["reaction_blessed"] = false
 	var cb_units := [cb_caster, cb_a, cb_b, cb_foe, cb_far]
 	# 連鎖祝福：中心射程0-3、十字內須有我方；十字內敵人不受惠
 	check(Vector2i(4, 2) in Rules.chain_blessing_center_tiles(bf_map, cb_caster, cb_units) and Vector2i(2, 4) not in Rules.chain_blessing_center_tiles(bf_map, cb_caster, cb_units) and Vector2i(6, 2) not in Rules.chain_blessing_center_tiles(bf_map, cb_caster, cb_units), "連鎖祝福中心0-3且十字須有我方")
 	Rules.apply_skill(bf_map, cb_caster, cb_caster, cb_units, "chain_blessing", null, 0, Vector2i(4, 2))
-	check(Rules.buff_amount(cb_a, "atk") == 2 and Rules.buff_amount(cb_a, "def") == 2 and Rules.buff_amount(cb_b, "atk") == 2 and int(cb_b["def_up_turns"]) == 2 and cb_caster["mp"] == 19, "連鎖祝福十字我方攻+2防+2持續2回合、扣MP17")
+	check(Rules.buff_amount(cb_a, "atk") == 20 and Rules.buff_amount(cb_a, "def") == 20 and Rules.buff_amount(cb_b, "atk") == 20 and int(cb_b["def_up_turns"]) == 2 and cb_caster["mp"] == 190, "連鎖祝福十字我方攻+2防+2持續2回合、扣MP170")
 	check(Rules.buff_amount(cb_foe, "atk") == 0 and Rules.buff_amount(cb_far, "atk") == 0, "連鎖祝福不給十字內敵人與十字外隊友")
 	# 已有較強鼓舞不被連鎖蓋弱；祝福符持續+1、只刷新不疊加
-	cb_a["atk_up_amount"] = 3; cb_a["atk_up_turns"] = 1
-	cb_caster["items"] = ["bless_talisman"]; cb_caster["mp"] = 36
+	cb_a["atk_up_amount"] = 30; cb_a["atk_up_turns"] = 1
+	cb_caster["items"] = ["bless_talisman"]; cb_caster["mp"] = 360
 	Rules.apply_skill(bf_map, cb_caster, cb_caster, cb_units, "chain_blessing", null, 0, Vector2i(4, 2))
-	check(Rules.buff_amount(cb_a, "atk") == 3 and int(cb_a["atk_up_turns"]) == 3 and Rules.buff_amount(cb_b, "def") == 2 and int(cb_b["def_up_turns"]) == 3, "連鎖祝福不蓋弱鼓舞、祝福符持續+1")
+	check(Rules.buff_amount(cb_a, "atk") == 30 and int(cb_a["atk_up_turns"]) == 3 and Rules.buff_amount(cb_b, "def") == 20 and int(cb_b["def_up_turns"]) == 3, "連鎖祝福不蓋弱鼓舞、祝福符持續+1")
 	cb_caster["items"] = []
 	var cb_mp_before: int = cb_caster["mp"]
 	check(Rules.apply_skill(bf_map, cb_caster, cb_caster, cb_units, "chain_blessing", null, 0, Vector2i(2, 4))["effects"].is_empty() and cb_caster["mp"] == cb_mp_before, "連鎖祝福十字無我方不合法、不扣MP")
 	# 回魔之歌：周圍2格我方回上限15%（含自己）、不超過上限、敵人與遠處不回
-	check(Rules.song_mp_amount({"max_mp": 40}) == 6 and Rules.song_mp_amount({"max_mp": 24}) == 4, "回魔之歌回復量上限15%四捨五入")
-	cb_caster["mp"] = 30; cb_a["mp"] = 10; cb_b["mp"] = 29; cb_b["pos"] = Vector2i(2, 4)
+	check(Rules.song_mp_amount({"max_mp": 400}) == 60 and Rules.song_mp_amount({"max_mp": 240}) == 36, "回魔之歌回復量上限15%四捨五入")
+	cb_caster["mp"] = 300; cb_a["mp"] = 100; cb_b["mp"] = 290; cb_b["pos"] = Vector2i(2, 4)
 	check(cb_a in Rules.skill_targets(bf_map, cb_caster, cb_units, "mana_song") and cb_far not in Rules.skill_targets(bf_map, cb_caster, cb_units, "mana_song") and cb_foe not in Rules.skill_targets(bf_map, cb_caster, cb_units, "mana_song"), "回魔之歌受益者周圍2格缺MP我方")
 	Rules.apply_skill(bf_map, cb_caster, cb_caster, cb_units, "mana_song", null, 0)
-	check(cb_a["mp"] == 16 and cb_b["mp"] == 30 and cb_caster["mp"] == 13 and cb_far["mp"] == 0, "回魔之歌回復15%含自己、不超過上限、扣MP22")
+	check(cb_a["mp"] == 160 and cb_b["mp"] == 300 and cb_caster["mp"] == 134 and cb_far["mp"] == 0, "回魔之歌回復15%含自己、不超過上限、扣MP220")
 	# 只有自己缺MP不可放（淨虧不浪費）
-	cb_a["mp"] = 40; cb_b["mp"] = 30; cb_caster["mp"] = 30
-	check(not Rules.song_castable(cb_caster, cb_units) and Rules.apply_skill(bf_map, cb_caster, cb_caster, cb_units, "mana_song", null, 0)["effects"].is_empty() and cb_caster["mp"] == 30, "回魔之歌只有自己缺MP不合法、不扣MP")
+	cb_a["mp"] = 400; cb_b["mp"] = 300; cb_caster["mp"] = 300
+	check(not Rules.song_castable(cb_caster, cb_units) and Rules.apply_skill(bf_map, cb_caster, cb_caster, cb_units, "mana_song", null, 0)["effects"].is_empty() and cb_caster["mp"] == 300, "回魔之歌只有自己缺MP不合法、不扣MP")
 	# 再行動：只選射程0-2已行動隊友，未行動／自己／敵人／射程外不可選
-	cb_b["pos"] = Vector2i(4, 2); cb_caster["mp"] = 36
+	cb_b["pos"] = Vector2i(4, 2); cb_caster["mp"] = 360
 	var cb_react_targets := Rules.skill_targets(bf_map, cb_caster, cb_units, "re_action")
 	check(cb_a in cb_react_targets and cb_b not in cb_react_targets and cb_caster not in cb_react_targets and cb_foe not in cb_react_targets and cb_far not in cb_react_targets, "再行動只選已行動隊友")
 	var cb_res := Rules.apply_skill(bf_map, cb_caster, cb_a, cb_units, "re_action", null, 0)
-	check(cb_res.get("react_target", {}) == cb_a and cb_caster["mp"] == 2 and bool(cb_a["reaction_blessed"]), "再行動回傳目標、扣MP34、標記同回合限制")
+	check(cb_res.get("react_target", {}) == cb_a and cb_caster["mp"] == 60 and bool(cb_a["reaction_blessed"]), "再行動回傳目標、扣MP300、標記同回合限制")
 	# 同回合不可對同一人連續使用（另一名祝福者也不行），回合末解除
-	var cb_caster2 := cb_caster.duplicate(); cb_caster2["name"] = "奧托二"; cb_caster2["mp"] = 36
-	check(Rules.apply_skill(bf_map, cb_caster2, cb_a, cb_units, "re_action", null, 0)["effects"].is_empty() and cb_caster2["mp"] == 36, "再行動同回合不可連續對同一人、不扣MP")
+	var cb_caster2 := cb_caster.duplicate(); cb_caster2["name"] = "奧托二"; cb_caster2["mp"] = 360
+	check(Rules.apply_skill(bf_map, cb_caster2, cb_a, cb_units, "re_action", null, 0)["effects"].is_empty() and cb_caster2["mp"] == 360, "再行動同回合不可連續對同一人、不扣MP")
 	Rules.tick_statuses([cb_a])
 	check(not bool(cb_a["reaction_blessed"]) and cb_a in Rules.skill_targets(bf_map, cb_caster2, cb_units, "re_action"), "再行動限制回合末解除")
-	check(Rules.apply_skill(bf_map, cb_caster2, cb_b, cb_units, "re_action", null, 0)["effects"].is_empty() and cb_caster2["mp"] == 36, "再行動對未行動隊友不合法、不扣MP")
+	check(Rules.apply_skill(bf_map, cb_caster2, cb_b, cb_units, "re_action", null, 0)["effects"].is_empty() and cb_caster2["mp"] == 360, "再行動對未行動隊友不合法、不扣MP")
 	check(Data.skill_by_id("祝福者_4")["implemented"] == "chain_blessing" and Data.skill_by_id("祝福者_5")["implemented"] == "mana_song" and Data.skill_by_id("祝福者_6")["implemented"] == "re_action", "祝福者4-6階目錄接通戰鬥效果")
 	# 敵AI連鎖：十字2人受惠且敵人接近才放；只有1人受惠不放
-	var cb_e_caster := bf_e_caster.duplicate(); cb_e_caster["pos"] = Vector2i(2, 2); cb_e_caster["mp"] = 36; cb_e_caster["skills"] = ["chain_blessing"]
+	var cb_e_caster := bf_e_caster.duplicate(); cb_e_caster["pos"] = Vector2i(2, 2); cb_e_caster["mp"] = 360; cb_e_caster["skills"] = ["chain_blessing"]
 	var cb_e_a := cb_a.duplicate(); cb_e_a["team"] = "enemy"; cb_e_a["pos"] = Vector2i(3, 2); cb_e_a["atk_up_amount"] = 0; cb_e_a["atk_up_turns"] = 0; cb_e_a["def_up_amount"] = 0; cb_e_a["def_up_turns"] = 0
 	var cb_e_b := cb_b.duplicate(); cb_e_b["team"] = "enemy"; cb_e_b["pos"] = Vector2i(4, 2); cb_e_b["atk_up_amount"] = 0; cb_e_b["atk_up_turns"] = 0; cb_e_b["def_up_amount"] = 0; cb_e_b["def_up_turns"] = 0
-	var cb_p_foe := cb_foe.duplicate(); cb_p_foe["team"] = "ally"; cb_p_foe["pos"] = Vector2i(6, 2); cb_p_foe["hp"] = 30
+	var cb_p_foe := cb_foe.duplicate(); cb_p_foe["team"] = "ally"; cb_p_foe["pos"] = Vector2i(6, 2); cb_p_foe["hp"] = 300
 	var cb_dec := Rules.enemy_skill_decide(bf_map, cb_e_caster, [cb_e_caster, cb_e_a, cb_e_b, cb_p_foe])
 	check(String(cb_dec.get("skill", "")) == "chain_blessing" and Rules.chain_blessing_units(bf_map, cb_e_caster, [cb_e_caster, cb_e_a, cb_e_b, cb_p_foe], cb_dec.get("target_pos", Vector2i(-9, -9))).size() >= 2, "敵AI連鎖祝福十字多人受惠")
 	check(Rules.enemy_skill_decide(bf_map, cb_e_caster, [cb_e_caster, cb_e_a, cb_p_foe]).is_empty(), "敵AI連鎖祝福只有1人受惠不放")
 	# 敵AI回魔：2名隊友缺MP且回復總量夠才唱；1人不唱
-	cb_e_caster["skills"] = ["mana_song"]; cb_e_a["mp"] = 10; cb_e_a["max_mp"] = 40; cb_e_b["mp"] = 10; cb_e_b["max_mp"] = 36
+	cb_e_caster["skills"] = ["mana_song"]; cb_e_a["mp"] = 100; cb_e_a["max_mp"] = 400; cb_e_b["mp"] = 100; cb_e_b["max_mp"] = 360
 	cb_dec = Rules.enemy_skill_decide(bf_map, cb_e_caster, [cb_e_caster, cb_e_a, cb_e_b, cb_p_foe])
 	check(String(cb_dec.get("skill", "")) == "mana_song", "敵AI回魔之歌多人缺MP")
 	check(Rules.enemy_skill_decide(bf_map, cb_e_caster, [cb_e_caster, cb_e_a, cb_p_foe]).is_empty(), "敵AI回魔之歌只有1人缺MP不唱")
@@ -2427,8 +2427,8 @@ func _init() -> void:
 	check(Rules.enemy_skill_decide(bf_map, cb_e_caster, [cb_e_caster, cb_e_a, cb_p_foe]).is_empty(), "敵AI再行動不給未行動隊友")
 
 	# ---- 弱化（詛咒師1）／緩速咒（詛咒師2）／毒霧（詛咒師3）----
-	var cu_caster := {"name": "維拉", "job": "詛咒師", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 36, "max_mp": 36, "atk": 9, "def": 3, "move": 5, "min_range": 1, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["weaken", "slow_curse", "poison_fog"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var cu_foe := {"name": "敵劍士", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 2), "hp": 30, "max_hp": 30, "mp": 30, "max_mp": 30, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
+	var cu_caster := {"name": "維拉", "job": "詛咒師", "team": "ally", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 360, "max_mp": 360, "atk": 90, "def": 30, "move": 5, "min_range": 1, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["weaken", "slow_curse", "poison_fog"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var cu_foe := {"name": "敵劍士", "job": "劍士", "team": "enemy", "pos": Vector2i(4, 2), "hp": 300, "max_hp": 300, "mp": 300, "max_mp": 300, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null}
 	var cu_foe2 := cu_foe.duplicate(); cu_foe2["name"] = "敵二"; cu_foe2["pos"] = Vector2i(4, 1)
 	var cu_diag := cu_foe.duplicate(); cu_diag["name"] = "敵斜"; cu_diag["pos"] = Vector2i(5, 1)
 	var cu_ally := bf_ally.duplicate(); cu_ally["pos"] = Vector2i(3, 2); cu_ally["slow"] = 0; cu_ally["slow_turns"] = 0
@@ -2440,28 +2440,28 @@ func _init() -> void:
 	cu_caster["items"] = []
 	check(cu_foe in Rules.skill_targets(bf_map, cu_caster, cu_units, "weaken") and cu_ally not in Rules.skill_targets(bf_map, cu_caster, cu_units, "weaken"), "弱化只選敵人")
 	check(cu_foe not in Rules.skill_targets(bf_map, cu_caster, cu_units, "weaken", {Vector2i(3, 2): {"team": "enemy", "turns": 2, "kind": "city"}}), "弱化直線被城牆阻擋不可選")
-	# 弱化：攻擊-3（傷害13-3=10→7）、扣MP5、持續2個目標回合；鼓舞+3相抵、治療量不吃
-	check(Rules.damage(bf_map, cu_foe, cu_caster) == 10, "弱化前敵人傷害10")
+	# 弱化：攻擊-3（傷害13-3=10→7）、扣MP50、持續2個目標回合；鼓舞+3相抵、治療量不吃
+	check(Rules.damage(bf_map, cu_foe, cu_caster) == 100, "弱化前敵人傷害10")
 	var cu_heal_before := Rules.heal_amount(cu_foe)
 	Rules.apply_skill(bf_map, cu_caster, cu_foe, cu_units, "weaken", null, 0)
-	check(cu_caster["mp"] == 31 and Rules.atk_down_amount(cu_foe) == 3 and int(cu_foe["atk_down_turns"]) == 2 and Rules.damage(bf_map, cu_foe, cu_caster) == 7, "弱化攻擊-3持續2回合、扣MP5、傷害下降")
-	Rules.apply_buff(cu_foe, "atk", 3)
-	check(Rules.damage(bf_map, cu_foe, cu_caster) == 10 and Rules.heal_amount(cu_foe) == cu_heal_before, "弱化與鼓舞相抵、治療量不受弱化影響")
+	check(cu_caster["mp"] == 310 and Rules.atk_down_amount(cu_foe) == 30 and int(cu_foe["atk_down_turns"]) == 2 and Rules.damage(bf_map, cu_foe, cu_caster) == 70, "弱化攻擊-3持續2回合、扣MP50、傷害下降")
+	Rules.apply_buff(cu_foe, "atk", 30)
+	check(Rules.damage(bf_map, cu_foe, cu_caster) == 100 and Rules.heal_amount(cu_foe) == cu_heal_before, "弱化與鼓舞相抵、治療量不受弱化影響")
 	cu_foe["atk_up_amount"] = 0; cu_foe["atk_up_turns"] = 0
 	# 掩護／護盾不擋無傷害減益（比照標記），刷新不疊加
-	cu_foe["covered_by"] = cu_foe2; cu_foe["shield_turns"] = 2; cu_caster["mp"] = 36
+	cu_foe["covered_by"] = cu_foe2; cu_foe["shield_turns"] = 2; cu_caster["mp"] = 360
 	Rules.apply_skill(bf_map, cu_caster, cu_foe, cu_units, "weaken", null, 0)
-	check(Rules.atk_down_amount(cu_foe) == 3 and cu_foe["covered_by"] == cu_foe2 and Rules.has_shield(cu_foe), "掩護與護盾不擋弱化、刷新不疊加")
+	check(Rules.atk_down_amount(cu_foe) == 30 and cu_foe["covered_by"] == cu_foe2 and Rules.has_shield(cu_foe), "掩護與護盾不擋弱化、刷新不疊加")
 	cu_foe["covered_by"] = null; cu_foe["shield_turns"] = 0
 	Rules.clear_debuff_fresh(cu_units, "enemy")
 	Rules.tick_debuffs(cu_units, "enemy")
 	check(Rules.is_weakened(cu_foe) and int(cu_foe["atk_down_turns"]) == 1, "弱化第1個目標回合後仍在")
 	Rules.tick_debuffs(cu_units, "enemy")
 	check(not Rules.is_weakened(cu_foe), "弱化2個目標回合後消失")
-	# 緩速咒＋詛咒符：移動-2持續3回合（2+1）、扣MP8；疾風祝福+2相抵
-	cu_caster["items"] = ["curse_talisman"]; cu_caster["mp"] = 36
+	# 緩速咒＋詛咒符：移動-2持續3回合（2+1）、扣MP80；疾風祝福+2相抵
+	cu_caster["items"] = ["curse_talisman"]; cu_caster["mp"] = 360
 	Rules.apply_skill(bf_map, cu_caster, cu_foe, cu_units, "slow_curse", null, 0)
-	check(cu_caster["mp"] == 28 and Rules.slow_amount(cu_foe) == 2 and int(cu_foe["slow_turns"]) == 3, "緩速咒移動-2、詛咒符持續+1共3回合、扣MP8")
+	check(cu_caster["mp"] == 285 and Rules.slow_amount(cu_foe) == 2 and int(cu_foe["slow_turns"]) == 3, "緩速咒移動-2、詛咒符持續+1共3回合、扣MP80")
 	check(Vector2i(7, 2) in Rules.move_range(bf_map, cu_foe, [cu_caster, cu_foe]) and Vector2i(8, 2) not in Rules.move_range(bf_map, cu_foe, [cu_caster, cu_foe]), "緩速咒後移動範圍縮小")
 	Rules.apply_buff(cu_foe, "move", 2)
 	check(Vector2i(8, 2) in Rules.move_range(bf_map, cu_foe, [cu_caster, cu_foe]), "緩速咒與疾風祝福相抵")
@@ -2481,44 +2481,44 @@ func _init() -> void:
 	check(not Rules.is_slowed(cu_ally), "緩速於目標回合結束後清除")
 	# 毒霧：中心1-3、十字須有敵人；只毒十字內敵人，隊友與斜格敵人不受影響、無立即傷害
 	check(Vector2i(4, 2) in Rules.poison_fog_center_tiles(bf_map, cu_caster, cu_units) and Vector2i(2, 4) not in Rules.poison_fog_center_tiles(bf_map, cu_caster, cu_units) and Vector2i(6, 2) not in Rules.poison_fog_center_tiles(bf_map, cu_caster, cu_units), "毒霧中心射程1-3且十字須有敵人")
-	cu_caster["mp"] = 36
+	cu_caster["mp"] = 360
 	Rules.apply_skill(bf_map, cu_caster, cu_caster, cu_units, "poison_fog", null, 0, Vector2i(4, 2))
-	check(cu_caster["mp"] == 23 and Rules.is_poisoned(cu_foe) and Rules.is_poisoned(cu_foe2) and not Rules.is_poisoned(cu_ally) and not Rules.is_poisoned(cu_diag) and cu_foe["hp"] == 30, "毒霧十字敵人中毒、隊友斜格不受、無立即傷害、扣MP13")
+	check(cu_caster["mp"] == 230 and Rules.is_poisoned(cu_foe) and Rules.is_poisoned(cu_foe2) and not Rules.is_poisoned(cu_ally) and not Rules.is_poisoned(cu_diag) and cu_foe["hp"] == 300, "毒霧十字敵人中毒、隊友斜格不受、無立即傷害、扣MP130")
 	# 中毒 tick：目標回合結束扣3傷；護盾吸收第一下；共3回合
 	cu_foe["shield_turns"] = 2
 	Rules.clear_debuff_fresh(cu_units, "enemy")
 	Rules.tick_debuffs(cu_units, "enemy")
-	check(cu_foe["hp"] == 30 and not Rules.has_shield(cu_foe) and cu_foe2["hp"] == 27 and int(cu_foe["poison_turns"]) == 2, "中毒第一下被護盾吸收、另一人扣3傷")
+	check(cu_foe["hp"] == 300 and not Rules.has_shield(cu_foe) and cu_foe2["hp"] == 270 and int(cu_foe["poison_turns"]) == 2, "中毒第一下被護盾吸收、另一人扣3傷")
 	Rules.tick_debuffs(cu_units, "enemy"); Rules.tick_debuffs(cu_units, "enemy")
-	check(cu_foe["hp"] == 24 and cu_foe2["hp"] == 21 and not Rules.is_poisoned(cu_foe), "中毒3回合結算後消失")
+	check(cu_foe["hp"] == 240 and cu_foe2["hp"] == 210 and not Rules.is_poisoned(cu_foe), "中毒3回合結算後消失")
 	# 中毒刷新取較強：弱毒不蓋強毒、只刷新時間
-	Rules.apply_poison(cu_foe, 5, 1)
-	Rules.apply_poison(cu_foe, 2, 3)
-	check(Rules.poison_amount(cu_foe) == 5 and int(cu_foe["poison_turns"]) == 3, "中毒刷新取較強不疊加")
+	Rules.apply_poison(cu_foe, 50, 1)
+	Rules.apply_poison(cu_foe, 20, 3)
+	check(Rules.poison_amount(cu_foe) == 50 and int(cu_foe["poison_turns"]) == 3, "中毒刷新取較強不疊加")
 	cu_foe["poison_amount"] = 0; cu_foe["poison_turns"] = 0
 	# 淨化順序：定身＞緩速＞中毒＞攻擊下降＞破甲＞標記＞挑釁
-	cu_ally["rooted_turns"] = 1; Rules.apply_slow(cu_ally, 2, 2); Rules.apply_poison(cu_ally, 3, 3); Rules.apply_atk_down(cu_ally, 3, 2); Rules.apply_def_down(cu_ally); Rules.apply_mark(cu_ally, "enemy"); cu_ally["taunted_by"] = cu_foe
+	cu_ally["rooted_turns"] = 1; Rules.apply_slow(cu_ally, 2, 2); Rules.apply_poison(cu_ally, 30, 3); Rules.apply_atk_down(cu_ally, 30, 2); Rules.apply_def_down(cu_ally); Rules.apply_mark(cu_ally, "enemy"); cu_ally["taunted_by"] = cu_foe
 	check(Rules.negative_statuses(cu_ally) == ["rooted", "slow", "poison", "atk_down", "def_down", "marked", "taunt"], "負面清單含中毒與攻擊下降、順序正確")
 	check(Rules.cleanse_negative(cu_ally, 4) == ["定身", "緩速", "中毒", "攻擊下降"], "淨化依序解除定身緩速中毒攻擊下降")
 	Rules.cleanse_negative(cu_ally, 3)
 	# 不合法不扣MP：弱化隊友／毒霧十字無敵人中心
-	cu_caster["mp"] = 36
-	check(Rules.apply_skill(bf_map, cu_caster, cu_ally, cu_units, "weaken", null, 0)["effects"].is_empty() and cu_caster["mp"] == 36, "弱化對隊友不合法、不扣MP")
-	check(Rules.apply_skill(bf_map, cu_caster, cu_caster, cu_units, "poison_fog", null, 0, Vector2i(2, 4))["effects"].is_empty() and cu_caster["mp"] == 36, "毒霧十字無敵人不合法、不扣MP")
+	cu_caster["mp"] = 360
+	check(Rules.apply_skill(bf_map, cu_caster, cu_ally, cu_units, "weaken", null, 0)["effects"].is_empty() and cu_caster["mp"] == 360, "弱化對隊友不合法、不扣MP")
+	check(Rules.apply_skill(bf_map, cu_caster, cu_caster, cu_units, "poison_fog", null, 0, Vector2i(2, 4))["effects"].is_empty() and cu_caster["mp"] == 360, "毒霧十字無敵人不合法、不扣MP")
 	# 隱匿：單體弱化不可選，毒霧範圍仍波及（中毒 tick 受傷才打破隱匿）
-	cu_foe["hidden"] = true; cu_foe["hidden_anywhere"] = true; cu_foe["hp"] = 30
+	cu_foe["hidden"] = true; cu_foe["hidden_anywhere"] = true; cu_foe["hp"] = 300
 	check(cu_foe not in Rules.skill_targets(bf_map, cu_caster, cu_units, "weaken"), "弱化不可選隱匿敵人")
 	Rules.apply_skill(bf_map, cu_caster, cu_caster, cu_units, "poison_fog", null, 0, Vector2i(4, 2))
 	check(Rules.is_poisoned(cu_foe) and Rules.is_hidden(cu_foe), "毒霧波及隱匿敵人、施放當下不打破隱匿")
 	Rules.clear_debuff_fresh(cu_units, "enemy")
 	Rules.tick_debuffs(cu_units, "enemy")
-	check(cu_foe["hp"] == 27 and not Rules.is_hidden(cu_foe), "中毒tick受傷打破隱匿")
+	check(cu_foe["hp"] == 270 and not Rules.is_hidden(cu_foe), "中毒tick受傷打破隱匿")
 	cu_foe["poison_amount"] = 0; cu_foe["poison_turns"] = 0; cu_foe2["poison_amount"] = 0; cu_foe2["poison_turns"] = 0
 	check(Data.skill_by_id("詛咒師_1")["implemented"] == "weaken" and Data.skill_by_id("詛咒師_2")["implemented"] == "slow_curse" and Data.skill_by_id("詛咒師_3")["implemented"] == "poison_fog", "詛咒師1-3階目錄接通戰鬥效果")
 	# 敵AI毒霧：十字2名才放；單名無護盾不放、有護盾放
-	var cu_e_caster := cu_caster.duplicate(); cu_e_caster["team"] = "enemy"; cu_e_caster["pos"] = Vector2i(2, 2); cu_e_caster["mp"] = 36; cu_e_caster["items"] = []; cu_e_caster["skills"] = ["poison_fog"]
-	var cu_p_a := cu_foe.duplicate(); cu_p_a["team"] = "ally"; cu_p_a["pos"] = Vector2i(4, 2); cu_p_a["hp"] = 30; cu_p_a["shield_turns"] = 0
-	var cu_p_b := cu_foe2.duplicate(); cu_p_b["team"] = "ally"; cu_p_b["pos"] = Vector2i(4, 1); cu_p_b["hp"] = 30
+	var cu_e_caster := cu_caster.duplicate(); cu_e_caster["team"] = "enemy"; cu_e_caster["pos"] = Vector2i(2, 2); cu_e_caster["mp"] = 360; cu_e_caster["items"] = []; cu_e_caster["skills"] = ["poison_fog"]
+	var cu_p_a := cu_foe.duplicate(); cu_p_a["team"] = "ally"; cu_p_a["pos"] = Vector2i(4, 2); cu_p_a["hp"] = 300; cu_p_a["shield_turns"] = 0
+	var cu_p_b := cu_foe2.duplicate(); cu_p_b["team"] = "ally"; cu_p_b["pos"] = Vector2i(4, 1); cu_p_b["hp"] = 300
 	var cu_dec := Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_p_a, cu_p_b])
 	check(String(cu_dec.get("skill", "")) == "poison_fog", "敵AI毒霧十字2名敵人")
 	check(Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_p_a]).is_empty(), "敵AI毒霧單名無護盾不放")
@@ -2528,27 +2528,27 @@ func _init() -> void:
 	# 敵AI緩速咒：近戰下回合搆得到、緩速後搆不到才放；已貼身搆得到不放
 	cu_e_caster["skills"] = ["slow_curse"]; cu_e_caster["pos"] = Vector2i(0, 2)
 	cu_p_a["pos"] = Vector2i(3, 2); cu_p_a["move"] = 5; cu_p_a["max_range"] = 1
-	var cu_e_ally := cu_foe.duplicate(); cu_e_ally["team"] = "enemy"; cu_e_ally["pos"] = Vector2i(8, 2); cu_e_ally["hp"] = 30
+	var cu_e_ally := cu_foe.duplicate(); cu_e_ally["team"] = "enemy"; cu_e_ally["pos"] = Vector2i(8, 2); cu_e_ally["hp"] = 300
 	cu_dec = Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_e_ally, cu_p_a])
 	check(String(cu_dec.get("skill", "")) == "slow_curse" and cu_dec.get("target", {}) == cu_p_a, "敵AI緩速咒擋住近戰下回合進攻")
 	cu_p_a["pos"] = Vector2i(4, 2)
 	check(Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_e_ally, cu_p_a]).is_empty(), "敵AI緩速咒擋不住已貼身近戰不放")
 	# 敵AI弱化：高攻目標才放、已弱化不重複、低攻不放
 	cu_e_caster["skills"] = ["weaken"]; cu_e_caster["pos"] = Vector2i(2, 2)
-	cu_p_a["pos"] = Vector2i(4, 2); cu_p_a["atk"] = 13; cu_p_a["atk_down_amount"] = 0; cu_p_a["atk_down_turns"] = 0
+	cu_p_a["pos"] = Vector2i(4, 2); cu_p_a["atk"] = 130; cu_p_a["atk_down_amount"] = 0; cu_p_a["atk_down_turns"] = 0
 	cu_dec = Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_p_a])
 	check(String(cu_dec.get("skill", "")) == "weaken" and cu_dec.get("target", {}) == cu_p_a, "敵AI弱化高攻目標")
-	Rules.apply_atk_down(cu_p_a, 3, 2)
+	Rules.apply_atk_down(cu_p_a, 30, 2)
 	check(Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_p_a]).is_empty(), "敵AI弱化已弱化不重複")
-	cu_p_a["atk_down_amount"] = 0; cu_p_a["atk_down_turns"] = 0; cu_p_a["atk"] = 7
+	cu_p_a["atk_down_amount"] = 0; cu_p_a["atk_down_turns"] = 0; cu_p_a["atk"] = 70
 	check(Rules.enemy_skill_decide(bf_map, cu_e_caster, [cu_e_caster, cu_p_a]).is_empty(), "敵AI弱化低攻目標不放")
 
 
 	# ---- 蘇生／聖光領域（治療師6／7）----
 	var hv_map := [".........", ".........", ".........", ".........", "........."]
-	var hv_healer := {"name": "希雅", "job": "治療師", "team": "ally", "pos": Vector2i(2, 2), "hp": 12, "max_hp": 20, "mp": 80, "max_mp": 80, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["revive", "holy_field"], "slow": 0, "taunted_by": null, "covered_by": null, "acted": false}
-	var hv_down := {"name": "洛恩", "job": "劍士", "team": "ally", "pos": Vector2i(3, 2), "hp": 0, "max_hp": 28, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "acted": false}
-	var hv_ally := {"name": "巴爾特", "job": "重裝", "team": "ally", "pos": Vector2i(2, 3), "hp": 10, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "acted": false}
+	var hv_healer := {"name": "希雅", "job": "治療師", "team": "ally", "pos": Vector2i(2, 2), "hp": 120, "max_hp": 200, "mp": 800, "max_mp": 800, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["revive", "holy_field"], "slow": 0, "taunted_by": null, "covered_by": null, "acted": false}
+	var hv_down := {"name": "洛恩", "job": "劍士", "team": "ally", "pos": Vector2i(3, 2), "hp": 0, "max_hp": 280, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "acted": false}
+	var hv_ally := {"name": "巴爾特", "job": "重裝", "team": "ally", "pos": Vector2i(2, 3), "hp": 100, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": [], "slow": 0, "taunted_by": null, "covered_by": null, "acted": false}
 	var hv_foe_down := hv_down.duplicate(); hv_foe_down["name"] = "倒敵"; hv_foe_down["team"] = "enemy"; hv_foe_down["pos"] = Vector2i(2, 1)
 	var hv_far_down := hv_down.duplicate(); hv_far_down["name"] = "遠倒"; hv_far_down["pos"] = Vector2i(5, 2)
 	var hv_units := [hv_healer, hv_down, hv_ally, hv_foe_down, hv_far_down]
@@ -2559,96 +2559,96 @@ func _init() -> void:
 	check(hv_down not in Rules.skill_targets(hv_map, hv_healer, hv_units, "revive"), "蘇生倒地格被佔不可選")
 	hv_ally["pos"] = Vector2i(2, 3)
 	check(hv_down not in Rules.skill_targets(hv_map, hv_healer, hv_units, "revive", {Vector2i(3, 2): {"team": "ally", "turns": 2, "kind": "earth"}}), "蘇生倒地格有牆不可選")
-	# 蘇生：25%HP復活（28/4=7）、本回合不可行動、負面全清、護盾/掩護解除、增益保留、扣MP36
-	Rules.apply_poison(hv_down); Rules.apply_atk_down(hv_down); hv_down["shield_turns"] = 2; hv_down["covered_by"] = hv_ally; hv_ally["covered_by"] = hv_down; Rules.apply_buff(hv_down, "atk", 3)
+	# 蘇生：25%HP復活（28/4=7）、本回合不可行動、負面全清、護盾/掩護解除、增益保留、扣MP320
+	Rules.apply_poison(hv_down); Rules.apply_atk_down(hv_down); hv_down["shield_turns"] = 2; hv_down["covered_by"] = hv_ally; hv_ally["covered_by"] = hv_down; Rules.apply_buff(hv_down, "atk", 30)
 	Rules.apply_skill(hv_map, hv_healer, hv_down, hv_units, "revive", null, 0)
-	check(hv_down["hp"] == 7 and bool(hv_down["acted"]) and hv_healer["mp"] == 44, "蘇生25%HP復活、本回合不可行動、扣MP36")
-	check(not Rules.has_negative(hv_down) and not Rules.has_shield(hv_down) and hv_down["covered_by"] == null and hv_ally["covered_by"] == null and Rules.buff_amount(hv_down, "atk") == 3, "蘇生負面全清、護盾掩護解除、增益保留")
+	check(hv_down["hp"] == 70 and bool(hv_down["acted"]) and hv_healer["mp"] == 480, "蘇生25%HP復活、本回合不可行動、扣MP320")
+	check(not Rules.has_negative(hv_down) and not Rules.has_shield(hv_down) and hv_down["covered_by"] == null and hv_ally["covered_by"] == null and Rules.buff_amount(hv_down, "atk") == 30, "蘇生負面全清、護盾掩護解除、增益保留")
 	# 不合法不扣MP：對活人／倒地敵人蘇生
-	check(Rules.apply_skill(hv_map, hv_healer, hv_ally, hv_units, "revive", null, 0)["effects"].is_empty() and hv_healer["mp"] == 44, "蘇生對活人不合法、不扣MP")
-	check(Rules.apply_skill(hv_map, hv_healer, hv_foe_down, hv_units, "revive", null, 0)["effects"].is_empty() and hv_healer["mp"] == 44, "蘇生對倒地敵人不合法、不扣MP")
+	check(Rules.apply_skill(hv_map, hv_healer, hv_ally, hv_units, "revive", null, 0)["effects"].is_empty() and hv_healer["mp"] == 480, "蘇生對活人不合法、不扣MP")
+	check(Rules.apply_skill(hv_map, hv_healer, hv_foe_down, hv_units, "revive", null, 0)["effects"].is_empty() and hv_healer["mp"] == 480, "蘇生對倒地敵人不合法、不扣MP")
 	# 復活在敵方陷阱格照常踩陷阱（中傷害：atk10-防5+3=8，7HP被踩倒）
-	hv_down["hp"] = 0; hv_down["acted"] = false; hv_healer["mp"] = 80
-	var hv_traps := {Vector2i(3, 2): {"team": "enemy", "turns": 2, "atk": 10, "mult": 1.0, "root_turns": 1}}
+	hv_down["hp"] = 0; hv_down["acted"] = false; hv_healer["mp"] = 800
+	var hv_traps := {Vector2i(3, 2): {"team": "enemy", "turns": 2, "atk": 100, "mult": 1.0, "root_turns": 1}}
 	Rules.apply_skill(hv_map, hv_healer, hv_down, hv_units, "revive", null, 0, Vector2i(-999, -999), {}, {}, {}, {}, hv_traps)
 	check(hv_down["hp"] == 0 and hv_traps.is_empty(), "蘇生在敵方陷阱格照常踩陷阱")
-	hv_down["hp"] = 7
-	# 聖光領域：自身3×3、施放當下我方中回復（治療量8+6=14）＋解除全部負面、敵人不受惠、扣MP58
-	Rules.apply_poison(hv_ally); Rules.apply_slow(hv_ally, 2, 2)
-	hv_healer["mp"] = 80
+	hv_down["hp"] = 70
+	# 聖光領域：自身3×3、施放當下我方中回復（治療量8+6=14）＋解除全部負面、敵人不受惠、扣MP380
+	Rules.apply_poison(hv_ally); Rules.apply_slow(hv_ally, 20, 2)
+	hv_healer["mp"] = 800
 	var hv_zones := {}
 	var hv_res := Rules.apply_skill(hv_map, hv_healer, hv_healer, hv_units, "holy_field", null, 0, Vector2i(-999, -999), {}, {}, {}, {}, {}, hv_zones)
-	check(hv_healer["mp"] == 22 and hv_healer["hp"] == 20 and hv_ally["hp"] == 24 and not Rules.has_negative(hv_ally), "聖光領域施放回復14＋解除全部負面、扣MP58")
+	check(hv_healer["mp"] == 420 and hv_healer["hp"] == 200 and hv_ally["hp"] == 240 and not Rules.has_negative(hv_ally), "聖光領域施放回復14＋解除全部負面、扣MP380")
 	check(hv_zones.size() == 9 and int(Rules.holy_zone_at(hv_zones, Vector2i(3, 3), "ally")["turns"]) == 2 and Rules.holy_zone_at(hv_zones, Vector2i(3, 3), "enemy").is_empty(), "聖光領域3×3持續2回合、只惠我方")
 	check(hv_res["holy_zones"] == hv_zones, "聖光領域回傳 holy_zones 供畫面層持有")
 	# 每人每回合只觸發一次；回合末重置後可再觸發（回合開始站領域）
-	hv_ally["hp"] = 10
-	check(Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and hv_ally["hp"] == 10, "聖光領域同回合不重複觸發")
+	hv_ally["hp"] = 100
+	check(Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and hv_ally["hp"] == 100, "聖光領域同回合不重複觸發")
 	Rules.tick_statuses(hv_units)
-	check(not Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and hv_ally["hp"] == 24, "聖光領域回合重置後再觸發")
+	check(not Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and hv_ally["hp"] == 240, "聖光領域回合重置後再觸發")
 	# 滿血無負面不消耗額度；之後受傷站入仍可觸發
-	Rules.tick_statuses(hv_units); hv_ally["hp"] = 34
+	Rules.tick_statuses(hv_units); hv_ally["hp"] = 340
 	check(Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and not bool(hv_ally.get("holy_healed", false)), "聖光領域滿血不觸發不耗額度")
-	hv_ally["hp"] = 20
-	check(not Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and hv_ally["hp"] == 34, "聖光領域受傷後觸發回復")
+	hv_ally["hp"] = 200
+	check(not Rules.holy_field_heal(hv_ally, hv_zones).is_empty() and hv_ally["hp"] == 340, "聖光領域受傷後觸發回復")
 	# 持續遞減：2回合後消失
 	Rules.tick_holy_zones(hv_zones)
 	check(int(Rules.holy_zone_at(hv_zones, Vector2i(2, 2), "ally")["turns"]) == 1, "聖光領域第1回合後剩1回合")
 	Rules.tick_holy_zones(hv_zones)
 	check(hv_zones.is_empty(), "聖光領域2回合後消失")
 	# 治療圖騰專精：聖光持續+1、範圍治療+60%；非治療師不加強
-	hv_healer["items"] = ["heal_totem"]; hv_healer["mp"] = 80; hv_healer["hp"] = 12; hv_ally["hp"] = 10
+	hv_healer["items"] = ["heal_totem"]; hv_healer["mp"] = 800; hv_healer["hp"] = 120; hv_ally["hp"] = 100
 	var hv_cross_plain := Rules.skill_heal_amount(hv_healer, "cross_heal")
 	hv_zones = {}
 	Rules.apply_skill(hv_map, hv_healer, hv_healer, hv_units, "holy_field", null, 0, Vector2i(-999, -999), {}, {}, {}, {}, {}, hv_zones)
 	check(int(Rules.holy_zone_at(hv_zones, Vector2i(2, 2), "ally")["turns"]) == 3, "治療圖騰聖光領域持續+1共3回合")
-	check(hv_cross_plain == 10, "治療圖騰範圍治療+60%（6→10）")
+	check(hv_cross_plain == 106, "治療圖騰範圍治療+60%（6→10）")
 	var hv_nonhealer := hv_healer.duplicate(); hv_nonhealer["job"] = "祝福者"
-	check(Rules.skill_heal_amount(hv_nonhealer, "cross_heal") == 6 and Rules.holy_turns(hv_nonhealer) == 2, "非治療師裝治療圖騰不加強")
+	check(Rules.skill_heal_amount(hv_nonhealer, "cross_heal") == 66 and Rules.holy_turns(hv_nonhealer) == 2, "非治療師裝治療圖騰不加強")
 	hv_healer["items"] = []
 	# 兩隊領域重疊同格互不覆蓋、各惠自己隊伍
-	var hv_e_healer := hv_healer.duplicate(); hv_e_healer["name"] = "敵治"; hv_e_healer["team"] = "enemy"; hv_e_healer["pos"] = Vector2i(3, 2); hv_e_healer["mp"] = 80; hv_e_healer["hp"] = 10; hv_e_healer["holy_healed"] = false
+	var hv_e_healer := hv_healer.duplicate(); hv_e_healer["name"] = "敵治"; hv_e_healer["team"] = "enemy"; hv_e_healer["pos"] = Vector2i(3, 2); hv_e_healer["mp"] = 800; hv_e_healer["hp"] = 100; hv_e_healer["holy_healed"] = false
 	var hv_e_units := [hv_e_healer, hv_ally]
 	Rules.apply_skill(hv_map, hv_e_healer, hv_e_healer, hv_e_units, "holy_field", null, 0, Vector2i(-999, -999), {}, {}, {}, {}, {}, hv_zones)
 	check(not Rules.holy_zone_at(hv_zones, Vector2i(2, 2), "ally").is_empty() and not Rules.holy_zone_at(hv_zones, Vector2i(2, 2), "enemy").is_empty(), "兩隊聖光領域重疊互不覆蓋")
-	check(hv_e_healer["hp"] == 20, "敵方聖光領域回復敵方自己")
+	check(hv_e_healer["hp"] == 200, "敵方聖光領域回復敵方自己")
 	# 位移落入領域觸發：擊退落入（盾擊把隊友…用敵人盾擊我方進領域）
-	var hv_pusher := {"name": "敵重裝", "job": "重裝", "team": "enemy", "pos": Vector2i(5, 2), "hp": 30, "max_hp": 34, "mp": 24, "max_mp": 24, "atk": 9, "def": 9, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": ["shield_bash"], "slow": 0, "taunted_by": null, "covered_by": null}
-	hv_ally["pos"] = Vector2i(4, 2); hv_ally["hp"] = 10; hv_ally["holy_healed"] = false
+	var hv_pusher := {"name": "敵重裝", "job": "重裝", "team": "enemy", "pos": Vector2i(5, 2), "hp": 300, "max_hp": 340, "mp": 240, "max_mp": 240, "atk": 90, "def": 90, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "passives": [], "items": [], "skills": ["shield_bash"], "slow": 0, "taunted_by": null, "covered_by": null}
+	hv_ally["pos"] = Vector2i(4, 2); hv_ally["hp"] = 100; hv_ally["holy_healed"] = false
 	# 領域在 (2,2)3×3 含 x=1..3；巴爾特在(4,2)被向西擊退到(3,2)落入領域
 	var hv_push_units := [hv_pusher, hv_ally]
 	Rules.apply_skill(hv_map, hv_pusher, hv_ally, hv_push_units, "shield_bash", null, 0, Vector2i(-999, -999), {}, {}, {}, {}, {}, hv_zones)
-	check(hv_ally["pos"] == Vector2i(3, 2) and hv_ally["hp"] > 10, "擊退落入聖光領域觸發回復（傷害後回復）")
+	check(hv_ally["pos"] == Vector2i(3, 2) and hv_ally["hp"] > 100, "擊退落入聖光領域觸發回復（傷害後回復）")
 	# 復活在領域內觸發回復：7HP復活＋聖光14
 	hv_down["pos"] = Vector2i(3, 2); hv_down["hp"] = 0; hv_down["acted"] = false; hv_down["holy_healed"] = false
-	hv_healer["pos"] = Vector2i(2, 2); hv_healer["mp"] = 80; hv_ally["pos"] = Vector2i(2, 4)
+	hv_healer["pos"] = Vector2i(2, 2); hv_healer["mp"] = 800; hv_ally["pos"] = Vector2i(2, 4)
 	Rules.apply_skill(hv_map, hv_healer, hv_down, [hv_healer, hv_down, hv_ally], "revive", null, 0, Vector2i(-999, -999), {}, {}, {}, {}, {}, hv_zones)
-	check(hv_down["hp"] == 21 and bool(hv_down["acted"]), "蘇生在聖光領域內復活後觸發回復")
+	check(hv_down["hp"] == 210 and bool(hv_down["acted"]), "蘇生在聖光領域內復活後觸發回復")
 	# 血怒期間聖光回復減半
-	Rules.tick_statuses([hv_ally]); hv_ally["pos"] = Vector2i(2, 3); hv_ally["hp"] = 10; hv_ally["blood_rage_turns"] = 3
+	Rules.tick_statuses([hv_ally]); hv_ally["pos"] = Vector2i(2, 3); hv_ally["hp"] = 100; hv_ally["blood_rage_turns"] = 3
 	Rules.holy_field_heal(hv_ally, hv_zones)
-	check(hv_ally["hp"] == 17, "血怒期間聖光回復減半（14→7）")
+	check(hv_ally["hp"] == 170, "血怒期間聖光回復減半（14→7）")
 	hv_ally["blood_rage_turns"] = 0
 	check(Data.skill_by_id("治療師_6")["implemented"] == "revive" and Data.skill_by_id("治療師_7")["implemented"] == "holy_field", "治療師6-7階目錄接通戰鬥效果")
 	# 敵AI蘇生：相鄰倒地隊友優先；敵AI聖光：3×3受惠>=2才放、1人不放
-	var hv_ai_healer := hv_healer.duplicate(); hv_ai_healer["team"] = "enemy"; hv_ai_healer["pos"] = Vector2i(2, 2); hv_ai_healer["mp"] = 80; hv_ai_healer["hp"] = 20
+	var hv_ai_healer := hv_healer.duplicate(); hv_ai_healer["team"] = "enemy"; hv_ai_healer["pos"] = Vector2i(2, 2); hv_ai_healer["mp"] = 800; hv_ai_healer["hp"] = 200
 	var hv_ai_down := hv_down.duplicate(); hv_ai_down["team"] = "enemy"; hv_ai_down["pos"] = Vector2i(3, 2); hv_ai_down["hp"] = 0
-	var hv_ai_ally := hv_ally.duplicate(); hv_ai_ally["team"] = "enemy"; hv_ai_ally["pos"] = Vector2i(2, 3); hv_ai_ally["hp"] = 10; hv_ai_ally["blood_rage_turns"] = 0
+	var hv_ai_ally := hv_ally.duplicate(); hv_ai_ally["team"] = "enemy"; hv_ai_ally["pos"] = Vector2i(2, 3); hv_ai_ally["hp"] = 100; hv_ai_ally["blood_rage_turns"] = 0
 	var hv_dec := Rules.enemy_skill_decide(hv_map, hv_ai_healer, [hv_ai_healer, hv_ai_down, hv_ai_ally])
 	check(String(hv_dec.get("skill", "")) == "revive" and hv_dec.get("target", {}) == hv_ai_down, "敵AI蘇生相鄰倒地隊友優先")
 	hv_ai_healer["skills"] = ["holy_field"]
 	hv_dec = Rules.enemy_skill_decide(hv_map, hv_ai_healer, [hv_ai_healer, hv_ai_ally])
 	check(hv_dec.is_empty(), "敵AI聖光受惠1人不放")
-	hv_ai_healer["hp"] = 10
+	hv_ai_healer["hp"] = 100
 	hv_dec = Rules.enemy_skill_decide(hv_map, hv_ai_healer, [hv_ai_healer, hv_ai_ally])
 	check(String(hv_dec.get("skill", "")) == "holy_field", "敵AI聖光受惠2人施放")
 
 	# ---- 封魔／衰弱領域（詛咒師4／6）----
 	var sd_map := [".........", ".........", ".........", ".........", "........."]
-	var sd_caster := {"name": "維拉", "job": "詛咒師", "team": "ally", "pos": Vector2i(2, 2), "hp": 20, "max_hp": 20, "mp": 80, "max_mp": 80, "atk": 9, "def": 3, "move": 5, "min_range": 1, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["silence", "decay_field"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var sd_foe := {"name": "敵治療", "job": "治療師", "team": "enemy", "pos": Vector2i(4, 2), "hp": 30, "max_hp": 30, "mp": 40, "max_mp": 40, "atk": 8, "def": 5, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["heal"], "slow": 0, "taunted_by": null, "covered_by": null}
-	var sd_foe2 := sd_foe.duplicate(); sd_foe2["name"] = "敵重裝"; sd_foe2["job"] = "重裝"; sd_foe2["pos"] = Vector2i(5, 1); sd_foe2["def"] = 9; sd_foe2["healer"] = false; sd_foe2["skills"] = ["shield_bash"]
-	var sd_ally := sd_caster.duplicate(); sd_ally["name"] = "洛恩"; sd_ally["job"] = "劍士"; sd_ally["pos"] = Vector2i(3, 3); sd_ally["atk"] = 11; sd_ally["def"] = 5; sd_ally["skills"] = ["thrust"]
+	var sd_caster := {"name": "維拉", "job": "詛咒師", "team": "ally", "pos": Vector2i(2, 2), "hp": 200, "max_hp": 200, "mp": 800, "max_mp": 800, "atk": 90, "def": 30, "move": 5, "min_range": 1, "max_range": 3, "healer": false, "passives": [], "items": [], "skills": ["silence", "decay_field"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var sd_foe := {"name": "敵治療", "job": "治療師", "team": "enemy", "pos": Vector2i(4, 2), "hp": 300, "max_hp": 300, "mp": 400, "max_mp": 400, "atk": 80, "def": 50, "move": 5, "min_range": 1, "max_range": 2, "healer": true, "passives": [], "items": [], "skills": ["heal"], "slow": 0, "taunted_by": null, "covered_by": null}
+	var sd_foe2 := sd_foe.duplicate(); sd_foe2["name"] = "敵重裝"; sd_foe2["job"] = "重裝"; sd_foe2["pos"] = Vector2i(5, 1); sd_foe2["def"] = 90; sd_foe2["healer"] = false; sd_foe2["skills"] = ["shield_bash"]
+	var sd_ally := sd_caster.duplicate(); sd_ally["name"] = "洛恩"; sd_ally["job"] = "劍士"; sd_ally["pos"] = Vector2i(3, 3); sd_ally["atk"] = 110; sd_ally["def"] = 50; sd_ally["skills"] = ["thrust"]
 	var sd_units := [sd_caster, sd_foe, sd_foe2, sd_ally]
 	# 封魔目標：射程1-3敵人；城牆阻擋直線、鷹眼透鏡1-4
 	check(sd_foe in Rules.skill_targets(sd_map, sd_caster, sd_units, "silence") and sd_ally not in Rules.skill_targets(sd_map, sd_caster, sd_units, "silence"), "封魔只選射程1-3敵人")
@@ -2658,13 +2658,13 @@ func _init() -> void:
 	sd_caster["items"] = ["eagle_eye_lens"]
 	check(sd_foe in Rules.skill_targets(sd_map, sd_caster, sd_units, "silence"), "封魔鷹眼透鏡射程1-4")
 	sd_caster["items"] = []; sd_foe["pos"] = Vector2i(4, 2)
-	# 封魔施放：扣MP18、2回合不可用技能（apply_skill擋下不扣MP、敵AI不放技能），普通攻擊照常
+	# 封魔施放：扣MP180、2回合不可用技能（apply_skill擋下不扣MP、敵AI不放技能），普通攻擊照常
 	Rules.apply_skill(sd_map, sd_caster, sd_foe, sd_units, "silence", null, 0)
-	check(sd_caster["mp"] == 62 and Rules.is_silenced(sd_foe) and int(sd_foe["silence_turns"]) == 2, "封魔扣MP18、持續2回合")
+	check(sd_caster["mp"] == 620 and Rules.is_silenced(sd_foe) and int(sd_foe["silence_turns"]) == 2, "封魔扣MP180、持續2回合")
 	check(not Rules.can_use_skill(sd_foe, "heal") and Rules.can_afford(sd_foe, "heal"), "封魔中MP足夠也不可用技能")
-	check(Rules.apply_skill(sd_map, sd_foe, sd_foe, sd_units, "heal", null, 0)["effects"].is_empty() and sd_foe["mp"] == 40, "封魔中施放技能被擋、不扣MP")
+	check(Rules.apply_skill(sd_map, sd_foe, sd_foe, sd_units, "heal", null, 0)["effects"].is_empty() and sd_foe["mp"] == 400, "封魔中施放技能被擋、不扣MP")
 	check(Rules.enemy_skill_decide(sd_map, sd_foe, sd_units).is_empty(), "封魔中敵AI不放技能")
-	check(Rules.damage(sd_map, sd_foe, sd_ally) == 3, "封魔中普通攻擊照常（攻8-防5）")
+	check(Rules.damage(sd_map, sd_foe, sd_ally) == 30, "封魔中普通攻擊照常（攻8-防5）")
 	# 封魔持續以目標行動回合計：2個目標回合後消失
 	Rules.clear_debuff_fresh(sd_units, "enemy"); Rules.tick_debuffs(sd_units, "enemy")
 	check(Rules.is_silenced(sd_foe) and int(sd_foe["silence_turns"]) == 1, "封魔第1個目標回合後剩1回合")
@@ -2683,85 +2683,85 @@ func _init() -> void:
 	# 隱匿不可選封魔；不合法不扣MP
 	sd_foe["silence_turns"] = 0; sd_foe["hidden"] = true; sd_foe["hidden_anywhere"] = true
 	check(sd_foe not in Rules.skill_targets(sd_map, sd_caster, sd_units, "silence"), "封魔不可選隱匿敵人")
-	sd_foe["hidden"] = false; sd_foe["hidden_anywhere"] = false; sd_caster["mp"] = 80
-	check(Rules.apply_skill(sd_map, sd_caster, sd_ally, sd_units, "silence", null, 0)["effects"].is_empty() and sd_caster["mp"] == 80, "封魔對隊友不合法、不扣MP")
+	sd_foe["hidden"] = false; sd_foe["hidden_anywhere"] = false; sd_caster["mp"] = 800
+	check(Rules.apply_skill(sd_map, sd_caster, sd_ally, sd_units, "silence", null, 0)["effects"].is_empty() and sd_caster["mp"] == 800, "封魔對隊友不合法、不扣MP")
 	# 衰弱領域中心：射程0-3含自身、中心非牆格、城牆後不可選、區域無敵人也可預先鋪
 	var sd_centers := Rules.decay_center_tiles(sd_map, sd_caster)
 	check(Vector2i(2, 2) in sd_centers and Vector2i(5, 2) in sd_centers and Vector2i(6, 2) not in sd_centers, "衰弱領域中心射程0-3含自身")
 	check(Vector2i(3, 2) not in Rules.decay_center_tiles(sd_map, sd_caster, {Vector2i(3, 2): {"team": "enemy", "turns": 2, "kind": "city"}}), "衰弱領域中心不可選牆格")
 	check(Vector2i(4, 2) not in Rules.decay_center_tiles(sd_map, sd_caster, {Vector2i(3, 2): {"team": "enemy", "turns": 2, "kind": "city"}}), "衰弱領域中心被城牆阻擋直線")
-	# 施放：扣MP36、3×3持續2回合、區域內敵人防-4、隊友與區域外不受影響
+	# 施放：扣MP300、3×3持續2回合、區域內敵人防-4、隊友與區域外不受影響
 	var sd_zones := {}
 	var sd_res := Rules.apply_skill(sd_map, sd_caster, sd_caster, sd_units, "decay_field", null, 0, Vector2i(4, 2), {}, {}, {}, {}, {}, {}, sd_zones)
-	check(sd_caster["mp"] == 44 and sd_zones.size() == 9 and sd_res["decay_zones"] == sd_zones, "衰弱領域扣MP36、3×3格、回傳decay_zones")
-	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 1 and Rules.defense_total(sd_map, sd_foe2, sd_zones) == 5, "衰弱領域內敵人防禦-4")
-	check(Rules.defense_total(sd_map, sd_ally, sd_zones) == 5 and Rules.defense_total(sd_map, sd_caster, sd_zones) == 3, "衰弱領域隊友與區域外不受影響")
-	check(Rules.damage(sd_map, sd_ally, sd_foe, {}, sd_zones) == 10 and Rules.damage(sd_map, sd_ally, sd_foe) == 6, "衰弱領域普通攻擊傷害反映防-4")
-	check(Rules.skill_damage(sd_map, sd_ally, sd_foe, "thrust", {}, sd_zones) == 7, "衰弱領域技能傷害反映防-4")
+	check(sd_caster["mp"] == 500 and sd_zones.size() == 9 and sd_res["decay_zones"] == sd_zones, "衰弱領域扣MP300、3×3格、回傳decay_zones")
+	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 10 and Rules.defense_total(sd_map, sd_foe2, sd_zones) == 50, "衰弱領域內敵人防禦-4")
+	check(Rules.defense_total(sd_map, sd_ally, sd_zones) == 50 and Rules.defense_total(sd_map, sd_caster, sd_zones) == 30, "衰弱領域隊友與區域外不受影響")
+	check(Rules.damage(sd_map, sd_ally, sd_foe, {}, sd_zones) == 100 and Rules.damage(sd_map, sd_ally, sd_foe) == 60, "衰弱領域普通攻擊傷害反映防-4")
+	check(Rules.skill_damage(sd_map, sd_ally, sd_foe, "thrust", {}, sd_zones) == 70, "衰弱領域技能傷害反映防-4")
 	# 離開失效、站入生效（以當下位置判定）
 	sd_foe["pos"] = Vector2i(7, 2)
-	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 5, "離開衰弱領域防禦恢復")
+	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 50, "離開衰弱領域防禦恢復")
 	sd_foe["pos"] = Vector2i(3, 1)
-	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 1, "站入衰弱領域防禦下降")
+	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 10, "站入衰弱領域防禦下降")
 	sd_foe["pos"] = Vector2i(4, 2)
 	# 與破甲取較強不疊加；鐵壁增益相抵
 	Rules.apply_def_down(sd_foe)
-	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 1, "衰弱領域與破甲不疊加（防5-4）")
-	Rules.apply_buff(sd_foe, "def", 4)
-	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 5, "鐵壁防+4與衰弱領域相抵")
+	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 10, "衰弱領域與破甲不疊加（防5-4）")
+	Rules.apply_buff(sd_foe, "def", 40)
+	check(Rules.defense_total(sd_map, sd_foe, sd_zones) == 50, "鐵壁防+4與衰弱領域相抵")
 	sd_foe["def_down_turns"] = 0; sd_foe["def_down_amount"] = 0; sd_foe["def_up_turns"] = 0; sd_foe["def_up_amount"] = 0
 	# 淨化不解除領域（非人身狀態）
 	Rules.cleanse_negative(sd_foe, 99)
 	check(Rules.in_decay_zone(sd_foe, sd_zones), "淨化不解除衰弱領域")
 	# 陷阱／反擊傷害吃領域防-4
-	var sd_trap := {"team": "ally", "turns": 2, "atk": 10, "mult": 1.0, "root_turns": 1}
-	check(Rules.trap_damage(sd_map, sd_trap, sd_foe, sd_zones) == 12 and Rules.trap_damage(sd_map, sd_trap, sd_foe) == 8, "陷阱傷害吃衰弱領域防-4")
+	var sd_trap := {"team": "ally", "turns": 2, "atk": 100, "mult": 1.0, "root_turns": 1}
+	check(Rules.trap_damage(sd_map, sd_trap, sd_foe, sd_zones) == 120 and Rules.trap_damage(sd_map, sd_trap, sd_foe) == 80, "陷阱傷害吃衰弱領域防-4")
 	sd_foe2["stance"] = true; sd_ally["pos"] = Vector2i(4, 1)
-	var sd_foe_zones := {Vector2i(4, 1): {"enemy": {"turns": 2, "amount": 4}}}
-	check(Rules.counter_damage(sd_map, sd_foe2, sd_ally, {}, sd_foe_zones) == 4 and Rules.counter_damage(sd_map, sd_foe2, sd_ally) == 2, "反擊傷害吃衰弱領域防-4")
+	var sd_foe_zones := {Vector2i(4, 1): {"enemy": {"turns": 2, "amount": 40}}}
+	check(Rules.counter_damage(sd_map, sd_foe2, sd_ally, {}, sd_foe_zones) == 35 and Rules.counter_damage(sd_map, sd_foe2, sd_ally) == 15, "反擊傷害吃衰弱領域防-4")
 	sd_foe2["stance"] = false; sd_ally["pos"] = Vector2i(3, 3)
 	# 持續遞減2回合消失；詛咒符+1；重複施放刷新不疊加幅度
 	Rules.tick_decay_zones(sd_zones)
 	check(int(sd_zones[Vector2i(4, 2)]["ally"]["turns"]) == 1, "衰弱領域第1回合後剩1回合")
 	Rules.tick_decay_zones(sd_zones)
-	check(sd_zones.is_empty() and Rules.defense_total(sd_map, sd_foe, sd_zones) == 5, "衰弱領域2回合後消失")
-	sd_caster["items"] = ["curse_talisman"]; sd_caster["mp"] = 80
+	check(sd_zones.is_empty() and Rules.defense_total(sd_map, sd_foe, sd_zones) == 50, "衰弱領域2回合後消失")
+	sd_caster["items"] = ["curse_talisman"]; sd_caster["mp"] = 800
 	Rules.apply_skill(sd_map, sd_caster, sd_caster, sd_units, "decay_field", null, 0, Vector2i(4, 2), {}, {}, {}, {}, {}, {}, sd_zones)
 	check(int(sd_zones[Vector2i(4, 2)]["ally"]["turns"]) == 3, "詛咒符衰弱領域持續+1共3回合")
 	Rules.apply_skill(sd_map, sd_caster, sd_caster, sd_units, "decay_field", null, 0, Vector2i(4, 2), {}, {}, {}, {}, {}, {}, sd_zones)
-	check(Rules.decay_zone_amount(sd_foe, sd_zones) == 4, "衰弱領域重複施放幅度不疊加")
+	check(Rules.decay_zone_amount(sd_foe, sd_zones) == 40, "衰弱領域重複施放幅度不疊加")
 	sd_caster["items"] = []
 	# 兩隊領域重疊互不覆蓋、各傷對方
-	var sd_e_caster := sd_caster.duplicate(); sd_e_caster["team"] = "enemy"; sd_e_caster["pos"] = Vector2i(6, 2); sd_e_caster["mp"] = 80
+	var sd_e_caster := sd_caster.duplicate(); sd_e_caster["team"] = "enemy"; sd_e_caster["pos"] = Vector2i(6, 2); sd_e_caster["mp"] = 800
 	Rules.apply_skill(sd_map, sd_e_caster, sd_e_caster, [sd_e_caster, sd_ally], "decay_field", null, 0, Vector2i(4, 2), {}, {}, {}, {}, {}, {}, sd_zones)
 	check(sd_zones[Vector2i(4, 2)].has("ally") and sd_zones[Vector2i(4, 2)].has("enemy"), "兩隊衰弱領域重疊互不覆蓋")
 	check(Rules.in_decay_zone(sd_foe, sd_zones) and Rules.in_decay_zone(sd_ally, sd_zones), "重疊領域各傷對方單位")
 	# 不合法不扣MP：中心射程外
-	sd_caster["mp"] = 80
-	check(Rules.apply_skill(sd_map, sd_caster, sd_caster, sd_units, "decay_field", null, 0, Vector2i(7, 2), {}, {}, {}, {}, {}, {}, sd_zones)["effects"].is_empty() and sd_caster["mp"] == 80, "衰弱領域中心射程外不合法、不扣MP")
+	sd_caster["mp"] = 800
+	check(Rules.apply_skill(sd_map, sd_caster, sd_caster, sd_units, "decay_field", null, 0, Vector2i(7, 2), {}, {}, {}, {}, {}, {}, sd_zones)["effects"].is_empty() and sd_caster["mp"] == 800, "衰弱領域中心射程外不合法、不扣MP")
 	check(Data.skill_by_id("詛咒師_4")["implemented"] == "silence" and Data.skill_by_id("詛咒師_6")["implemented"] == "decay_field", "詛咒師4／6階目錄接通戰鬥效果")
 	# 敵AI封魔：治療師優先；目標沒技能／放不起不封；已封魔不重複
-	var sd_ai := sd_caster.duplicate(); sd_ai["team"] = "enemy"; sd_ai["pos"] = Vector2i(2, 2); sd_ai["mp"] = 80; sd_ai["skills"] = ["silence"]
+	var sd_ai := sd_caster.duplicate(); sd_ai["team"] = "enemy"; sd_ai["pos"] = Vector2i(2, 2); sd_ai["mp"] = 800; sd_ai["skills"] = ["silence"]
 	var sd_p_healer := sd_foe.duplicate(); sd_p_healer["team"] = "ally"; sd_p_healer["pos"] = Vector2i(4, 2); sd_p_healer["silence_turns"] = 0
-	var sd_p_sword := sd_ally.duplicate(); sd_p_sword["pos"] = Vector2i(3, 2); sd_p_sword["mp"] = 30; sd_p_sword["max_mp"] = 30
+	var sd_p_sword := sd_ally.duplicate(); sd_p_sword["pos"] = Vector2i(3, 2); sd_p_sword["mp"] = 300; sd_p_sword["max_mp"] = 300
 	var sd_dec := Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer, sd_p_sword])
 	check(String(sd_dec.get("skill", "")) == "silence" and sd_dec.get("target", {}) == sd_p_healer, "敵AI封魔優先治療師")
 	sd_p_healer["skills"] = []; sd_p_sword["skills"] = []
 	check(Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer, sd_p_sword]).is_empty(), "敵AI封魔目標沒技能不封")
 	sd_p_healer["skills"] = ["heal"]; sd_p_healer["mp"] = 0
 	check(Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer]).is_empty(), "敵AI封魔目標放不起技能不封")
-	sd_p_healer["mp"] = 40; sd_p_healer["silence_turns"] = 2
+	sd_p_healer["mp"] = 400; sd_p_healer["silence_turns"] = 2
 	check(Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer]).is_empty(), "敵AI封魔已封魔不重複")
 	sd_p_healer["silence_turns"] = 0
 	# 敵AI衰弱領域：3×3內2名才放、1名不放、已在領域內不重複
 	sd_ai["skills"] = ["decay_field"]
-	sd_p_sword["pos"] = Vector2i(5, 1); sd_p_sword["hp"] = 30
+	sd_p_sword["pos"] = Vector2i(5, 1); sd_p_sword["hp"] = 300
 	sd_dec = Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer, sd_p_sword])
 	check(String(sd_dec.get("skill", "")) == "decay_field", "敵AI衰弱領域3×3內2名敵人")
 	check(Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer]).is_empty(), "敵AI衰弱領域單名不放")
 	var sd_ai_zones := {}
 	for p in Rules.decay_area_tiles(sd_map, Vector2i(4, 2)):
-		sd_ai_zones[p] = {"enemy": {"turns": 2, "amount": 4}}
+		sd_ai_zones[p] = {"enemy": {"turns": 2, "amount": 40}}
 	check(Rules.enemy_skill_decide(sd_map, sd_ai, [sd_ai, sd_p_healer, sd_p_sword], {}, {}, {}, sd_ai_zones).is_empty(), "敵AI衰弱領域已覆蓋不重複")
 
 	# ---- 獵場（遊俠7）／隕石（法師7）／英雄史詩（祝福者7）----
@@ -2772,22 +2772,22 @@ func _init() -> void:
 		".........",
 		".........",
 	]
-	check(Rules.skill_def("hunting_ground")["mp"] == 42 and Rules.skill_def("meteor")["mp"] == 62 and Rules.skill_def("hero_epic")["mp"] == 56, "七階三招MP42／62／56")
+	check(Rules.skill_def("hunting_ground")["mp"] == 300 and Rules.skill_def("meteor")["mp"] == 380 and Rules.skill_def("hero_epic")["mp"] == 350, "七階三招MP30／38／35")
 	check(Data.skill_by_id("遊俠_7")["implemented"] == "hunting_ground" and Data.skill_by_id("元素法師_7")["implemented"] == "meteor" and Data.skill_by_id("祝福者_7")["implemented"] == "hero_epic", "遊俠7／法師7／祝福者7目錄接通戰鬥效果")
 	# 獵場：全場標記所有存活敵人（含隱匿者、不含倒地），我方地形自由1回合
-	var hg_ranger := {"name": "遊俠", "team": "ally", "pos": Vector2i(0, 2), "hp": 20, "max_hp": 20, "mp": 90, "max_mp": 90, "atk": 10, "def": 3, "move": 6, "min_range": 2, "max_range": 3, "healer": false, "skills": ["hunting_ground"], "items": []}
-	var hg_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(0, 1), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 2, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var hg_foe := {"name": "敵甲", "team": "enemy", "pos": Vector2i(6, 2), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var hg_foe2 := {"name": "敵乙", "team": "enemy", "pos": Vector2i(8, 0), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": [], "hidden": true, "hidden_anywhere": true}
-	var hg_down := {"name": "倒地敵", "team": "enemy", "pos": Vector2i(8, 4), "hp": 0, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var hg_ranger := {"name": "遊俠", "team": "ally", "pos": Vector2i(0, 2), "hp": 200, "max_hp": 200, "mp": 900, "max_mp": 900, "atk": 100, "def": 30, "move": 6, "min_range": 2, "max_range": 3, "healer": false, "skills": ["hunting_ground"], "items": []}
+	var hg_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(0, 1), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 2, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var hg_foe := {"name": "敵甲", "team": "enemy", "pos": Vector2i(6, 2), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var hg_foe2 := {"name": "敵乙", "team": "enemy", "pos": Vector2i(8, 0), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": [], "hidden": true, "hidden_anywhere": true}
+	var hg_down := {"name": "倒地敵", "team": "enemy", "pos": Vector2i(8, 4), "hp": 0, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var hg_units := [hg_ranger, hg_ally, hg_foe, hg_foe2, hg_down]
 	var hg_targets := Rules.skill_targets(t7_map, hg_ranger, hg_units, "hunting_ground")
 	check(hg_foe in hg_targets and hg_foe2 in hg_targets and hg_ally not in hg_targets and hg_down not in hg_targets, "獵場目標為全場存活敵人（含隱匿、不含倒地）")
-	check(Rules.apply_skill(t7_map, hg_ranger, hg_foe, hg_units, "hunting_ground", null, 0)["effects"].is_empty() and hg_ranger["mp"] == 90, "獵場點敵人不合法、不扣MP（點自身施放）")
+	check(Rules.apply_skill(t7_map, hg_ranger, hg_foe, hg_units, "hunting_ground", null, 0)["effects"].is_empty() and hg_ranger["mp"] == 900, "獵場點敵人不合法、不扣MP（點自身施放）")
 	Rules.apply_skill(t7_map, hg_ranger, hg_ranger, hg_units, "hunting_ground", null, 0)
-	check(hg_ranger["mp"] == 48 and Rules.is_marked(hg_foe) and Rules.is_marked(hg_foe2) and int(hg_foe["marked_turns"]) == 2 and int(hg_foe["marked_amount"]) == 3, "獵場扣MP42、全場敵人標記+3持續2回合")
+	check(hg_ranger["mp"] == 600 and Rules.is_marked(hg_foe) and Rules.is_marked(hg_foe2) and int(hg_foe["marked_turns"]) == 2 and int(hg_foe["marked_amount"]) == 30, "獵場扣MP300、全場敵人標記+3持續2回合")
 	check(Rules.is_terrain_free(hg_ranger) and Rules.is_terrain_free(hg_ally) and not Rules.is_terrain_free(hg_foe), "獵場我方全體地形自由、敵方不受惠")
-	check(Rules.marked_bonus(hg_ally, hg_foe) == 3 and Rules.marked_bonus(hg_foe2, hg_foe) == 0, "獵場標記加成只給標記者一方")
+	check(Rules.marked_bonus(hg_ally, hg_foe) == 30 and Rules.marked_bonus(hg_foe2, hg_foe) == 0, "獵場標記加成只給標記者一方")
 	# 地形自由：森林成本視為1（移動2可連進兩格森林）、泥濘+1抵銷
 	check(Rules.move_range(t7_map, hg_ally, hg_units).has(Vector2i(2, 1)), "獵場地形自由森林成本1")
 	var hg_mud := {Vector2i(1, 2): {"turns": 2}}
@@ -2798,11 +2798,11 @@ func _init() -> void:
 	check(not Rules.move_range(t7_map, hg_ally, hg_units, {}, hg_mud).has(Vector2i(1, 2)), "地形自由到期後泥濘成本恢復")
 	# 重複施放標記刷新不疊加；無敵人不可放
 	Rules.apply_skill(t7_map, hg_ranger, hg_ranger, hg_units, "hunting_ground", null, 0)
-	check(int(hg_foe["marked_amount"]) == 3 and int(hg_foe["marked_turns"]) == 2, "獵場重複施放標記刷新不疊加")
-	hg_ranger["mp"] = 90
-	check(Rules.apply_skill(t7_map, hg_ranger, hg_ranger, [hg_ranger, hg_ally], "hunting_ground", null, 0)["effects"].is_empty() and hg_ranger["mp"] == 90, "獵場無敵人不可放、不扣MP")
+	check(int(hg_foe["marked_amount"]) == 30 and int(hg_foe["marked_turns"]) == 2, "獵場重複施放標記刷新不疊加")
+	hg_ranger["mp"] = 900
+	check(Rules.apply_skill(t7_map, hg_ranger, hg_ranger, [hg_ranger, hg_ally], "hunting_ground", null, 0)["effects"].is_empty() and hg_ranger["mp"] == 900, "獵場無敵人不可放、不扣MP")
 	# 敵AI獵場：未標記敵人>=2且我方>=2才放、已標記不重複、單名敵人不放
-	var hg_ai := hg_ranger.duplicate(); hg_ai["team"] = "enemy"; hg_ai["pos"] = Vector2i(8, 2); hg_ai["mp"] = 90
+	var hg_ai := hg_ranger.duplicate(); hg_ai["team"] = "enemy"; hg_ai["pos"] = Vector2i(8, 2); hg_ai["mp"] = 900
 	var hg_ai_mate := hg_foe.duplicate(); hg_ai_mate["pos"] = Vector2i(7, 2); hg_ai_mate["marked_turns"] = 0; hg_ai_mate["marked_amount"] = 0
 	var hg_p1 := hg_ally.duplicate(); hg_p1["pos"] = Vector2i(0, 1)
 	var hg_p2 := hg_ally.duplicate(); hg_p2["name"] = "隊友2"; hg_p2["pos"] = Vector2i(0, 3)
@@ -2811,62 +2811,62 @@ func _init() -> void:
 	Rules.apply_mark(hg_p1, "enemy"); Rules.apply_mark(hg_p2, "enemy")
 	check(Rules.enemy_skill_decide(t7_map, hg_ai, [hg_ai, hg_ai_mate, hg_p1, hg_p2]).is_empty(), "敵AI獵場已標記不重複")
 	# 隕石：3×3高傷害只傷敵人、區域變焦土3回合（森林防禦加成消失）
-	var mt_mage := {"name": "法師", "team": "ally", "pos": Vector2i(0, 3), "hp": 18, "max_hp": 18, "mp": 100, "max_mp": 100, "atk": 12, "def": 2, "move": 4, "min_range": 1, "max_range": 2, "healer": false, "skills": ["meteor"], "items": []}
-	var mt_foe := {"name": "林中敵", "team": "enemy", "pos": Vector2i(1, 1), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var mt_ally := {"name": "區內隊友", "team": "ally", "pos": Vector2i(3, 1), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var mt_mage := {"name": "法師", "team": "ally", "pos": Vector2i(0, 3), "hp": 180, "max_hp": 180, "mp": 1000, "max_mp": 1000, "atk": 120, "def": 20, "move": 4, "min_range": 1, "max_range": 2, "healer": false, "skills": ["meteor"], "items": []}
+	var mt_foe := {"name": "林中敵", "team": "enemy", "pos": Vector2i(1, 1), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var mt_ally := {"name": "區內隊友", "team": "ally", "pos": Vector2i(3, 1), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var mt_units := [mt_mage, mt_foe, mt_ally]
 	check(Vector2i(4, 3) in Rules.meteor_center_tiles(t7_map, mt_mage) and Vector2i(5, 3) not in Rules.meteor_center_tiles(t7_map, mt_mage), "隕石中心射程0-4")
-	check(Rules.skill_damage(t7_map, mt_mage, mt_foe, "meteor") == 12, "隕石高傷害＝普通+6（攻12-防4-森林2+6）")
-	check(Rules.apply_skill(t7_map, mt_mage, mt_mage, mt_units, "meteor", null, 0, Vector2i(8, 0))["effects"].is_empty() and mt_mage["mp"] == 100, "隕石中心射程外不合法、不扣MP")
+	check(Rules.skill_damage(t7_map, mt_mage, mt_foe, "meteor") == 120, "隕石高傷害＝普通+6（攻12-防4-森林2+6）")
+	check(Rules.apply_skill(t7_map, mt_mage, mt_mage, mt_units, "meteor", null, 0, Vector2i(8, 0))["effects"].is_empty() and mt_mage["mp"] == 1000, "隕石中心射程外不合法、不扣MP")
 	var mt_scorched := {}
 	var mt_res := Rules.apply_skill(t7_map, mt_mage, mt_mage, mt_units, "meteor", null, 0, Vector2i(2, 1), {}, {}, {}, {}, {}, {}, {}, mt_scorched)
-	check(mt_mage["mp"] == 38 and mt_foe["hp"] == 18 and mt_ally["hp"] == 26, "隕石扣MP62、高傷害傷敵、隊友不受傷")
+	check(mt_mage["mp"] == 620 and mt_foe["hp"] == 180 and mt_ally["hp"] == 260, "隕石扣MP380、高傷害傷敵、隊友不受傷")
 	mt_scorched = mt_res["scorched"]
 	check(mt_scorched.has(Vector2i(1, 1)) and int(mt_scorched[Vector2i(1, 1)]["turns"]) == 3, "隕石區域變焦土3回合並回傳scorched")
-	check(Rules.defense_total(t7_map, mt_foe, {}, mt_scorched) == 4 and Rules.defense_total(t7_map, mt_foe) == 6, "焦土格森林防禦加成消失")
-	check(Rules.damage(t7_map, mt_ally, mt_foe, {}, {}, mt_scorched) == 7 and Rules.damage(t7_map, mt_ally, mt_foe) == 5, "焦土普通攻擊傷害反映防禦加成消失")
+	check(Rules.defense_total(t7_map, mt_foe, {}, mt_scorched) == 40 and Rules.defense_total(t7_map, mt_foe) == 60, "焦土格森林防禦加成消失")
+	check(Rules.damage(t7_map, mt_ally, mt_foe, {}, {}, mt_scorched) == 70 and Rules.damage(t7_map, mt_ally, mt_foe) == 50, "焦土普通攻擊傷害反映防禦加成消失")
 	# 焦土不上水域／岩石／牆格；與泥濘並存；持續遞減3回合消失
 	var mt_sc2 := Rules.apply_scorched(t7_map, [Vector2i(4, 2), Vector2i(6, 2), Vector2i(0, 0)], {}, {Vector2i(0, 0): {"team": "ally", "turns": 2, "kind": "city"}})
 	check(mt_sc2.is_empty(), "焦土不上水域岩石牆格")
 	Rules.tick_scorched(mt_scorched); Rules.tick_scorched(mt_scorched)
 	check(int(mt_scorched[Vector2i(1, 1)]["turns"]) == 1, "焦土第2回合後剩1回合")
 	Rules.tick_scorched(mt_scorched)
-	check(mt_scorched.is_empty() and Rules.defense_total(t7_map, mt_foe, {}, mt_scorched) == 6, "焦土3回合後消失、森林防禦恢復")
+	check(mt_scorched.is_empty() and Rules.defense_total(t7_map, mt_foe, {}, mt_scorched) == 60, "焦土3回合後消失、森林防禦恢復")
 	# 純鋪焦土可施放不暴擊；護盾吸收隕石整次
-	mt_mage["mp"] = 100
+	mt_mage["mp"] = 1000
 	var mt_pure := Rules.apply_skill(t7_map, mt_mage, mt_mage, mt_units, "meteor", null, -1, Vector2i(0, 4), {}, {}, {}, {}, {}, {}, {}, {})
 	check(not mt_pure["effects"].is_empty() and not bool(mt_pure["crit"]), "隕石純鋪焦土可施放、不暴擊")
-	mt_foe["shield_turns"] = 2; mt_mage["mp"] = 100
+	mt_foe["shield_turns"] = 2; mt_mage["mp"] = 1000
 	Rules.apply_skill(t7_map, mt_mage, mt_mage, mt_units, "meteor", null, 0, Vector2i(2, 1), {}, {}, {}, {}, {}, {}, {}, {})
-	check(mt_foe["hp"] == 18 and not Rules.has_shield(mt_foe), "護盾吸收隕石整次傷害")
+	check(mt_foe["hp"] == 180 and not Rules.has_shield(mt_foe), "護盾吸收隕石整次傷害")
 	# 敵AI隕石：3×3內2名才放、單名殺不掉不放
-	var mt_ai := mt_mage.duplicate(); mt_ai["team"] = "enemy"; mt_ai["pos"] = Vector2i(8, 4); mt_ai["mp"] = 100
-	var mt_p1 := mt_ally.duplicate(); mt_p1["pos"] = Vector2i(6, 3); mt_p1["hp"] = 26
-	var mt_p2 := mt_ally.duplicate(); mt_p2["name"] = "隊友2"; mt_p2["pos"] = Vector2i(7, 3); mt_p2["hp"] = 26
+	var mt_ai := mt_mage.duplicate(); mt_ai["team"] = "enemy"; mt_ai["pos"] = Vector2i(8, 4); mt_ai["mp"] = 1000
+	var mt_p1 := mt_ally.duplicate(); mt_p1["pos"] = Vector2i(6, 3); mt_p1["hp"] = 260
+	var mt_p2 := mt_ally.duplicate(); mt_p2["name"] = "隊友2"; mt_p2["pos"] = Vector2i(7, 3); mt_p2["hp"] = 260
 	check(String(Rules.enemy_skill_decide(t7_map, mt_ai, [mt_ai, mt_p1, mt_p2]).get("skill", "")) == "meteor", "敵AI隕石3×3內2名敵人")
 	check(Rules.enemy_skill_decide(t7_map, mt_ai, [mt_ai, mt_p1]).is_empty(), "敵AI隕石單名殺不掉不放")
 	# 英雄史詩：全場我方攻+3防+4移動+2、2回合＋解除全部負面，敵方不受惠
-	var ep_blesser := {"name": "祝福者", "team": "ally", "pos": Vector2i(0, 4), "hp": 20, "max_hp": 20, "mp": 100, "max_mp": 100, "atk": 7, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "skills": ["hero_epic"], "items": []}
-	var ep_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(8, 0), "hp": 26, "max_hp": 26, "mp": 30, "max_mp": 30, "atk": 11, "def": 5, "move": 3, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var ep_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(8, 4), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var ep_blesser := {"name": "祝福者", "team": "ally", "pos": Vector2i(0, 4), "hp": 200, "max_hp": 200, "mp": 1000, "max_mp": 1000, "atk": 70, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "skills": ["hero_epic"], "items": []}
+	var ep_ally := {"name": "隊友", "team": "ally", "pos": Vector2i(8, 0), "hp": 260, "max_hp": 260, "mp": 300, "max_mp": 300, "atk": 110, "def": 50, "move": 3, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var ep_foe := {"name": "敵", "team": "enemy", "pos": Vector2i(8, 4), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var ep_units := [ep_blesser, ep_ally, ep_foe]
-	Rules.apply_poison(ep_ally); Rules.apply_slow(ep_ally, 2, 2); Rules.apply_silence(ep_ally); ep_ally["rooted_turns"] = 1
-	check(Rules.apply_skill(t7_map, ep_blesser, ep_foe, ep_units, "hero_epic", null, 0)["effects"].is_empty() and ep_blesser["mp"] == 100, "英雄史詩點敵人不合法、不扣MP（點自身施放）")
+	Rules.apply_poison(ep_ally); Rules.apply_slow(ep_ally, 20, 2); Rules.apply_silence(ep_ally); ep_ally["rooted_turns"] = 1
+	check(Rules.apply_skill(t7_map, ep_blesser, ep_foe, ep_units, "hero_epic", null, 0)["effects"].is_empty() and ep_blesser["mp"] == 1000, "英雄史詩點敵人不合法、不扣MP（點自身施放）")
 	Rules.apply_skill(t7_map, ep_blesser, ep_blesser, ep_units, "hero_epic", null, 0)
-	check(ep_blesser["mp"] == 44 and Rules.buff_amount(ep_ally, "atk") == 3 and Rules.buff_amount(ep_ally, "def") == 4 and Rules.buff_amount(ep_ally, "move") == 2 and int(ep_ally["atk_up_turns"]) == 2, "英雄史詩扣MP56、全場我方攻+3防+4移動+2持續2回合")
+	check(ep_blesser["mp"] == 650 and Rules.buff_amount(ep_ally, "atk") == 30 and Rules.buff_amount(ep_ally, "def") == 40 and Rules.buff_amount(ep_ally, "move") == 2 and int(ep_ally["atk_up_turns"]) == 2, "英雄史詩扣MP350、全場我方攻+3防+4移動+2持續2回合")
 	check(not Rules.has_negative(ep_ally), "英雄史詩解除全部負面（中毒緩速封魔定身）")
-	check(Rules.buff_amount(ep_foe, "atk") == 0 and Rules.attack_total(t7_map, ep_ally) == 14 and Rules.defense_total(t7_map, ep_ally) == 9, "英雄史詩敵方不受惠、攻防總值反映增益")
+	check(Rules.buff_amount(ep_foe, "atk") == 0 and Rules.attack_total(t7_map, ep_ally) == 140 and Rules.defense_total(t7_map, ep_ally) == 90, "英雄史詩敵方不受惠、攻防總值反映增益")
 	check(Rules.move_range(t7_map, ep_ally, ep_units).has(Vector2i(3, 0)), "英雄史詩移動+2擴大移動範圍")
 	# 已有較強增益不蓋弱；祝福符持續+1；到期消失
-	Rules.apply_buff(ep_ally, "atk", 5, 2)
-	ep_blesser["items"] = ["bless_talisman"]; ep_blesser["mp"] = 100
+	Rules.apply_buff(ep_ally, "atk", 50, 2)
+	ep_blesser["items"] = ["bless_talisman"]; ep_blesser["mp"] = 1000
 	Rules.apply_skill(t7_map, ep_blesser, ep_blesser, ep_units, "hero_epic", null, 0)
-	check(Rules.buff_amount(ep_ally, "atk") == 5 and int(ep_ally["def_up_turns"]) == 3, "英雄史詩不蓋較強增益、祝福符持續+1")
+	check(Rules.buff_amount(ep_ally, "atk") == 50 and int(ep_ally["def_up_turns"]) == 3, "英雄史詩不蓋較強增益、祝福符持續+1")
 	ep_blesser["items"] = []
 	Rules.tick_statuses(ep_units); Rules.tick_statuses(ep_units); Rules.tick_statuses(ep_units)
 	check(Rules.buff_amount(ep_ally, "def") == 0 and Rules.buff_amount(ep_ally, "move") == 0, "英雄史詩增益到期消失")
 	# 敵AI英雄史詩：受惠隊友>=2且敵接近才放、單名隊友不放
-	var ep_ai := ep_blesser.duplicate(); ep_ai["team"] = "enemy"; ep_ai["pos"] = Vector2i(8, 2); ep_ai["mp"] = 100
+	var ep_ai := ep_blesser.duplicate(); ep_ai["team"] = "enemy"; ep_ai["pos"] = Vector2i(8, 2); ep_ai["mp"] = 1000
 	var ep_m1 := ep_foe.duplicate(); ep_m1["pos"] = Vector2i(7, 2)
 	var ep_m2 := ep_foe.duplicate(); ep_m2["name"] = "敵2"; ep_m2["pos"] = Vector2i(8, 3)
 	var ep_p := ep_ally.duplicate(); ep_p["pos"] = Vector2i(5, 2)
@@ -2874,12 +2874,12 @@ func _init() -> void:
 	check(Rules.enemy_skill_decide(t7_map, ep_ai, [ep_ai, ep_m1, ep_p]).is_empty(), "敵AI英雄史詩單名隊友不放")
 
 	# ---- 命運逆轉（詛咒師7）----
-	check(Rules.skill_def("fate_reversal")["mp"] == 57 and Data.skill_by_id("詛咒師_7")["implemented"] == "fate_reversal", "命運逆轉MP57、目錄接通戰鬥效果")
-	var fr_curser := {"name": "詛咒師", "team": "ally", "pos": Vector2i(0, 2), "hp": 20, "max_hp": 20, "mp": 100, "max_mp": 100, "atk": 8, "def": 3, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "skills": ["fate_reversal"], "items": []}
-	var fr_foe := {"name": "受祝福敵", "team": "enemy", "pos": Vector2i(4, 2), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 11, "def": 5, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var fr_plain := {"name": "無增益敵", "team": "enemy", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var fr_far := {"name": "遠敵", "team": "enemy", "pos": Vector2i(6, 2), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	Rules.apply_buff(fr_foe, "atk", 3, 2); Rules.apply_buff(fr_foe, "def", 4, 3); Rules.apply_buff(fr_foe, "move", 2, 1)
+	check(Rules.skill_def("fate_reversal")["mp"] == 350 and Data.skill_by_id("詛咒師_7")["implemented"] == "fate_reversal", "命運逆轉MP35、目錄接通戰鬥效果")
+	var fr_curser := {"name": "詛咒師", "team": "ally", "pos": Vector2i(0, 2), "hp": 200, "max_hp": 200, "mp": 1000, "max_mp": 1000, "atk": 80, "def": 30, "move": 5, "min_range": 1, "max_range": 2, "healer": false, "skills": ["fate_reversal"], "items": []}
+	var fr_foe := {"name": "受祝福敵", "team": "enemy", "pos": Vector2i(4, 2), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 110, "def": 50, "move": 4, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var fr_plain := {"name": "無增益敵", "team": "enemy", "pos": Vector2i(2, 2), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var fr_far := {"name": "遠敵", "team": "enemy", "pos": Vector2i(6, 2), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	Rules.apply_buff(fr_foe, "atk", 30, 2); Rules.apply_buff(fr_foe, "def", 40, 3); Rules.apply_buff(fr_foe, "move", 2, 1)
 	fr_foe["shield_turns"] = 2; fr_far["shield_turns"] = 2
 	var fr_units := [fr_curser, fr_foe, fr_plain, fr_far]
 	var fr_targets := Rules.skill_targets(t7_map, fr_curser, fr_units, "fate_reversal")
@@ -2890,30 +2890,30 @@ func _init() -> void:
 	fr_far["pos"] = Vector2i(5, 2)
 	check(fr_far in Rules.skill_targets(t7_map, fr_curser, fr_units, "fate_reversal"), "命運逆轉鷹眼透鏡射程+1")
 	fr_curser["items"] = []
-	check(Rules.apply_skill(t7_map, fr_curser, fr_plain, fr_units, "fate_reversal", null, 0)["effects"].is_empty() and fr_curser["mp"] == 100, "命運逆轉無增益目標不合法、不扣MP")
+	check(Rules.apply_skill(t7_map, fr_curser, fr_plain, fr_units, "fate_reversal", null, 0)["effects"].is_empty() and fr_curser["mp"] == 1000, "命運逆轉無增益目標不合法、不扣MP")
 	var fr_atk_before := Rules.attack_total(t7_map, fr_foe)
 	var fr_def_before := Rules.defense_total(t7_map, fr_foe)
 	Rules.apply_skill(t7_map, fr_curser, fr_foe, fr_units, "fate_reversal", null, 0)
-	check(fr_curser["mp"] == 43 and Rules.buff_amount(fr_foe, "atk") == 0 and Rules.buff_amount(fr_foe, "def") == 0 and Rules.buff_amount(fr_foe, "move") == 0 and not Rules.has_shield(fr_foe), "命運逆轉扣MP57、增益全清、護盾消除")
-	check(Rules.atk_down_amount(fr_foe) == 3 and Rules.def_down_amount(fr_foe) == 4 and Rules.slow_amount(fr_foe) == 2, "命運逆轉等量轉減益（攻-3防-4移動-2）")
+	check(fr_curser["mp"] == 650 and Rules.buff_amount(fr_foe, "atk") == 0 and Rules.buff_amount(fr_foe, "def") == 0 and Rules.buff_amount(fr_foe, "move") == 0 and not Rules.has_shield(fr_foe), "命運逆轉扣MP350、增益全清、護盾消除")
+	check(Rules.atk_down_amount(fr_foe) == 30 and Rules.def_down_amount(fr_foe) == 40 and Rules.slow_amount(fr_foe) == 2, "命運逆轉等量轉減益（攻-3防-4移動-2）")
 	check(int(fr_foe["atk_down_turns"]) == 2 and int(fr_foe["def_down_turns"]) == 3 and int(fr_foe["slow_turns"]) == 1, "命運逆轉減益持續＝原增益剩餘回合")
-	check(Rules.attack_total(t7_map, fr_foe) == fr_atk_before - 6 and Rules.defense_total(t7_map, fr_foe) == fr_def_before - 8, "命運逆轉攻防總值由+轉-（擺盪兩倍幅度）")
+	check(Rules.attack_total(t7_map, fr_foe) == fr_atk_before - 60 and Rules.defense_total(t7_map, fr_foe) == fr_def_before - 80, "命運逆轉攻防總值由+轉-（擺盪兩倍幅度）")
 	check(not Rules.has_reversible_buff(fr_foe) and fr_foe not in Rules.skill_targets(t7_map, fr_curser, fr_units, "fate_reversal"), "命運逆轉後無增益不可再選")
 	# 詛咒符：轉換出的減益持續+1；與既有較強減益取較強
 	var fr_foe2 := fr_plain.duplicate(); fr_foe2["pos"] = Vector2i(3, 2)
-	Rules.apply_buff(fr_foe2, "atk", 2, 2); Rules.apply_atk_down(fr_foe2, 3, 1); fr_foe2["shield_turns"] = 1
-	fr_curser["items"] = ["curse_talisman"]; fr_curser["mp"] = 100
+	Rules.apply_buff(fr_foe2, "atk", 20, 2); Rules.apply_atk_down(fr_foe2, 30, 1); fr_foe2["shield_turns"] = 1
+	fr_curser["items"] = ["curse_talisman"]; fr_curser["mp"] = 1000
 	Rules.apply_skill(t7_map, fr_curser, fr_foe2, [fr_curser, fr_foe2], "fate_reversal", null, 0)
-	check(Rules.atk_down_amount(fr_foe2) == 3 and int(fr_foe2["atk_down_turns"]) == 3 and not Rules.has_shield(fr_foe2), "命運逆轉詛咒符減益+1回合、既有較強減益不被蓋弱")
+	check(Rules.atk_down_amount(fr_foe2) == 30 and int(fr_foe2["atk_down_turns"]) == 3 and not Rules.has_shield(fr_foe2), "命運逆轉詛咒符減益+1回合、既有較強減益不被蓋弱")
 	fr_curser["items"] = []
 	# 只有護盾也可選；狀態型正面效果（不動如山／血怒）不轉不消除、單獨存在不可選
 	var fr_foe3 := fr_plain.duplicate(); fr_foe3["pos"] = Vector2i(3, 3); fr_foe3["shield_turns"] = 2
 	check(fr_foe3 in Rules.skill_targets(t7_map, fr_curser, [fr_curser, fr_foe3], "fate_reversal"), "命運逆轉只有護盾也可選")
 	fr_foe3["shield_turns"] = 0; fr_foe3["immovable_turns"] = 2; fr_foe3["blood_rage_turns"] = 2
 	check(fr_foe3 not in Rules.skill_targets(t7_map, fr_curser, [fr_curser, fr_foe3], "fate_reversal"), "命運逆轉不動如山／血怒不算可逆轉增益")
-	Rules.apply_buff(fr_foe3, "def", 4, 2); fr_curser["mp"] = 100
+	Rules.apply_buff(fr_foe3, "def", 40, 2); fr_curser["mp"] = 1000
 	Rules.apply_skill(t7_map, fr_curser, fr_foe3, [fr_curser, fr_foe3], "fate_reversal", null, 0)
-	check(Rules.def_down_amount(fr_foe3) == 4 and Rules.is_immovable(fr_foe3) and Rules.is_blood_raging(fr_foe3), "命運逆轉只轉數值增益、狀態型正面效果保留")
+	check(Rules.def_down_amount(fr_foe3) == 40 and Rules.is_immovable(fr_foe3) and Rules.is_blood_raging(fr_foe3), "命運逆轉只轉數值增益、狀態型正面效果保留")
 	# 城牆阻擋直線、隱匿不可選、封魔不可施放
 	var fr_foe4 := fr_plain.duplicate(); fr_foe4["pos"] = Vector2i(4, 2); fr_foe4["shield_turns"] = 2
 	var fr_walls := {Vector2i(2, 2): {"team": "enemy", "turns": 2, "kind": "city"}}
@@ -2922,21 +2922,21 @@ func _init() -> void:
 	check(fr_foe4 in Rules.skill_targets(t7_map, fr_curser, [fr_curser, fr_foe4], "fate_reversal", fr_walls), "命運逆轉土牆不擋射擊")
 	fr_foe4["hidden"] = true; fr_foe4["hidden_anywhere"] = true
 	check(fr_foe4 not in Rules.skill_targets(t7_map, fr_curser, [fr_curser, fr_foe4], "fate_reversal"), "命運逆轉隱匿者不可選")
-	fr_curser["mp"] = 100
-	check(Rules.apply_skill(t7_map, fr_curser, fr_foe4, [fr_curser, fr_foe4], "fate_reversal", null, 0)["effects"].is_empty() and fr_curser["mp"] == 100, "命運逆轉直接施放隱匿目標被擋、不扣MP")
+	fr_curser["mp"] = 1000
+	check(Rules.apply_skill(t7_map, fr_curser, fr_foe4, [fr_curser, fr_foe4], "fate_reversal", null, 0)["effects"].is_empty() and fr_curser["mp"] == 1000, "命運逆轉直接施放隱匿目標被擋、不扣MP")
 	fr_foe4["hidden"] = false; fr_foe4["hidden_anywhere"] = false
 	Rules.apply_silence(fr_curser)
-	check(Rules.apply_skill(t7_map, fr_curser, fr_foe4, [fr_curser, fr_foe4], "fate_reversal", null, 0)["effects"].is_empty() and fr_curser["mp"] == 100, "命運逆轉封魔中不可施放")
+	check(Rules.apply_skill(t7_map, fr_curser, fr_foe4, [fr_curser, fr_foe4], "fate_reversal", null, 0)["effects"].is_empty() and fr_curser["mp"] == 1000, "命運逆轉封魔中不可施放")
 	fr_curser["silence_turns"] = 0
 	# 淨化可解轉換出的減益（攻下降／緩速／破甲皆在負面清單）
 	check("攻擊下降" in Rules.cleanse_negative(fr_foe, 99) or Rules.atk_down_amount(fr_foe) == 0, "命運逆轉減益可被淨化解除")
 	# 敵AI：增益總值>=6才放（英雄史詩全套／護盾+增益）、單一小增益不放、選最高值
-	var fr_ai := fr_curser.duplicate(); fr_ai["team"] = "enemy"; fr_ai["pos"] = Vector2i(8, 2); fr_ai["mp"] = 100
+	var fr_ai := fr_curser.duplicate(); fr_ai["team"] = "enemy"; fr_ai["pos"] = Vector2i(8, 2); fr_ai["mp"] = 1000
 	var fr_p1 := fr_plain.duplicate(); fr_p1["team"] = "ally"; fr_p1["pos"] = Vector2i(5, 2)
-	Rules.apply_buff(fr_p1, "atk", 3, 2); Rules.apply_buff(fr_p1, "def", 4, 2); Rules.apply_buff(fr_p1, "move", 2, 2)
+	Rules.apply_buff(fr_p1, "atk", 30, 2); Rules.apply_buff(fr_p1, "def", 40, 2); Rules.apply_buff(fr_p1, "move", 2, 2)
 	check(String(Rules.enemy_skill_decide(t7_map, fr_ai, [fr_ai, fr_p1]).get("skill", "")) == "fate_reversal", "敵AI命運逆轉英雄史詩全套增益")
 	var fr_p2 := fr_plain.duplicate(); fr_p2["team"] = "ally"; fr_p2["pos"] = Vector2i(5, 3)
-	Rules.apply_buff(fr_p2, "atk", 3, 2)
+	Rules.apply_buff(fr_p2, "atk", 30, 2)
 	check(Rules.enemy_skill_decide(t7_map, fr_ai, [fr_ai, fr_p2]).is_empty(), "敵AI命運逆轉單一小增益不放")
 	fr_p2["shield_turns"] = 2
 	check(String(Rules.enemy_skill_decide(t7_map, fr_ai, [fr_ai, fr_p2]).get("skill", "")) == "fate_reversal", "敵AI命運逆轉護盾+增益值得放")
@@ -2952,7 +2952,7 @@ func _init() -> void:
 		".........",
 		".........",
 	]
-	var tl_sword := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(4, 2), "hp": 26, "max_hp": 26, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["trap_tool", "barricade_tool"]}
+	var tl_sword := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(4, 2), "hp": 260, "max_hp": 260, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["trap_tool", "barricade_tool"]}
 	var tl_ranger := tl_sword.duplicate(); tl_ranger["job"] = "遊俠"; tl_ranger["skills"] = ["trap"]; tl_ranger["items"] = ["trap_tool"]
 	check(Rules.usable_tools(tl_ranger).is_empty(), "工具專精遊俠已裝陷阱技能不另開工具行動")
 	tl_ranger["skills"] = []
@@ -2974,46 +2974,46 @@ func _init() -> void:
 	Rules.apply_silence(tl_sword)
 	check(Rules.is_silenced(tl_sword) and Rules.can_use_tool(tl_sword, "trap_tool") and not Rules.can_use_skill(tl_sword, "thrust"), "封魔中可用工具、不可用技能")
 	var tl_res := Rules.apply_tool(tool_map, tl_sword, [tl_sword], "trap_tool", Vector2i(3, 2), tl_walls, {}, tl_traps)
-	check(not tl_res["effects"].is_empty() and tl_sword["mp"] == 10 and String(tl_traps[Vector2i(3, 2)]["kind"]) == "tool" and int(tl_traps[Vector2i(3, 2)]["turns"]) == 2, "封魔中陷阱工具放置成功、不扣MP、持續2回合")
+	check(not tl_res["effects"].is_empty() and tl_sword["mp"] == 100 and String(tl_traps[Vector2i(3, 2)]["kind"]) == "tool" and int(tl_traps[Vector2i(3, 2)]["turns"]) == 2, "封魔中陷阱工具放置成功、不扣MP、持續2回合")
 	tl_sword["silence_turns"] = 0
 	# 陷阱工具可放格：相鄰空格含冰面；水域（未凍）／有單位／牆／已有陷阱／2格外不可放
-	var tl_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 1), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 10, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var tl_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 1), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 100, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var tl_tiles := Rules.tool_tiles(tool_map, tl_sword, "trap_tool", [tl_sword, tl_foe], {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "earth"}}, {Vector2i(5, 2): {"turns": 3}}, tl_traps)
 	check(Vector2i(5, 2) in tl_tiles and Vector2i(4, 1) not in tl_tiles and Vector2i(4, 3) not in tl_tiles and Vector2i(3, 2) not in tl_tiles and Vector2i(2, 2) not in tl_tiles, "陷阱工具可放格：冰面可放，單位／牆／已有陷阱／2格外不可放")
 	check(Vector2i(5, 2) not in Rules.tool_tiles(tool_map, tl_sword, "trap_tool", [tl_sword], {}, {}, {}), "陷阱工具未凍水域不可放")
 	var tl_bad := Rules.apply_tool(tool_map, tl_sword, [tl_sword, tl_foe], "trap_tool", Vector2i(4, 1), {}, {}, tl_traps)
-	check(tl_bad["effects"].is_empty() and tl_traps.size() == 1 and tl_sword["mp"] == 10, "陷阱工具放有單位格不合法、不生效不扣MP")
+	check(tl_bad["effects"].is_empty() and tl_traps.size() == 1 and tl_sword["mp"] == 100, "陷阱工具放有單位格不合法、不生效不扣MP")
 	tl_ranger["skills"] = ["trap"]
 	check(Rules.apply_tool(tool_map, tl_ranger, [tl_ranger], "trap_tool", Vector2i(3, 2), {}, {}, {}).get("effects", [1]).is_empty(), "陷阱工具專精已裝技能直接呼叫也被擋（只加強原技能）")
 	# 踩工具陷阱：固定12減防禦總值（防5→7傷）＋緩速移動-2（1回合）、非定身、陷阱消耗
 	tl_foe["pos"] = Vector2i(3, 2)
 	var tl_hit := Rules.check_trap(tool_map, tl_foe, tl_traps)
-	check(not tl_hit.is_empty() and tl_foe["hp"] == 23 and Rules.slow_amount(tl_foe) == 2 and int(tl_foe.get("slow_turns", 0)) == 1 and int(tl_foe.get("rooted_turns", 0)) == 0 and tl_traps.is_empty(), "工具陷阱踩上12-防5=7傷＋緩速-2一回合、非定身、消耗")
+	check(not tl_hit.is_empty() and tl_foe["hp"] == 230 and Rules.slow_amount(tl_foe) == 2 and int(tl_foe.get("slow_turns", 0)) == 1 and int(tl_foe.get("rooted_turns", 0)) == 0 and tl_traps.is_empty(), "工具陷阱踩上12-防5=7傷＋緩速-2一回合、非定身、消耗")
 	# 高防最少1傷；標記加成；不敗旗幟減輕；護盾吸收整次但緩速照常
-	var tl_trap1 := {Vector2i(3, 2): {"team": "ally", "turns": 2, "kind": "tool", "damage": 12, "slow": 2, "slow_turns": 1}}
-	var tl_tank := tl_foe.duplicate(); tl_tank["def"] = 20; tl_tank["hp"] = 30; tl_tank["slow"] = 0
+	var tl_trap1 := {Vector2i(3, 2): {"team": "ally", "turns": 2, "kind": "tool", "damage": 120, "slow": 2, "slow_turns": 1}}
+	var tl_tank := tl_foe.duplicate(); tl_tank["def"] = 200; tl_tank["hp"] = 300; tl_tank["slow"] = 0
 	Rules.check_trap(tool_map, tl_tank, tl_trap1)
-	check(tl_tank["hp"] == 29, "工具陷阱高防最少1傷")
-	var tl_marked := tl_foe.duplicate(); tl_marked["hp"] = 30; tl_marked["slow"] = 0; tl_marked["items"] = []
+	check(tl_tank["hp"] == 290, "工具陷阱高防最少1傷")
+	var tl_marked := tl_foe.duplicate(); tl_marked["hp"] = 300; tl_marked["slow"] = 0; tl_marked["items"] = []
 	Rules.apply_mark(tl_marked, "ally")
-	tl_trap1[Vector2i(3, 2)] = {"team": "ally", "turns": 2, "kind": "tool", "damage": 12, "slow": 2, "slow_turns": 1}
+	tl_trap1[Vector2i(3, 2)] = {"team": "ally", "turns": 2, "kind": "tool", "damage": 120, "slow": 2, "slow_turns": 1}
 	Rules.check_trap(tool_map, tl_marked, tl_trap1)
-	check(tl_marked["hp"] == 20, "工具陷阱吃標記加成（7+3=10傷）")
-	var tl_banner := tl_foe.duplicate(); tl_banner["hp"] = 30; tl_banner["slow"] = 0; tl_banner["items"] = ["undefeated_banner"]; tl_banner["marked_turns"] = 0
-	tl_trap1[Vector2i(3, 2)] = {"team": "ally", "turns": 2, "kind": "tool", "damage": 12, "slow": 2, "slow_turns": 1}
+	check(tl_marked["hp"] == 200, "工具陷阱吃標記加成（7+3=10傷）")
+	var tl_banner := tl_foe.duplicate(); tl_banner["hp"] = 300; tl_banner["slow"] = 0; tl_banner["items"] = ["undefeated_banner"]; tl_banner["marked_turns"] = 0
+	tl_trap1[Vector2i(3, 2)] = {"team": "ally", "turns": 2, "kind": "tool", "damage": 120, "slow": 2, "slow_turns": 1}
 	Rules.check_trap(tool_map, tl_banner, tl_trap1)
-	check(tl_banner["hp"] == 25, "工具陷阱不敗旗幟減輕（7傷→5傷）")
-	var tl_shield := tl_foe.duplicate(); tl_shield["hp"] = 30; tl_shield["slow"] = 0; tl_shield["items"] = []; tl_shield["shield_turns"] = 2
-	tl_trap1[Vector2i(3, 2)] = {"team": "ally", "turns": 2, "kind": "tool", "damage": 12, "slow": 2, "slow_turns": 1}
+	check(tl_banner["hp"] == 251, "工具陷阱不敗旗幟減輕（7傷→5傷）")
+	var tl_shield := tl_foe.duplicate(); tl_shield["hp"] = 300; tl_shield["slow"] = 0; tl_shield["items"] = []; tl_shield["shield_turns"] = 2
+	tl_trap1[Vector2i(3, 2)] = {"team": "ally", "turns": 2, "kind": "tool", "damage": 120, "slow": 2, "slow_turns": 1}
 	Rules.check_trap(tool_map, tl_shield, tl_trap1)
-	check(tl_shield["hp"] == 30 and not Rules.has_shield(tl_shield) and Rules.slow_amount(tl_shield) == 2, "工具陷阱護盾吸收整次、緩速照常")
+	check(tl_shield["hp"] == 300 and not Rules.has_shield(tl_shield) and Rules.slow_amount(tl_shield) == 2, "工具陷阱護盾吸收整次、緩速照常")
 	# 己方踩不觸發不消耗；舊技能陷阱字典（無 kind）行為不變；持續到期
-	var tl_own := {Vector2i(4, 2): {"team": "ally", "turns": 2, "kind": "tool", "damage": 12, "slow": 2, "slow_turns": 1}}
+	var tl_own := {Vector2i(4, 2): {"team": "ally", "turns": 2, "kind": "tool", "damage": 120, "slow": 2, "slow_turns": 1}}
 	check(Rules.check_trap(tool_map, tl_sword, tl_own).is_empty() and tl_own.size() == 1, "工具陷阱己方踩不觸發不消耗")
-	var tl_old := {Vector2i(3, 2): {"team": "ally", "turns": 2, "atk": 11, "mult": 1.0, "root_turns": 1}}
-	var tl_victim := tl_foe.duplicate(); tl_victim["hp"] = 30; tl_victim["slow"] = 0; tl_victim["items"] = []; tl_victim["marked_turns"] = 0
+	var tl_old := {Vector2i(3, 2): {"team": "ally", "turns": 2, "atk": 110, "mult": 1.0, "root_turns": 1}}
+	var tl_victim := tl_foe.duplicate(); tl_victim["hp"] = 300; tl_victim["slow"] = 0; tl_victim["items"] = []; tl_victim["marked_turns"] = 0
 	Rules.check_trap(tool_map, tl_victim, tl_old)
-	check(tl_victim["hp"] == 21 and int(tl_victim.get("rooted_turns", 0)) == 1 and Rules.slow_amount(tl_victim) == 0, "舊技能陷阱字典無kind行為不變（中傷害9＋定身）")
+	check(tl_victim["hp"] == 210 and int(tl_victim.get("rooted_turns", 0)) == 1 and Rules.slow_amount(tl_victim) == 0, "舊技能陷阱字典無kind行為不變（中傷害9＋定身）")
 	Rules.tick_traps(tl_own)
 	check(int(tl_own[Vector2i(4, 2)]["turns"]) == 1, "工具陷阱持續遞減")
 	Rules.tick_traps(tl_own)
@@ -3026,7 +3026,7 @@ func _init() -> void:
 	check(Vector2i(7, 2) not in Rules.tool_tiles(tool_map, tl_rock, "barricade_tool", [tl_rock], {}, {}, {}), "路障工具岩石格不可放")
 	var tl_bwalls := {}
 	var tl_bres := Rules.apply_tool(tool_map, tl_sword, [tl_sword], "barricade_tool", Vector2i(3, 2), tl_bwalls, {}, {})
-	check(not tl_bres["effects"].is_empty() and tl_sword["mp"] == 10 and String(tl_bwalls[Vector2i(3, 2)]["kind"]) == "barricade" and int(tl_bwalls[Vector2i(3, 2)]["turns"]) == 2, "路障工具放置成功、不扣MP、持續2回合")
+	check(not tl_bres["effects"].is_empty() and tl_sword["mp"] == 100 and String(tl_bwalls[Vector2i(3, 2)]["kind"]) == "barricade" and int(tl_bwalls[Vector2i(3, 2)]["turns"]) == 2, "路障工具放置成功、不扣MP、持續2回合")
 	check(Rules.apply_tool(tool_map, tl_sword, [tl_sword], "barricade_tool", Vector2i(2, 2), tl_bwalls, {}, {})["effects"].is_empty() and tl_bwalls.size() == 1, "路障工具放2格外不合法、不生效")
 	# 路障擋移動／擊退撞上比照牆格；不擋直線射擊、無掩護
 	check(not Rules.move_range(tool_map, tl_sword, [tl_sword], tl_bwalls).has(Vector2i(3, 2)), "路障阻擋移動不可進入")
@@ -3042,7 +3042,7 @@ func _init() -> void:
 	Rules.tick_walls(tl_bwalls); Rules.tick_walls(tl_bwalls)
 	check(tl_bwalls.is_empty(), "路障2回合到期消失")
 	# 敵AI工具決策：陷阱打不到人敵接近中朝敵放；能打／已有己方陷阱／太遠不放
-	var tl_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(6, 3), "hp": 26, "max_hp": 26, "mp": 20, "max_mp": 20, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["trap_tool"]}
+	var tl_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(6, 3), "hp": 260, "max_hp": 260, "mp": 200, "max_mp": 200, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["trap_tool"]}
 	var tl_prey := tl_sword.duplicate(); tl_prey["pos"] = Vector2i(2, 3); tl_prey["items"] = []
 	var tl_decide := Rules.enemy_tool_decide(tool_map, tl_ai, [tl_ai, tl_prey], {}, {}, {})
 	check(String(tl_decide.get("tool", "")) == "trap_tool" and tl_decide.get("target_pos", Vector2i.ZERO) == Vector2i(5, 3), "敵AI陷阱工具打不到人朝敵方向放")
@@ -3057,13 +3057,13 @@ func _init() -> void:
 	var tl_ai_ranger := tl_ai.duplicate(); tl_ai_ranger["job"] = "遊俠"; tl_ai_ranger["skills"] = ["trap"]; tl_ai_ranger["pos"] = Vector2i(6, 3); tl_prey["pos"] = Vector2i(2, 3)
 	check(Rules.enemy_tool_decide(tool_map, tl_ai_ranger, [tl_ai_ranger, tl_prey], {}, {}, {}).is_empty(), "敵AI專精已裝技能不另用工具")
 	# 敵AI路障：低HP、近戰敵接近中朝敵放；滿血／遠攻敵人不放
-	var tl_ai_mage := tl_ai.duplicate(); tl_ai_mage["job"] = "元素法師"; tl_ai_mage["items"] = ["barricade_tool"]; tl_ai_mage["pos"] = Vector2i(6, 3); tl_ai_mage["hp"] = 8; tl_ai_mage["max_hp"] = 20; tl_ai_mage["max_range"] = 2
+	var tl_ai_mage := tl_ai.duplicate(); tl_ai_mage["job"] = "元素法師"; tl_ai_mage["items"] = ["barricade_tool"]; tl_ai_mage["pos"] = Vector2i(6, 3); tl_ai_mage["hp"] = 80; tl_ai_mage["max_hp"] = 200; tl_ai_mage["max_range"] = 2
 	tl_prey["pos"] = Vector2i(3, 3); tl_prey["max_range"] = 1
 	var tl_bdecide := Rules.enemy_tool_decide(tool_map, tl_ai_mage, [tl_ai_mage, tl_prey], {}, {}, {})
 	check(String(tl_bdecide.get("tool", "")) == "barricade_tool" and tl_bdecide.get("target_pos", Vector2i.ZERO) == Vector2i(5, 3), "敵AI路障工具低HP朝近戰敵方向放")
-	tl_ai_mage["hp"] = 20
+	tl_ai_mage["hp"] = 200
 	check(Rules.enemy_tool_decide(tool_map, tl_ai_mage, [tl_ai_mage, tl_prey], {}, {}, {}).is_empty(), "敵AI路障工具滿血不放")
-	tl_ai_mage["hp"] = 8; tl_prey["max_range"] = 3
+	tl_ai_mage["hp"] = 80; tl_prey["max_range"] = 3
 	check(Rules.enemy_tool_decide(tool_map, tl_ai_mage, [tl_ai_mage, tl_prey], {}, {}, {}).is_empty(), "敵AI路障工具對遠攻敵人不放（擋不住射擊）")
 
 
@@ -3077,7 +3077,7 @@ func _init() -> void:
 		"..........",
 		"..........",
 	]
-	var sr_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 26, "max_hp": 26, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["smoke_tool", "rope"]}
+	var sr_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 260, "max_hp": 260, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["smoke_tool", "rope"]}
 	var sr_ranger := sr_caster.duplicate(); sr_ranger["job"] = "遊俠"; sr_ranger["skills"] = ["forest_hide"]; sr_ranger["items"] = ["smoke_tool"]
 	check(Rules.usable_tools(sr_ranger).is_empty(), "煙霧工具專精遊俠已裝林間隱匿不另開工具行動")
 	sr_ranger["skills"] = []
@@ -3088,7 +3088,7 @@ func _init() -> void:
 	check("rope" in Rules.usable_tools(sr_ber), "繩索專精狂戰未裝擒抱給基本效果")
 	check(Rules.usable_tools(sr_caster) == ["smoke_tool", "rope"], "煙霧／繩索非專精裝備給工具行動")
 	# 煙霧可選中心：射程1-3、十字須有敵人；城牆擋中心直線、土牆不擋；牆格／射程外不可選
-	var sr_e1 := {"name": "敵1", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 3), "hp": 30, "max_hp": 30, "mp": 10, "max_mp": 10, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var sr_e1 := {"name": "敵1", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 3), "hp": 300, "max_hp": 300, "mp": 100, "max_mp": 100, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var sr_e2 := sr_e1.duplicate(); sr_e2["name"] = "敵2"; sr_e2["pos"] = Vector2i(5, 3)
 	var sr_hidden := sr_e1.duplicate(); sr_hidden["name"] = "隱匿敵"; sr_hidden["pos"] = Vector2i(4, 2); sr_hidden["hidden"] = true; sr_hidden["hidden_anywhere"] = true
 	var sr_ally := sr_caster.duplicate(); sr_ally["name"] = "隊友"; sr_ally["pos"] = Vector2i(4, 4); sr_ally["items"] = []
@@ -3100,13 +3100,13 @@ func _init() -> void:
 	# 煙霧結算：十字敵人（含隱匿）攻擊-2持續2回合、隊友不受影響、不扣MP、傷害下降
 	sr_e1["covered_by"] = sr_e2; sr_e1["shield_turns"] = 2
 	var sr_res := Rules.apply_tool(sr_map, sr_caster, sr_units, "smoke_tool", Vector2i(4, 3), {}, {}, {})
-	check(not sr_res["effects"].is_empty() and sr_caster["mp"] == 10 and Rules.atk_down_amount(sr_e1) == 2 and int(sr_e1["atk_down_turns"]) == 2 and Rules.atk_down_amount(sr_e2) == 2 and Rules.atk_down_amount(sr_hidden) == 2, "煙霧十字敵人攻擊-2持續2回合（掩護／護盾不擋、隱匿波及）、不扣MP")
-	check(Rules.atk_down_amount(sr_ally) == 0 and Rules.damage(sr_map, sr_e1, sr_caster) == 4, "煙霧隊友十字內不受影響、敵人傷害下降（11-2-5=4）")
+	check(not sr_res["effects"].is_empty() and sr_caster["mp"] == 100 and Rules.atk_down_amount(sr_e1) == 20 and int(sr_e1["atk_down_turns"]) == 2 and Rules.atk_down_amount(sr_e2) == 20 and Rules.atk_down_amount(sr_hidden) == 20, "煙霧十字敵人攻擊-2持續2回合（掩護／護盾不擋、隱匿波及）、不扣MP")
+	check(Rules.atk_down_amount(sr_ally) == 0 and Rules.damage(sr_map, sr_e1, sr_caster) == 40, "煙霧隊友十字內不受影響、敵人傷害下降（11-2-5=4）")
 	# 已有較強弱化不被蓋弱；詛咒符不加持續（工具非技能）；不合法中心不生效
-	Rules.apply_atk_down(sr_e2, 3, 2)
+	Rules.apply_atk_down(sr_e2, 30, 2)
 	sr_caster["items"] = ["smoke_tool", "rope", "curse_talisman"]
 	Rules.apply_tool(sr_map, sr_caster, sr_units, "smoke_tool", Vector2i(4, 3), {}, {}, {})
-	check(Rules.atk_down_amount(sr_e2) == 3 and int(sr_e1["atk_down_turns"]) == 2, "煙霧不蓋弱既有弱化-3、詛咒符不加持續")
+	check(Rules.atk_down_amount(sr_e2) == 30 and int(sr_e1["atk_down_turns"]) == 2, "煙霧不蓋弱既有弱化-3、詛咒符不加持續")
 	check(Rules.apply_tool(sr_map, sr_caster, sr_units, "smoke_tool", Vector2i(2, 0), {}, {}, {})["effects"].is_empty(), "煙霧十字無敵人中心不合法、不生效")
 	sr_caster["items"] = ["smoke_tool", "rope"]
 	# 繩索可選目標：射程2-4、貼身／射程外／不動如山／隱匿不可選；城牆擋直線
@@ -3122,7 +3122,7 @@ func _init() -> void:
 	check(rp_foe not in Rules.tool_targets(sr_map, sr_caster, "rope", rp_units, {Vector2i(4, 3): {"team": "enemy", "turns": 2, "kind": "city"}}, {}), "繩索城牆擋直線不可選")
 	# 繩索結算：拉近2格、不扣MP、無傷害；距離2只拉1格停在相鄰
 	var rp_res := Rules.apply_tool(sr_map, sr_caster, rp_units, "rope", Vector2i(6, 3), {}, {}, {})
-	check(not rp_res["effects"].is_empty() and rp_foe["pos"] == Vector2i(4, 3) and rp_foe["hp"] == 30 and sr_caster["mp"] == 10, "繩索拉近2格、無傷害、不扣MP")
+	check(not rp_res["effects"].is_empty() and rp_foe["pos"] == Vector2i(4, 3) and rp_foe["hp"] == 300 and sr_caster["mp"] == 100, "繩索拉近2格、無傷害、不扣MP")
 	var rp_near := sr_e1.duplicate(); rp_near["pos"] = Vector2i(4, 3)
 	Rules.apply_tool(sr_map, sr_caster, [sr_caster, rp_near], "rope", Vector2i(4, 3), {}, {}, {})
 	check(rp_near["pos"] == Vector2i(3, 3), "繩索距離2只拉1格、停在相鄰不進施放者格")
@@ -3139,15 +3139,15 @@ func _init() -> void:
 	check(rp_walled not in Rules.tool_targets(sr_map, sr_caster, "rope", [sr_caster, rp_walled], {Vector2i(5, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}, {}), "繩索落點被土牆全擋不可選")
 	# 落點踩陷阱／站入聖光領域照常結算
 	var rp_trap_foe := sr_e1.duplicate(); rp_trap_foe["pos"] = Vector2i(6, 3); rp_trap_foe["covered_by"] = null; rp_trap_foe["shield_turns"] = 0
-	var rp_traps := {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "tool", "damage": 12, "slow": 2, "slow_turns": 1}}
+	var rp_traps := {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "tool", "damage": 120, "slow": 2, "slow_turns": 1}}
 	Rules.apply_tool(sr_map, sr_caster, [sr_caster, rp_trap_foe], "rope", Vector2i(6, 3), {}, {}, rp_traps)
-	check(rp_trap_foe["pos"] == Vector2i(4, 3) and rp_trap_foe["hp"] == 23 and Rules.slow_amount(rp_trap_foe) == 2 and rp_traps.is_empty(), "繩索拉上工具陷阱照常觸發（12-防5=7傷＋緩速）")
-	var rp_holy_foe := sr_e1.duplicate(); rp_holy_foe["pos"] = Vector2i(6, 3); rp_holy_foe["hp"] = 20
-	var rp_holy := {Vector2i(4, 3): {"enemy": {"turns": 2, "heal": 6}}}
+	check(rp_trap_foe["pos"] == Vector2i(4, 3) and rp_trap_foe["hp"] == 230 and Rules.slow_amount(rp_trap_foe) == 2 and rp_traps.is_empty(), "繩索拉上工具陷阱照常觸發（12-防5=7傷＋緩速）")
+	var rp_holy_foe := sr_e1.duplicate(); rp_holy_foe["pos"] = Vector2i(6, 3); rp_holy_foe["hp"] = 200
+	var rp_holy := {Vector2i(4, 3): {"enemy": {"turns": 2, "heal": 60}}}
 	Rules.apply_tool(sr_map, sr_caster, [sr_caster, rp_holy_foe], "rope", Vector2i(6, 3), {}, {}, {}, {}, {}, rp_holy)
-	check(rp_holy_foe["pos"] == Vector2i(4, 3) and rp_holy_foe["hp"] == 26, "繩索拉入聖光領域照常回復")
+	check(rp_holy_foe["pos"] == Vector2i(4, 3) and rp_holy_foe["hp"] == 260, "繩索拉入聖光領域照常回復")
 	# 敵AI：煙霧十字≥2且打不到人時放、打得到人滿血不放；繩索拉遠攻敵人進距離2、近戰不拉
-	var sr_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(5, 3), "hp": 26, "max_hp": 26, "mp": 20, "max_mp": 20, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["smoke_tool"]}
+	var sr_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(5, 3), "hp": 260, "max_hp": 260, "mp": 200, "max_mp": 200, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["smoke_tool"]}
 	var sr_prey1 := sr_caster.duplicate(); sr_prey1["pos"] = Vector2i(3, 3); sr_prey1["items"] = []
 	var sr_prey2 := sr_caster.duplicate(); sr_prey2["pos"] = Vector2i(3, 4); sr_prey2["items"] = []
 	var sr_decide := Rules.enemy_tool_decide(sr_map, sr_ai, [sr_ai, sr_prey1, sr_prey2], {}, {}, {})
@@ -3171,7 +3171,7 @@ func _init() -> void:
 		"..........",
 		"..........",
 	]
-	var fo_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 26, "max_hp": 26, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["fire_oil", "freeze_device"]}
+	var fo_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 260, "max_hp": 260, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["fire_oil", "freeze_device"]}
 	check(Rules.usable_tools(fo_caster) == ["fire_oil", "freeze_device"], "火油瓶／冰凍裝置非專精裝備給工具行動")
 	var fo_mage := fo_caster.duplicate(); fo_mage["job"] = "元素法師"; fo_mage["skills"] = ["fire_spark"]
 	check(Rules.usable_tools(fo_mage) == ["freeze_device"], "法師已裝火花不另開火油瓶、未裝冰系仍可用冰凍裝置")
@@ -3185,7 +3185,7 @@ func _init() -> void:
 	check(Rules.can_use_tool(fo_caster, "fire_oil") and Rules.can_use_tool(fo_caster, "freeze_device"), "火油瓶／冰凍裝置封魔不擋（工具非技能）")
 	fo_caster["silence_turns"] = 0
 	# 火油瓶可選格：射程1-2草地／森林（空地／敵人格），隊友格／平地／自身格不可選
-	var fo_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(2, 2), "hp": 30, "max_hp": 30, "mp": 10, "max_mp": 10, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var fo_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(2, 2), "hp": 300, "max_hp": 300, "mp": 100, "max_mp": 100, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var fo_ally := fo_caster.duplicate(); fo_ally["name"] = "隊友"; fo_ally["pos"] = Vector2i(2, 4); fo_ally["items"] = []
 	var fo_tiles := Rules.tool_tiles(fo_map, fo_caster, "fire_oil", [fo_caster, fo_foe, fo_ally], {}, {}, {})
 	check(Vector2i(2, 2) in fo_tiles and Vector2i(1, 2) in fo_tiles and Vector2i(3, 4) in fo_tiles, "火油瓶可選敵人站的草地／空草地／空森林（射程1-2）")
@@ -3200,7 +3200,7 @@ func _init() -> void:
 	# 火油瓶結算：點燃敵人腳下草地3回合、無立即傷害、不扣MP；重複點燃疊加
 	var fo_burning := {}
 	var fo_res := Rules.apply_tool(fo_map, fo_caster, [fo_caster, fo_foe], "fire_oil", Vector2i(2, 2), {}, {}, {}, {}, {}, {}, fo_burning)
-	check(int(fo_res["burning"][Vector2i(2, 2)]["turns"]) == 3 and int(fo_res["burning"][Vector2i(2, 2)]["stacks"]) == 1 and fo_foe["hp"] == 30 and fo_caster["mp"] == 10 and fo_burning.is_empty(), "火油瓶點燃草地3回合、無立即傷害、不扣MP（回傳新burning）")
+	check(int(fo_res["burning"][Vector2i(2, 2)]["turns"]) == 3 and int(fo_res["burning"][Vector2i(2, 2)]["stacks"]) == 1 and fo_foe["hp"] == 300 and fo_caster["mp"] == 100 and fo_burning.is_empty(), "火油瓶點燃草地3回合、無立即傷害、不扣MP（回傳新burning）")
 	fo_res = Rules.apply_tool(fo_map, fo_caster, [fo_caster, fo_foe], "fire_oil", Vector2i(2, 2), {}, {}, {}, {}, {}, {}, fo_res["burning"])
 	check(int(fo_res["burning"][Vector2i(2, 2)]["stacks"]) == 2, "火油瓶草地重複點燃疊加層數")
 	fo_res = Rules.apply_tool(fo_map, fo_caster, [fo_caster], "fire_oil", Vector2i(3, 4), {}, {}, {}, {}, {}, {}, {})
@@ -3238,7 +3238,7 @@ func _init() -> void:
 	Rules.tick_frozen(fz_tick)
 	check(fz_tick.is_empty(), "凍結地面持續歸零融化（tick_frozen）")
 	# 敵AI：火油瓶打不到人點燃敵人腳下草地、打得到人不放、敵人站平地不放
-	var fo_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(2, 4), "hp": 26, "max_hp": 26, "mp": 20, "max_mp": 20, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["fire_oil"]}
+	var fo_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(2, 4), "hp": 260, "max_hp": 260, "mp": 200, "max_mp": 200, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["fire_oil"]}
 	var fo_prey := fo_caster.duplicate(); fo_prey["pos"] = Vector2i(2, 2); fo_prey["items"] = []
 	var fo_decide := Rules.enemy_tool_decide(fo_map, fo_ai, [fo_ai, fo_prey], {}, {}, {})
 	check(String(fo_decide.get("tool", "")) == "fire_oil" and fo_decide.get("target_pos", Vector2i.ZERO) == Vector2i(2, 2), "敵AI火油瓶打不到人點燃敵人腳下草地")
@@ -3260,7 +3260,7 @@ func _init() -> void:
 
 	# 治療圖騰基本效果：專精分工（治療師已裝範圍治療／聖光領域不另開、未裝給基本）
 	var ht_map := [".........", ".........", ".....W.R.", ".........", "........."]
-	var ht_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(4, 2), "hp": 20, "max_hp": 26, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["heal_totem"]}
+	var ht_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(4, 2), "hp": 200, "max_hp": 260, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["heal_totem"]}
 	var ht_healer := ht_caster.duplicate(); ht_healer["job"] = "治療師"; ht_healer["skills"] = ["cross_heal"]
 	check(Rules.usable_tools(ht_healer).is_empty(), "治療圖騰治療師已裝範圍治療不另開工具行動")
 	ht_healer["skills"] = ["holy_field"]
@@ -3271,29 +3271,29 @@ func _init() -> void:
 	ht_healer["skills"] = ["cross_heal"]
 	check(Rules.apply_tool(ht_map, ht_healer, [ht_healer], "heal_totem", Vector2i(3, 2), {}, {}, {}).get("effects", [1]).is_empty(), "治療圖騰專精已裝技能直接呼叫也被擋")
 	# 可放格：相鄰空格；水域／岩石／單位／牆／2格外不可放
-	var ht_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 1), "hp": 10, "max_hp": 30, "mp": 10, "max_mp": 10, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var ht_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 1), "hp": 100, "max_hp": 300, "mp": 100, "max_mp": 100, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var ht_tiles := Rules.tool_tiles(ht_map, ht_caster, "heal_totem", [ht_caster, ht_foe], {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "earth"}}, {}, {})
 	check(Vector2i(3, 2) in ht_tiles and Vector2i(5, 2) not in ht_tiles and Vector2i(4, 1) not in ht_tiles and Vector2i(4, 3) not in ht_tiles and Vector2i(2, 2) not in ht_tiles, "治療圖騰可放格：相鄰空格，水域／單位／牆／2格外不可放")
 	var ht_rock := ht_caster.duplicate(); ht_rock["pos"] = Vector2i(6, 2)
 	check(Vector2i(7, 2) not in Rules.tool_tiles(ht_map, ht_rock, "heal_totem", [ht_rock], {}, {}, {}), "治療圖騰岩石格不可放")
 	# 放置當下回復：3×3內友軍+5（含斜角與施放者）、範圍外／敵人／倒地不回復、不超上限、不扣MP
-	var ht_ally := ht_caster.duplicate(); ht_ally["name"] = "隊友"; ht_ally["pos"] = Vector2i(2, 1); ht_ally["hp"] = 10; ht_ally["items"] = []
-	var ht_far := ht_caster.duplicate(); ht_far["name"] = "遠隊友"; ht_far["pos"] = Vector2i(1, 2); ht_far["hp"] = 10; ht_far["items"] = []
-	var ht_full := ht_caster.duplicate(); ht_full["name"] = "滿血"; ht_full["pos"] = Vector2i(3, 3); ht_full["hp"] = 24; ht_full["items"] = []
+	var ht_ally := ht_caster.duplicate(); ht_ally["name"] = "隊友"; ht_ally["pos"] = Vector2i(2, 1); ht_ally["hp"] = 100; ht_ally["items"] = []
+	var ht_far := ht_caster.duplicate(); ht_far["name"] = "遠隊友"; ht_far["pos"] = Vector2i(1, 2); ht_far["hp"] = 100; ht_far["items"] = []
+	var ht_full := ht_caster.duplicate(); ht_full["name"] = "滿血"; ht_full["pos"] = Vector2i(3, 3); ht_full["hp"] = 240; ht_full["items"] = []
 	var ht_walls := {}
 	var ht_res := Rules.apply_tool(ht_map, ht_caster, [ht_caster, ht_ally, ht_far, ht_full, ht_foe], "heal_totem", Vector2i(3, 2), ht_walls, {}, {})
-	check(String(ht_walls[Vector2i(3, 2)]["kind"]) == "totem" and int(ht_walls[Vector2i(3, 2)]["turns"]) == 3 and ht_caster["mp"] == 10, "治療圖騰放置成功、不扣MP、持續3回合")
-	check(ht_caster["hp"] == 25 and ht_ally["hp"] == 15 and ht_far["hp"] == 10 and ht_full["hp"] == 26 and ht_foe["hp"] == 10, "治療圖騰放置當下3×3友軍回復5（含斜角）、範圍外敵人不回復、不超上限")
+	check(String(ht_walls[Vector2i(3, 2)]["kind"]) == "totem" and int(ht_walls[Vector2i(3, 2)]["turns"]) == 3 and ht_caster["mp"] == 100, "治療圖騰放置成功、不扣MP、持續3回合")
+	check(ht_caster["hp"] == 250 and ht_ally["hp"] == 150 and ht_far["hp"] == 100 and ht_full["hp"] == 260 and ht_foe["hp"] == 100, "治療圖騰放置當下3×3友軍回復5（含斜角）、範圍外敵人不回復、不超上限")
 	check(Rules.apply_tool(ht_map, ht_caster, [ht_caster], "heal_totem", Vector2i(3, 2), ht_walls, {}, {}).get("effects", [1]).is_empty(), "治療圖騰已有圖騰格不可重複放置")
 	# 回合開始結算＋血怒減半＋多座重疊不疊加＋敵方圖騰只惠敵方
-	ht_caster["hp"] = 10; ht_ally["hp"] = 10; ht_ally["blood_rage_turns"] = 2
-	var ht_two := ht_walls.duplicate(true); ht_two[Vector2i(3, 1)] = {"team": "ally", "turns": 3, "kind": "totem", "heal": 5}
+	ht_caster["hp"] = 100; ht_ally["hp"] = 100; ht_ally["blood_rage_turns"] = 2
+	var ht_two := ht_walls.duplicate(true); ht_two[Vector2i(3, 1)] = {"team": "ally", "turns": 3, "kind": "totem", "heal": 50}
 	Rules.totem_heal_team([ht_caster, ht_ally, ht_foe], ht_two, "ally")
-	check(ht_caster["hp"] == 15 and ht_ally["hp"] == 13 and ht_foe["hp"] == 10, "治療圖騰回合開始回復5、多座重疊不疊加、血怒減半（+3）")
+	check(ht_caster["hp"] == 150 and ht_ally["hp"] == 125 and ht_foe["hp"] == 100, "治療圖騰回合開始回復5、多座重疊不疊加、血怒減半（+3）")
 	ht_ally["blood_rage_turns"] = 0
-	var ht_enemy_walls := {Vector2i(4, 2): {"team": "enemy", "turns": 3, "kind": "totem", "heal": 5}}
+	var ht_enemy_walls := {Vector2i(4, 2): {"team": "enemy", "turns": 3, "kind": "totem", "heal": 50}}
 	Rules.totem_heal_team([ht_caster, ht_foe], ht_enemy_walls, "enemy")
-	check(ht_foe["hp"] == 15 and ht_caster["hp"] == 15, "敵方治療圖騰只回復敵方")
+	check(ht_foe["hp"] == 150 and ht_caster["hp"] == 150, "敵方治療圖騰只回復敵方")
 	check(Rules.totem_heal_team([ht_caster], {}, "ally").is_empty(), "無圖騰不回復")
 	# 圖騰擋移動／位移落點、不擋直線射擊、無掩護；3回合到期
 	check(not Rules.move_range(ht_map, ht_caster, [ht_caster], ht_walls).has(Vector2i(3, 2)), "治療圖騰佔格阻擋移動")
@@ -3304,20 +3304,20 @@ func _init() -> void:
 	Rules.tick_walls(ht_walls)
 	check(ht_walls.is_empty(), "治療圖騰3回合到期消失")
 	# 敵AI：受惠≥2放、滿血不放、已有己方圖騰不重複、殘血單人也放
-	var ht_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 2), "hp": 15, "max_hp": 26, "mp": 10, "max_mp": 10, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["heal_totem"]}
-	var ht_ai_ally := ht_ai.duplicate(); ht_ai_ally["name"] = "敵隊友"; ht_ai_ally["pos"] = Vector2i(3, 3); ht_ai_ally["hp"] = 12; ht_ai_ally["items"] = []
+	var ht_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 2), "hp": 150, "max_hp": 260, "mp": 100, "max_mp": 100, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["heal_totem"]}
+	var ht_ai_ally := ht_ai.duplicate(); ht_ai_ally["name"] = "敵隊友"; ht_ai_ally["pos"] = Vector2i(3, 3); ht_ai_ally["hp"] = 120; ht_ai_ally["items"] = []
 	var ht_prey := ht_caster.duplicate(); ht_prey["pos"] = Vector2i(0, 2); ht_prey["items"] = []
 	var ht_decide := Rules.enemy_tool_decide(ht_map, ht_ai, [ht_ai, ht_ai_ally, ht_prey], {}, {}, {})
 	check(String(ht_decide.get("tool", "")) == "heal_totem", "敵AI治療圖騰受惠隊友≥2時放置")
 	check(Rules.enemy_tool_decide(ht_map, ht_ai, [ht_ai, ht_ai_ally, ht_prey], {Vector2i(3, 2): {"team": "enemy", "turns": 2, "kind": "totem"}}, {}, {}).is_empty(), "敵AI已有己方圖騰不重複放")
-	ht_ai["hp"] = 26; ht_ai_ally["hp"] = 26
+	ht_ai["hp"] = 260; ht_ai_ally["hp"] = 260
 	check(Rules.enemy_tool_decide(ht_map, ht_ai, [ht_ai, ht_ai_ally, ht_prey], {}, {}, {}).is_empty(), "敵AI治療圖騰全滿血不放")
-	ht_ai_ally["hp"] = 8
+	ht_ai_ally["hp"] = 80
 	check(String(Rules.enemy_tool_decide(ht_map, ht_ai, [ht_ai, ht_ai_ally, ht_prey], {}, {}, {}).get("tool", "")) == "heal_totem", "敵AI治療圖騰殘血隊友在範圍內放置")
 
 	# ---- 強化陷阱工具／鉤索基本效果（工具 9/10）----
 	var hh_map := ["...........", "...........", "...........", "...........", "...........", "...........", "..........."]
-	var hh_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 26, "max_hp": 26, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["heavy_trap_tool", "grapple_hook"]}
+	var hh_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 260, "max_hp": 260, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["heavy_trap_tool", "grapple_hook"]}
 	var hh_ranger := hh_caster.duplicate(); hh_ranger["job"] = "遊俠"; hh_ranger["skills"] = ["trap"]; hh_ranger["items"] = ["heavy_trap_tool"]
 	check(Rules.usable_tools(hh_ranger).is_empty(), "強化陷阱工具遊俠已裝陷阱不另開工具行動")
 	hh_ranger["skills"] = []
@@ -3332,26 +3332,26 @@ func _init() -> void:
 	hh_caster["silence_turns"] = 0
 	var hh_traps := {}
 	var hh_res := Rules.apply_tool(hh_map, hh_caster, [hh_caster], "heavy_trap_tool", Vector2i(3, 3), {}, {}, hh_traps)
-	check(not hh_res["effects"].is_empty() and hh_caster["mp"] == 10 and bool(hh_traps[Vector2i(3, 3)]["heavy"]) and int(hh_traps[Vector2i(3, 3)]["turns"]) == 2, "強化陷阱相鄰佈置2回合、不扣MP")
+	check(not hh_res["effects"].is_empty() and hh_caster["mp"] == 100 and bool(hh_traps[Vector2i(3, 3)]["heavy"]) and int(hh_traps[Vector2i(3, 3)]["turns"]) == 2, "強化陷阱相鄰佈置2回合、不扣MP")
 	check(Rules.apply_tool(hh_map, hh_caster, [hh_caster], "heavy_trap_tool", Vector2i(3, 3), {}, {}, hh_traps)["effects"].is_empty(), "強化陷阱已有陷阱格不可重複放置")
 	check(Rules.apply_tool(hh_map, hh_caster, [hh_caster], "heavy_trap_tool", Vector2i(4, 3), {}, {}, hh_traps)["effects"].is_empty(), "強化陷阱放2格外不合法、不生效")
 	hh_ranger["skills"] = ["trap"]
 	check(Rules.apply_tool(hh_map, hh_ranger, [hh_ranger], "heavy_trap_tool", Vector2i(3, 3), {}, {}, {}).get("effects", [1]).is_empty(), "強化陷阱專精已裝技能直接呼叫也被擋")
-	var hh_victim := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(3, 3), "hp": 30, "max_hp": 30, "mp": 10, "max_mp": 10, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var hh_victim := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(3, 3), "hp": 300, "max_hp": 300, "mp": 100, "max_mp": 100, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	Rules.check_trap(hh_map, hh_victim, hh_traps)
-	check(hh_victim["hp"] == 15 and int(hh_victim["rooted_turns"]) == 1 and Rules.slow_amount(hh_victim) == 0 and hh_traps.is_empty(), "強化陷阱踩上20-防5=15傷＋定身1回合（非緩速）")
+	check(hh_victim["hp"] == 150 and int(hh_victim["rooted_turns"]) == 1 and Rules.slow_amount(hh_victim) == 0 and hh_traps.is_empty(), "強化陷阱踩上20-防5=15傷＋定身1回合（非緩速）")
 	Rules.clear_root_fresh([hh_victim], "enemy")
 	check(Rules.is_rooted(hh_victim) and Rules.move_range(hh_map, hh_victim, [hh_victim]).size() == 1, "強化陷阱定身下回合移動歸零")
-	var hh_shield := hh_victim.duplicate(); hh_shield["hp"] = 30; hh_shield["rooted_turns"] = 0; hh_shield["rooted_fresh"] = false; hh_shield["shield_turns"] = 2
-	var hh_shield_traps := {Vector2i(3, 3): {"team": "ally", "turns": 2, "kind": "tool", "heavy": true, "damage": 20, "root_turns": 1}}
+	var hh_shield := hh_victim.duplicate(); hh_shield["hp"] = 300; hh_shield["rooted_turns"] = 0; hh_shield["rooted_fresh"] = false; hh_shield["shield_turns"] = 2
+	var hh_shield_traps := {Vector2i(3, 3): {"team": "ally", "turns": 2, "kind": "tool", "heavy": true, "damage": 200, "root_turns": 1}}
 	Rules.check_trap(hh_map, hh_shield, hh_shield_traps)
-	check(hh_shield["hp"] == 30 and int(hh_shield["shield_turns"]) == 0 and int(hh_shield["rooted_turns"]) == 1, "強化陷阱護盾吸收傷害、定身照常")
-	var hh_own := {Vector2i(3, 3): {"team": "ally", "turns": 2, "kind": "tool", "heavy": true, "damage": 20, "root_turns": 1}}
+	check(hh_shield["hp"] == 300 and int(hh_shield["shield_turns"]) == 0 and int(hh_shield["rooted_turns"]) == 1, "強化陷阱護盾吸收傷害、定身照常")
+	var hh_own := {Vector2i(3, 3): {"team": "ally", "turns": 2, "kind": "tool", "heavy": true, "damage": 200, "root_turns": 1}}
 	check(Rules.check_trap(hh_map, hh_caster, hh_own).is_empty() and hh_own.size() == 1, "強化陷阱己方踩不觸發不消耗")
 	Rules.tick_traps(hh_own); Rules.tick_traps(hh_own)
 	check(hh_own.is_empty(), "強化陷阱2回合到期消失")
 	# 鉤索可選目標：射程2-5，貼身／射程外／不動如山／隱匿不可選；城牆擋直線
-	var hk_foe := hh_victim.duplicate(); hk_foe["pos"] = Vector2i(7, 3); hk_foe["hp"] = 30; hk_foe["rooted_turns"] = 0; hk_foe["rooted_fresh"] = false
+	var hk_foe := hh_victim.duplicate(); hk_foe["pos"] = Vector2i(7, 3); hk_foe["hp"] = 300; hk_foe["rooted_turns"] = 0; hk_foe["rooted_fresh"] = false
 	var hk_adj := hh_victim.duplicate(); hk_adj["pos"] = Vector2i(3, 3); hk_adj["rooted_turns"] = 0
 	var hk_far := hh_victim.duplicate(); hk_far["pos"] = Vector2i(8, 3); hk_far["rooted_turns"] = 0
 	var hk_imm := hh_victim.duplicate(); hk_imm["pos"] = Vector2i(2, 6); hk_imm["rooted_turns"] = 0; hk_imm["immovable_turns"] = 2
@@ -3363,7 +3363,7 @@ func _init() -> void:
 	check(hk_foe not in Rules.tool_targets(hh_map, hh_caster, "grapple_hook", hk_units, {Vector2i(5, 3): {"team": "enemy", "turns": 2, "kind": "city"}}, {}), "鉤索城牆擋直線不可選")
 	check(hk_foe in Rules.tool_targets(hh_map, hh_caster, "grapple_hook", hk_units, {Vector2i(5, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}, {}), "鉤索土牆不擋直線（落點避開牆格）")
 	var hk_res := Rules.apply_tool(hh_map, hh_caster, hk_units, "grapple_hook", Vector2i(7, 3), {}, {}, {})
-	check(not hk_res["effects"].is_empty() and hk_foe["pos"] == Vector2i(4, 3) and hk_foe["hp"] == 30 and hh_caster["mp"] == 10, "鉤索拉近3格、無傷害、不扣MP")
+	check(not hk_res["effects"].is_empty() and hk_foe["pos"] == Vector2i(4, 3) and hk_foe["hp"] == 300 and hh_caster["mp"] == 100, "鉤索拉近3格、無傷害、不扣MP")
 	var hk_near := hh_victim.duplicate(); hk_near["pos"] = Vector2i(4, 3); hk_near["rooted_turns"] = 0
 	Rules.apply_tool(hh_map, hh_caster, [hh_caster, hk_near], "grapple_hook", Vector2i(4, 3), {}, {}, {})
 	check(hk_near["pos"] == Vector2i(3, 3), "鉤索距離2只拉1格、停在相鄰不進施放者格")
@@ -3373,18 +3373,18 @@ func _init() -> void:
 	var hk_blocked := hh_victim.duplicate(); hk_blocked["pos"] = Vector2i(7, 3); hk_blocked["rooted_turns"] = 0
 	Rules.apply_tool(hh_map, hh_caster, [hh_caster, hk_blocked, hk_blocker], "grapple_hook", Vector2i(7, 3), {}, {}, {})
 	check(hk_blocked["pos"] == Vector2i(6, 3), "鉤索拉近被單位擋住停在前一格")
-	var hk_trap_foe := hh_victim.duplicate(); hk_trap_foe["pos"] = Vector2i(7, 3); hk_trap_foe["hp"] = 30; hk_trap_foe["rooted_turns"] = 0
-	var hk_traps := {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "tool", "heavy": true, "damage": 20, "root_turns": 1}}
+	var hk_trap_foe := hh_victim.duplicate(); hk_trap_foe["pos"] = Vector2i(7, 3); hk_trap_foe["hp"] = 300; hk_trap_foe["rooted_turns"] = 0
+	var hk_traps := {Vector2i(4, 3): {"team": "ally", "turns": 2, "kind": "tool", "heavy": true, "damage": 200, "root_turns": 1}}
 	Rules.apply_tool(hh_map, hh_caster, [hh_caster, hk_trap_foe], "grapple_hook", Vector2i(7, 3), {}, {}, hk_traps)
-	check(hk_trap_foe["pos"] == Vector2i(4, 3) and hk_trap_foe["hp"] == 15 and int(hk_trap_foe["rooted_turns"]) == 1 and hk_traps.is_empty(), "鉤索拉上強化陷阱照常觸發")
-	var hk_holy_foe := hh_victim.duplicate(); hk_holy_foe["pos"] = Vector2i(7, 3); hk_holy_foe["hp"] = 20; hk_holy_foe["rooted_turns"] = 0
-	var hk_holy := {Vector2i(4, 3): {"enemy": {"turns": 2, "heal": 6}}}
+	check(hk_trap_foe["pos"] == Vector2i(4, 3) and hk_trap_foe["hp"] == 150 and int(hk_trap_foe["rooted_turns"]) == 1 and hk_traps.is_empty(), "鉤索拉上強化陷阱照常觸發")
+	var hk_holy_foe := hh_victim.duplicate(); hk_holy_foe["pos"] = Vector2i(7, 3); hk_holy_foe["hp"] = 200; hk_holy_foe["rooted_turns"] = 0
+	var hk_holy := {Vector2i(4, 3): {"enemy": {"turns": 2, "heal": 60}}}
 	Rules.apply_tool(hh_map, hh_caster, [hh_caster, hk_holy_foe], "grapple_hook", Vector2i(7, 3), {}, {}, {}, {}, {}, hk_holy)
-	check(hk_holy_foe["pos"] == Vector2i(4, 3) and hk_holy_foe["hp"] == 26, "鉤索拉入聖光領域照常回復")
+	check(hk_holy_foe["pos"] == Vector2i(4, 3) and hk_holy_foe["hp"] == 260, "鉤索拉入聖光領域照常回復")
 	hh_ber["skills"] = ["grapple_throw"]
 	check(Rules.apply_tool(hh_map, hh_ber, [hh_ber, hk_near], "grapple_hook", Vector2i(3, 3), {}, {}, {}).get("effects", [1]).is_empty(), "鉤索專精已裝技能直接呼叫也被擋")
 	# 敵AI：兩種陷阱工具優先強化版；鉤索拉距離5遠攻敵人進距離2、近戰不拉
-	var hh_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(6, 3), "hp": 26, "max_hp": 26, "mp": 20, "max_mp": 20, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["trap_tool", "heavy_trap_tool"]}
+	var hh_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(6, 3), "hp": 260, "max_hp": 260, "mp": 200, "max_mp": 200, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["trap_tool", "heavy_trap_tool"]}
 	var hh_prey := hh_caster.duplicate(); hh_prey["pos"] = Vector2i(2, 3); hh_prey["items"] = []
 	var hh_decide := Rules.enemy_tool_decide(hh_map, hh_ai, [hh_ai, hh_prey], {}, {}, {})
 	check(String(hh_decide.get("tool", "")) == "heavy_trap_tool" and hh_decide.get("target_pos", Vector2i.ZERO) == Vector2i(5, 3), "敵AI陷阱工具優先用強化版朝敵方向放")
@@ -3400,7 +3400,7 @@ func _init() -> void:
 
 	# ---- 濃霧裝置基本效果（工具 10/10）----
 	var df_map := ["...........", "...........", "...........", "...........", "...........", "...........", "..........."]
-	var df_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 26, "max_hp": 26, "mp": 10, "max_mp": 30, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["dense_fog_device"]}
+	var df_caster := {"name": "劍士", "team": "ally", "job": "劍士", "pos": Vector2i(2, 3), "hp": 260, "max_hp": 260, "mp": 100, "max_mp": 300, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["dense_fog_device"]}
 	var df_ranger := df_caster.duplicate(); df_ranger["job"] = "遊俠"; df_ranger["skills"] = ["forest_hide"]
 	check(Rules.usable_tools(df_ranger).is_empty(), "濃霧裝置遊俠已裝林間隱匿不另開工具行動")
 	df_ranger["skills"] = []
@@ -3410,7 +3410,7 @@ func _init() -> void:
 	check(Rules.can_use_tool(df_caster, "dense_fog_device"), "封魔中可用濃霧裝置")
 	df_caster["silence_turns"] = 0
 	var df_ally := df_caster.duplicate(); df_ally["name"] = "隊友"; df_ally["pos"] = Vector2i(3, 3); df_ally["items"] = []
-	var df_foe := {"name": "敵弓手", "team": "enemy", "job": "弓手", "pos": Vector2i(6, 3), "hp": 20, "max_hp": 20, "mp": 10, "max_mp": 10, "atk": 11, "def": 3, "move": 4, "min_range": 2, "max_range": 3, "healer": false, "skills": [], "items": []}
+	var df_foe := {"name": "敵弓手", "team": "enemy", "job": "弓手", "pos": Vector2i(6, 3), "hp": 200, "max_hp": 200, "mp": 100, "max_mp": 100, "atk": 110, "def": 30, "move": 4, "min_range": 2, "max_range": 3, "healer": false, "skills": [], "items": []}
 	var df_ally2 := df_ally.duplicate(); df_ally2["name"] = "隊友2"; df_ally2["pos"] = Vector2i(4, 3)
 	var df_units := [df_caster, df_ally, df_ally2, df_foe]
 	var df_tiles := Rules.tool_tiles(df_map, df_caster, "dense_fog_device", df_units, {}, {}, {})
@@ -3421,7 +3421,7 @@ func _init() -> void:
 	check(Vector2i(5, 3) in Rules.tool_tiles(df_map, df_caster, "dense_fog_device", df_units, {Vector2i(4, 3): {"team": "enemy", "turns": 2, "kind": "earth"}}, {}, {}), "濃霧土牆不擋中心直線")
 	var df_fog := {}
 	var df_res := Rules.apply_tool(df_map, df_caster, df_units, "dense_fog_device", Vector2i(2, 3), {}, {}, {}, {}, {}, {}, {}, df_fog)
-	check(not df_res["effects"].is_empty() and df_caster["mp"] == 10 and df_fog.size() == 5 and Rules.fog_turns_at(df_fog, Vector2i(3, 3)) == 2 and Rules.in_dense_fog(df_caster, df_fog) and Rules.in_dense_fog(df_ally, df_fog) and not Rules.in_dense_fog(df_foe, df_fog), "濃霧十字5格持續2回合、不扣MP、十字內我方受保護")
+	check(not df_res["effects"].is_empty() and df_caster["mp"] == 100 and df_fog.size() == 5 and Rules.fog_turns_at(df_fog, Vector2i(3, 3)) == 2 and Rules.in_dense_fog(df_caster, df_fog) and Rules.in_dense_fog(df_ally, df_fog) and not Rules.in_dense_fog(df_foe, df_fog), "濃霧十字5格持續2回合、不扣MP、十字內我方受保護")
 	check(Rules.apply_tool(df_map, df_caster, df_units, "dense_fog_device", Vector2i(2, 0), {}, {}, {}, {}, {}, {}, {}, df_fog)["effects"].is_empty(), "濃霧十字無我方不合法、不生效")
 	df_ranger["skills"] = ["forest_hide"]
 	check(Rules.apply_tool(df_map, df_ranger, [df_ranger], "dense_fog_device", Vector2i(2, 3), {}, {}, {}, {}, {}, {}, {}, {}).get("effects", [1]).is_empty(), "濃霧專精已裝技能直接呼叫也被擋")
@@ -3467,7 +3467,7 @@ func _init() -> void:
 	var df_ai_melee := df_melee.duplicate(); df_ai_melee["move"] = 0
 	check(Rules.enemy_decide(df_map, df_ai_melee, [df_ai_melee, df_ally], {}, {}, {}, {}, {}, df_fog2)["target"] == df_ally, "敵AI近戰距離1照常攻擊霧內目標")
 	# 敵AI工具：遠程敵人接近且罩得住2名隊友才放；無遠程敵人不放；已在霧內不重放
-	var df_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(5, 3), "hp": 26, "max_hp": 26, "mp": 10, "max_mp": 10, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["dense_fog_device"]}
+	var df_ai := {"name": "敵劍士", "team": "enemy", "job": "劍士", "pos": Vector2i(5, 3), "hp": 260, "max_hp": 260, "mp": 100, "max_mp": 100, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": ["dense_fog_device"]}
 	var df_ai_ally := df_ai.duplicate(); df_ai_ally["name"] = "敵隊友"; df_ai_ally["pos"] = Vector2i(6, 3); df_ai_ally["items"] = []
 	var df_prey_archer := df_foe.duplicate(); df_prey_archer["team"] = "ally"; df_prey_archer["pos"] = Vector2i(2, 3)
 	check(String(Rules.enemy_tool_decide(df_map, df_ai, [df_ai, df_ai_ally, df_prey_archer], {}, {}, {}, {}).get("tool", "")) == "dense_fog_device", "敵AI濃霧遠程敵人接近且罩住2名隊友時施放")
@@ -3476,36 +3476,36 @@ func _init() -> void:
 	var df_ai_fog := {}
 	Rules.apply_dense_fog(df_map, df_ai, Vector2i(5, 3), df_ai_fog)
 	check(Rules.enemy_tool_decide(df_map, df_ai, [df_ai, df_ai_ally, df_prey_archer], {}, {}, {}, df_ai_fog).is_empty(), "敵AI濃霧隊友已在霧內不重放")
-	df_ai["hp"] = 8; df_ai_ally["pos"] = Vector2i(9, 3)
+	df_ai["hp"] = 80; df_ai_ally["pos"] = Vector2i(9, 3)
 	check(String(Rules.enemy_tool_decide(df_map, df_ai, [df_ai, df_ai_ally, df_prey_archer], {}, {}, {}, {}).get("tool", "")) == "dense_fog_device", "敵AI濃霧殘血罩自己也放")
 
 
 	# ---- 自 buff 四招（怒吼／側步／瞄準／疾走，不佔行動、每回合限一招）----
 	var sb_map := [".............", ".............", ".............", ".............", ".............", ".............", "............."]
-	var sb_hero := {"name": "狂戰", "team": "ally", "job": "狂戰", "pos": Vector2i(2, 3), "hp": 28, "max_hp": 28, "mp": 24, "max_mp": 24, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": ["roar", "sidestep", "aim", "sprint"], "items": []}
-	var sb_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(3, 3), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 11, "def": 5, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var sb_hero := {"name": "狂戰", "team": "ally", "job": "狂戰", "pos": Vector2i(2, 3), "hp": 280, "max_hp": 280, "mp": 240, "max_mp": 240, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": ["roar", "sidestep", "aim", "sprint"], "items": []}
+	var sb_foe := {"name": "敵", "team": "enemy", "job": "劍士", "pos": Vector2i(3, 3), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 110, "def": 50, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
 	var sb_units := [sb_hero, sb_foe]
 	check(Rules.skill_tiles(sb_map, sb_hero, "roar") == [sb_hero["pos"]] and sb_hero in Rules.skill_targets(sb_map, sb_hero, sb_units, "roar"), "自buff自身格可點、目標為自己")
-	check(Rules.apply_skill(sb_map, sb_hero, sb_foe, sb_units, "roar")["effects"].is_empty() and sb_hero["mp"] == 24, "自buff目標非自己不生效不扣MP")
+	check(Rules.apply_skill(sb_map, sb_hero, sb_foe, sb_units, "roar")["effects"].is_empty() and sb_hero["mp"] == 240, "自buff目標非自己不生效不扣MP")
 	var sb_base_atk := Rules.attack_total(sb_map, sb_hero)
 	var sb_base_def := Rules.defense_total(sb_map, sb_hero)
 	var sb_res := Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "roar", null, 0)
-	check(not sb_res["effects"].is_empty() and sb_hero["mp"] == 20 and Rules.attack_total(sb_map, sb_hero) == sb_base_atk + 4 and Rules.defense_total(sb_map, sb_hero) == sb_base_def - 3, "怒吼攻+4防-3、扣MP4")
-	check(Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "sprint", null, 0)["effects"].is_empty() and sb_hero["mp"] == 20, "本回合已用自buff不可再用（apply直接呼叫也擋）")
+	check(not sb_res["effects"].is_empty() and sb_hero["mp"] == 200 and Rules.attack_total(sb_map, sb_hero) == sb_base_atk + 40 and Rules.defense_total(sb_map, sb_hero) == sb_base_def - 30, "怒吼攻+4防-3、扣MP40")
+	check(Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "sprint", null, 0)["effects"].is_empty() and sb_hero["mp"] == 200, "本回合已用自buff不可再用（apply直接呼叫也擋）")
 	check(not Rules.can_use_skill(sb_hero, "aim"), "已用自buff選單不可再選")
 	# 鼓舞疊加取較強；破甲與怒吼防禦下降取較強
-	Rules.apply_buff(sb_hero, "atk", 3, 2)
-	check(Rules.attack_total(sb_map, sb_hero) == sb_base_atk + 4, "怒吼與鼓舞攻取較強不疊加")
-	Rules.apply_def_down(sb_hero, 4, 2)
-	check(Rules.defense_total(sb_map, sb_hero) == sb_base_def - 4, "怒吼防-3與破甲-4取較強不疊加")
+	Rules.apply_buff(sb_hero, "atk", 30, 2)
+	check(Rules.attack_total(sb_map, sb_hero) == sb_base_atk + 40, "怒吼與鼓舞攻取較強不疊加")
+	Rules.apply_def_down(sb_hero, 40, 2)
+	check(Rules.defense_total(sb_map, sb_hero) == sb_base_def - 40, "怒吼防-3與破甲-4取較強不疊加")
 	sb_hero["def_down_turns"] = 0; sb_hero["def_down_amount"] = 0
 	# 淨化不解怒吼代價、命運逆轉不計怒吼（獨立欄位）
 	sb_hero["slow"] = 2; sb_hero["slow_turns"] = 1
 	var sb_cleansed := Rules.cleanse_negative(sb_hero, 5)
-	check(bool(sb_hero["roar_active"]) and Rules.defense_total(sb_map, sb_hero) == sb_base_def - 3, "淨化不解除怒吼防禦下降代價")
-	check(not Rules.has_reversible_buff(sb_hero) or Rules.buff_amount(sb_hero, "atk") == 3, "命運逆轉只計數值增益不計怒吼")
+	check(bool(sb_hero["roar_active"]) and Rules.defense_total(sb_map, sb_hero) == sb_base_def - 30, "淨化不解除怒吼防禦下降代價")
+	check(not Rules.has_reversible_buff(sb_hero) or Rules.buff_amount(sb_hero, "atk") == 30, "命運逆轉只計數值增益不計怒吼")
 	Rules.apply_fate_reversal(sb_hero)
-	check(bool(sb_hero["roar_active"]) and Rules.attack_total(sb_map, sb_hero) == sb_base_atk + 1, "命運逆轉後怒吼仍生效（轉出的攻擊-3相抵）")
+	check(bool(sb_hero["roar_active"]) and Rules.attack_total(sb_map, sb_hero) == sb_base_atk + 10, "命運逆轉後怒吼仍生效（轉出的攻擊-3相抵）")
 	sb_hero["atk_down_turns"] = 0; sb_hero["atk_down_amount"] = 0; sb_hero["atk_up_turns"] = 0; sb_hero["atk_up_amount"] = 0
 	# 怒吼持續到下一個行動回合開始前：敵方回合結束不消失、我方回合開始重置
 	Rules.expire_self_buff_end_turn(sb_units, "ally")
@@ -3515,9 +3515,9 @@ func _init() -> void:
 	# 封魔／MP不足
 	sb_hero["silence_turns"] = 2
 	check(Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "roar", null, 0)["effects"].is_empty() and not Rules.can_use_skill(sb_hero, "roar"), "封魔不可用自buff")
-	sb_hero["silence_turns"] = 0; sb_hero["mp"] = 3
-	check(Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "roar", null, 0)["effects"].is_empty() and sb_hero["mp"] == 3, "MP不足不可用自buff不扣MP")
-	sb_hero["mp"] = 24
+	sb_hero["silence_turns"] = 0; sb_hero["mp"] = 30
+	check(Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "roar", null, 0)["effects"].is_empty() and sb_hero["mp"] == 30, "MP不足不可用自buff不扣MP")
+	sb_hero["mp"] = 240
 	# 疾走：移動範圍立即變大、與疾風取較強、定身優先、回合結束消失
 	sb_foe["pos"] = Vector2i(12, 0)
 	var sb_reach0 := Rules.move_range(sb_map, sb_hero, sb_units)
@@ -3535,8 +3535,8 @@ func _init() -> void:
 	Rules.reset_self_buff_turn(sb_units, "ally")
 	sb_foe["pos"] = Vector2i(3, 3)
 	# 瞄準：普攻射程+1、最小不變、消耗、反擊不消耗、回合結束消失
-	var sb_archer := {"name": "弓手", "team": "ally", "job": "弓手", "pos": Vector2i(2, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "skills": ["aim", "pin_arrow", "blast_arrow"], "items": []}
-	var sb_far := sb_foe.duplicate(); sb_far["pos"] = Vector2i(6, 3); sb_far["hp"] = 30
+	var sb_archer := {"name": "弓手", "team": "ally", "job": "弓手", "pos": Vector2i(2, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 5, "min_range": 2, "max_range": 3, "healer": false, "skills": ["aim", "pin_arrow", "blast_arrow"], "items": []}
+	var sb_far := sb_foe.duplicate(); sb_far["pos"] = Vector2i(6, 3); sb_far["hp"] = 300
 	var sb_close := sb_foe.duplicate(); sb_close["pos"] = Vector2i(3, 3)
 	check(sb_far not in Rules.action_targets(sb_archer, [sb_archer, sb_far]), "瞄準前射程3打不到距離4")
 	Rules.apply_skill(sb_map, sb_archer, sb_archer, [sb_archer, sb_far], "aim", null, 0)
@@ -3548,9 +3548,9 @@ func _init() -> void:
 	sb_archer["passives"] = ["passive_counter"]; sb_archer["pos"] = Vector2i(5, 3)
 	Rules.resolve_attack(sb_map, sb_far, sb_archer, 3, null, false)
 	check(Rules.aim_pending(sb_archer), "反擊不消耗瞄準")
-	sb_archer["passives"] = []; sb_archer["pos"] = Vector2i(2, 3); sb_archer["hp"] = 20
+	sb_archer["passives"] = []; sb_archer["pos"] = Vector2i(2, 3); sb_archer["hp"] = 200
 	Rules.resolve_attack(sb_map, sb_archer, sb_far, 5, null, false)
-	check(not Rules.aim_pending(sb_archer) and sb_far["hp"] < 30, "瞄準下一次主動攻擊消耗")
+	check(not Rules.aim_pending(sb_archer) and sb_far["hp"] < 300, "瞄準下一次主動攻擊消耗")
 	Rules.reset_self_buff_turn([sb_archer], "ally")
 	Rules.apply_skill(sb_map, sb_archer, sb_archer, [sb_archer, sb_far], "aim", null, 0)
 	Rules.expire_self_buff_end_turn([sb_archer], "ally")
@@ -3560,15 +3560,15 @@ func _init() -> void:
 	sb_archer["items"] = ["eagle_eye_lens"]
 	Rules.apply_skill(sb_map, sb_archer, sb_archer, [sb_archer, sb_far], "aim", null, 0)
 	check(Vector2i(7, 3) in Rules.skill_tiles(sb_map, sb_archer, "pin_arrow") and Vector2i(3, 3) in Rules.skill_tiles(sb_map, sb_archer, "pin_arrow"), "瞄準與鷹眼疊加（釘足箭1-5）")
-	sb_far["pos"] = Vector2i(5, 3); sb_far["hp"] = 30
+	sb_far["pos"] = Vector2i(5, 3); sb_far["hp"] = 300
 	Rules.apply_skill(sb_map, sb_archer, sb_far, [sb_archer, sb_far], "pin_arrow", null, 0)
-	check(not Rules.aim_pending(sb_archer) and sb_far["hp"] < 30, "瞄準單體傷害技能消耗")
+	check(not Rules.aim_pending(sb_archer) and sb_far["hp"] < 300, "瞄準單體傷害技能消耗")
 	sb_archer["items"] = []
 	# 側步：待發、攻擊後額外移動落點、沒攻擊消失
 	Rules.reset_self_buff_turn(sb_units, "ally")
-	sb_hero["mp"] = 24; sb_foe["hp"] = 30; sb_foe["pos"] = Vector2i(3, 3)
+	sb_hero["mp"] = 240; sb_foe["hp"] = 300; sb_foe["pos"] = Vector2i(3, 3)
 	var sb_ss := Rules.apply_skill(sb_map, sb_hero, sb_hero, sb_units, "sidestep", null, 0)
-	check(Rules.sidestep_pending(sb_hero) and sb_hero["mp"] == 18, "側步待發、扣MP6（65/10四捨五入）")
+	check(Rules.sidestep_pending(sb_hero) and sb_hero["mp"] == 175, "側步待發、扣MP60（65/10四捨五入）")
 	var sb_tiles := Rules.sidestep_tiles(sb_map, sb_hero, sb_units)
 	check(sb_tiles.has(Vector2i(0, 3)) and sb_tiles.has(sb_hero["pos"]) and not sb_tiles.has(Vector2i(3, 3)) and not sb_tiles.has(Vector2i(5, 3)), "側步額外移動2格落點（不可停敵人格）")
 	var sb_atk_res := Rules.apply_skill(sb_map, sb_hero, sb_foe, sb_units, "reckless_strike", null, 0)
@@ -3587,7 +3587,7 @@ func _init() -> void:
 	# 目錄對照
 	check(Data.IMPLEMENTED.get("狂戰_1", "") == "roar" and Data.IMPLEMENTED.get("劍士_2", "") == "sidestep" and Data.IMPLEMENTED.get("弓手_1", "") == "aim" and Data.IMPLEMENTED.get("遊俠_1", "") == "sprint", "自buff四招目錄已實作對照")
 	# 敵AI：怒吼搆得到才用、搆不到不用
-	var sb_ai := {"name": "敵狂戰", "team": "enemy", "job": "狂戰", "pos": Vector2i(8, 3), "hp": 28, "max_hp": 28, "mp": 24, "max_mp": 24, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": ["roar"], "items": []}
+	var sb_ai := {"name": "敵狂戰", "team": "enemy", "job": "狂戰", "pos": Vector2i(8, 3), "hp": 280, "max_hp": 280, "mp": 240, "max_mp": 240, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": ["roar"], "items": []}
 	var sb_prey := sb_hero.duplicate(); sb_prey["pos"] = Vector2i(3, 3); sb_prey["skills"] = []
 	check(String(Rules.enemy_self_buff_decide(sb_map, sb_ai, [sb_ai, sb_prey]).get("skill", "")) == "roar", "敵AI怒吼搆得到敵人時用")
 	sb_prey["pos"] = Vector2i(0, 3)
@@ -3600,7 +3600,7 @@ func _init() -> void:
 	sb_ai["move"] = 5; sb_prey["pos"] = Vector2i(6, 3)
 	check(Rules.enemy_self_buff_decide(sb_map, sb_ai, [sb_ai, sb_prey]).is_empty(), "敵AI疾走本來就搆得到不用")
 	# 敵AI瞄準：射程+1後搆得到才用
-	var sb_ai_archer := {"name": "敵弓手", "team": "enemy", "job": "弓手", "pos": Vector2i(8, 3), "hp": 20, "max_hp": 20, "mp": 24, "max_mp": 24, "atk": 10, "def": 3, "move": 2, "min_range": 2, "max_range": 3, "healer": false, "skills": ["aim"], "items": []}
+	var sb_ai_archer := {"name": "敵弓手", "team": "enemy", "job": "弓手", "pos": Vector2i(8, 3), "hp": 200, "max_hp": 200, "mp": 240, "max_mp": 240, "atk": 100, "def": 30, "move": 2, "min_range": 2, "max_range": 3, "healer": false, "skills": ["aim"], "items": []}
 	sb_prey["pos"] = Vector2i(2, 3)
 	check(String(Rules.enemy_self_buff_decide(sb_map, sb_ai_archer, [sb_ai_archer, sb_prey]).get("skill", "")) == "aim", "敵AI瞄準射程+1後搆得到才用")
 	sb_prey["pos"] = Vector2i(0, 3)
@@ -3620,17 +3620,17 @@ func _init() -> void:
 
 	# ---- 雷鏈（元素法師3）／混亂（詛咒師5）：最後2招，63/63 ----
 	var lc_map := [".............", ".............", ".....WW......", ".............", ".............", ".............", "............."]
-	var lc_mage := {"name": "法師", "team": "ally", "job": "元素法師", "pos": Vector2i(2, 3), "hp": 18, "max_hp": 18, "mp": 40, "max_mp": 40, "atk": 12, "def": 2, "move": 4, "min_range": 1, "max_range": 2, "healer": false, "skills": ["lightning_chain"], "items": []}
-	var lc_e1 := {"name": "敵甲", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 3), "hp": 30, "max_hp": 30, "mp": 20, "max_mp": 20, "atk": 11, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
-	var lc_e2 := lc_e1.duplicate(); lc_e2["name"] = "敵乙"; lc_e2["pos"] = Vector2i(5, 3); lc_e2["hp"] = 20
-	var lc_e3 := lc_e1.duplicate(); lc_e3["name"] = "敵丙"; lc_e3["pos"] = Vector2i(4, 2); lc_e3["hp"] = 10
-	var lc_ally := lc_mage.duplicate(); lc_ally["name"] = "隊友"; lc_ally["pos"] = Vector2i(4, 4); lc_ally["hp"] = 5; lc_ally["skills"] = []
+	var lc_mage := {"name": "法師", "team": "ally", "job": "元素法師", "pos": Vector2i(2, 3), "hp": 180, "max_hp": 180, "mp": 400, "max_mp": 400, "atk": 120, "def": 20, "move": 4, "min_range": 1, "max_range": 2, "healer": false, "skills": ["lightning_chain"], "items": []}
+	var lc_e1 := {"name": "敵甲", "team": "enemy", "job": "劍士", "pos": Vector2i(4, 3), "hp": 300, "max_hp": 300, "mp": 200, "max_mp": 200, "atk": 110, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": [], "items": []}
+	var lc_e2 := lc_e1.duplicate(); lc_e2["name"] = "敵乙"; lc_e2["pos"] = Vector2i(5, 3); lc_e2["hp"] = 200
+	var lc_e3 := lc_e1.duplicate(); lc_e3["name"] = "敵丙"; lc_e3["pos"] = Vector2i(4, 2); lc_e3["hp"] = 100
+	var lc_ally := lc_mage.duplicate(); lc_ally["name"] = "隊友"; lc_ally["pos"] = Vector2i(4, 4); lc_ally["hp"] = 50; lc_ally["skills"] = []
 	var lc_units := [lc_mage, lc_e1, lc_e2, lc_e3, lc_ally]
 	check(Data.IMPLEMENTED.get("元素法師_3", "") == "lightning_chain" and Data.IMPLEMENTED.get("詛咒師_5", "") == "confusion" and Data.IMPLEMENTED.size() == 63, "雷鏈／混亂目錄已實作對照（63/63）")
 	check(lc_e1 in Rules.skill_targets(lc_map, lc_mage, lc_units, "lightning_chain") and Vector2i(5, 3) in Rules.skill_tiles(lc_map, lc_mage, "lightning_chain") and Vector2i(6, 3) not in Rules.skill_tiles(lc_map, lc_mage, "lightning_chain"), "雷鏈射程1-3")
 	check(Rules.lightning_chain_target(lc_mage, lc_e1, lc_units) == lc_e3, "雷鏈跳躍相鄰敵人 HP 最低者（不跳隊友）")
 	var lc_base := Rules.damage(lc_map, lc_mage, lc_e1)
-	check(Rules.skill_damage(lc_map, lc_mage, lc_e1, "lightning_chain") == lc_base and Rules.skill_damage(lc_map, lc_mage, lc_e3, "lightning_chain", {}, {}, {}, {}, true) == maxi(1, Rules.damage(lc_map, lc_mage, lc_e3) - 3), "雷鏈主目標中傷害、跳躍低傷害")
+	check(Rules.skill_damage(lc_map, lc_mage, lc_e1, "lightning_chain") == lc_base and Rules.skill_damage(lc_map, lc_mage, lc_e3, "lightning_chain", {}, {}, {}, {}, true) == maxi(10, Rules.damage(lc_map, lc_mage, lc_e3) - 30), "雷鏈主目標中傷害、跳躍低傷害")
 	# 水面／冰面 +50%（各自判定）：敵甲站水面、敵丙站凍結格
 	lc_e1["pos"] = Vector2i(5, 2)
 	check(Rules.lightning_wet(lc_map, lc_e1) and Rules.skill_damage(lc_map, lc_mage, lc_e1, "lightning_chain") == maxi(1, int(round(float(Rules.damage(lc_map, lc_mage, lc_e1)) * 1.5))), "雷鏈水面目標傷害+50%")
@@ -3639,17 +3639,17 @@ func _init() -> void:
 	check(Rules.lightning_wet(lc_map, lc_e3, lc_frozen) and Rules.skill_damage(lc_map, lc_mage, lc_e3, "lightning_chain", {}, {}, {}, lc_frozen, true) > Rules.skill_damage(lc_map, lc_mage, lc_e3, "lightning_chain", {}, {}, {}, {}, true), "雷鏈冰面跳躍目標傷害+50%")
 	var lc_hp1: int = lc_e1["hp"]; var lc_hp3: int = lc_e3["hp"]; var lc_hp2: int = lc_e2["hp"]; var lc_hpa: int = lc_ally["hp"]
 	var lc_res := Rules.apply_skill(lc_map, lc_mage, lc_e1, lc_units, "lightning_chain", null, 0, Vector2i(-999, -999), {}, {}, {}, lc_frozen)
-	check(lc_mage["mp"] == 27 and lc_e1["hp"] == lc_hp1 - lc_base and lc_e3["hp"] < lc_hp3 and lc_e2["hp"] == lc_hp2 and lc_ally["hp"] == lc_hpa, "雷鏈結算：主傷＋只跳一次、不傷隊友、扣MP13")
+	check(lc_mage["mp"] == 270 and lc_e1["hp"] == lc_hp1 - lc_base and lc_e3["hp"] < lc_hp3 and lc_e2["hp"] == lc_hp2 and lc_ally["hp"] == lc_hpa, "雷鏈結算：主傷＋只跳一次、不傷隊友、扣MP130")
 	# 無相鄰敵人不跳躍；主目標倒地仍跳躍
 	lc_e3["pos"] = Vector2i(9, 3); lc_e2["pos"] = Vector2i(9, 4)
-	lc_e1["hp"] = 30
+	lc_e1["hp"] = 300
 	Rules.apply_skill(lc_map, lc_mage, lc_e1, lc_units, "lightning_chain", null, 0)
-	check(lc_e1["hp"] == 30 - lc_base and lc_e2["hp"] == lc_hp2, "雷鏈無相鄰敵人不跳躍")
-	lc_e2["pos"] = Vector2i(5, 3); lc_e1["hp"] = 1; var lc_hp2b: int = lc_e2["hp"]
+	check(lc_e1["hp"] == 300 - lc_base and lc_e2["hp"] == lc_hp2, "雷鏈無相鄰敵人不跳躍")
+	lc_e2["pos"] = Vector2i(5, 3); lc_e1["hp"] = 10; var lc_hp2b: int = lc_e2["hp"]
 	Rules.apply_skill(lc_map, lc_mage, lc_e1, lc_units, "lightning_chain", null, 0)
 	check(lc_e1["hp"] == 0 and lc_e2["hp"] < lc_hp2b, "雷鏈主目標倒地仍跳躍相鄰敵人")
 	# 城牆阻擋直線、隱匿主目標不可選、跳躍可波及隱匿者
-	lc_e1["hp"] = 30; lc_e1["pos"] = Vector2i(5, 3); lc_e2["pos"] = Vector2i(5, 2)
+	lc_e1["hp"] = 300; lc_e1["pos"] = Vector2i(5, 3); lc_e2["pos"] = Vector2i(5, 2)
 	var lc_walls := {Vector2i(4, 3): {"team": "enemy", "turns": 2, "kind": "city"}}
 	check(lc_e1 not in Rules.skill_targets(lc_map, lc_mage, lc_units, "lightning_chain", lc_walls), "雷鏈城牆阻擋直線不可選")
 	lc_e1["pos"] = Vector2i(4, 3); lc_e2["pos"] = Vector2i(5, 3)
@@ -3665,34 +3665,34 @@ func _init() -> void:
 	check(Vector2i(7, 3) in Rules.skill_tiles(lc_map, lc_mage, "lightning_chain"), "雷鏈瞄準與鷹眼疊加（1-5）")
 	lc_mage["aim_pending"] = false; lc_mage["items"] = []
 	# 掩護攔截主傷害、護盾吸收跳躍傷害
-	lc_mage["mp"] = 40
-	lc_ally["team"] = "enemy"; lc_ally["pos"] = Vector2i(4, 4); lc_ally["hp"] = 30; lc_e1["covered_by"] = lc_ally; lc_e1["hp"] = 30
+	lc_mage["mp"] = 400
+	lc_ally["team"] = "enemy"; lc_ally["pos"] = Vector2i(4, 4); lc_ally["hp"] = 300; lc_e1["covered_by"] = lc_ally; lc_e1["hp"] = 300
 	var lc_hp_cover: int = lc_ally["hp"]
 	Rules.apply_skill(lc_map, lc_mage, lc_e1, lc_units, "lightning_chain", null, 0)
-	check(lc_e1["hp"] == 30 and lc_ally["hp"] < lc_hp_cover, "雷鏈掩護攔截主傷害")
+	check(lc_e1["hp"] == 300 and lc_ally["hp"] < lc_hp_cover, "雷鏈掩護攔截主傷害")
 	lc_ally["team"] = "ally"; lc_e1["covered_by"] = null
 	# 敵AI雷鏈：有跳躍目標才用、單名乾燥不用、水面目標用
-	var lc_ai := lc_mage.duplicate(); lc_ai["team"] = "enemy"; lc_ai["pos"] = Vector2i(8, 3); lc_ai["mp"] = 40
-	var lc_prey := lc_e1.duplicate(); lc_prey["team"] = "ally"; lc_prey["pos"] = Vector2i(6, 3); lc_prey["hp"] = 30; lc_prey["covered_by"] = null
-	var lc_prey2 := lc_prey.duplicate(); lc_prey2["pos"] = Vector2i(6, 2); lc_prey2["hp"] = 20
+	var lc_ai := lc_mage.duplicate(); lc_ai["team"] = "enemy"; lc_ai["pos"] = Vector2i(8, 3); lc_ai["mp"] = 400
+	var lc_prey := lc_e1.duplicate(); lc_prey["team"] = "ally"; lc_prey["pos"] = Vector2i(6, 3); lc_prey["hp"] = 300; lc_prey["covered_by"] = null
+	var lc_prey2 := lc_prey.duplicate(); lc_prey2["pos"] = Vector2i(6, 2); lc_prey2["hp"] = 200
 	check(String(Rules.enemy_skill_decide(lc_map, lc_ai, [lc_ai, lc_prey, lc_prey2]).get("skill", "")) == "lightning_chain", "敵AI雷鏈有跳躍目標時用")
 	check(Rules.enemy_skill_decide(lc_map, lc_ai, [lc_ai, lc_prey]).is_empty(), "敵AI雷鏈單名乾燥目標不用不浪費MP")
 	lc_prey["pos"] = Vector2i(5, 2); lc_ai["pos"] = Vector2i(7, 2)
 	check(String(Rules.enemy_skill_decide(lc_map, lc_ai, [lc_ai, lc_prey]).get("skill", "")) == "lightning_chain", "敵AI雷鏈水面目標導電時用")
 
 	# 混亂：施放、負面清單、淨化順序、詛咒符+1
-	var cf_curser := {"name": "詛咒師", "team": "ally", "job": "詛咒師", "pos": Vector2i(2, 3), "hp": 20, "max_hp": 20, "mp": 36, "max_mp": 36, "atk": 9, "def": 3, "move": 5, "min_range": 1, "max_range": 3, "healer": false, "skills": ["confusion"], "items": []}
-	var cf_foe := {"name": "敵狂戰", "team": "enemy", "job": "狂戰", "pos": Vector2i(5, 3), "hp": 28, "max_hp": 28, "mp": 24, "max_mp": 24, "atk": 13, "def": 4, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": ["roar"], "items": []}
-	var cf_foe2 := cf_foe.duplicate(); cf_foe2["name"] = "敵治療"; cf_foe2["pos"] = Vector2i(6, 3); cf_foe2["atk"] = 8; cf_foe2["healer"] = true; cf_foe2["skills"] = []
+	var cf_curser := {"name": "詛咒師", "team": "ally", "job": "詛咒師", "pos": Vector2i(2, 3), "hp": 200, "max_hp": 200, "mp": 360, "max_mp": 360, "atk": 90, "def": 30, "move": 5, "min_range": 1, "max_range": 3, "healer": false, "skills": ["confusion"], "items": []}
+	var cf_foe := {"name": "敵狂戰", "team": "enemy", "job": "狂戰", "pos": Vector2i(5, 3), "hp": 280, "max_hp": 280, "mp": 240, "max_mp": 240, "atk": 130, "def": 40, "move": 5, "min_range": 1, "max_range": 1, "healer": false, "skills": ["roar"], "items": []}
+	var cf_foe2 := cf_foe.duplicate(); cf_foe2["name"] = "敵治療"; cf_foe2["pos"] = Vector2i(6, 3); cf_foe2["atk"] = 80; cf_foe2["healer"] = true; cf_foe2["skills"] = []
 	var cf_units := [cf_curser, cf_foe, cf_foe2]
 	check(cf_foe in Rules.skill_targets(lc_map, cf_curser, cf_units, "confusion") and Vector2i(6, 3) not in Rules.skill_tiles(lc_map, cf_curser, "confusion"), "混亂射程1-3")
 	Rules.apply_skill(lc_map, cf_curser, cf_foe, cf_units, "confusion", null, 0)
-	check(cf_curser["mp"] == 10 and Rules.is_confused(cf_foe) and "confusion" in Rules.negative_statuses(cf_foe), "混亂施放扣MP26、列入負面狀態")
+	check(cf_curser["mp"] == 100 and Rules.is_confused(cf_foe) and "confusion" in Rules.negative_statuses(cf_foe), "混亂施放扣MP260、列入負面狀態")
 	cf_foe["silence_turns"] = 2
 	var cf_cleansed := Rules.cleanse_negative(cf_foe, 1)
 	check(cf_cleansed == ["混亂"] and not Rules.is_confused(cf_foe) and Rules.is_silenced(cf_foe), "淨化順序混亂優先於封魔")
 	cf_foe["silence_turns"] = 0
-	cf_curser["items"] = ["curse_talisman"]; cf_curser["mp"] = 36
+	cf_curser["items"] = ["curse_talisman"]; cf_curser["mp"] = 360
 	Rules.apply_skill(lc_map, cf_curser, cf_foe, cf_units, "confusion", null, 0)
 	check(int(cf_foe["confused_turns"]) == 2, "混亂詛咒符持續+1回合")
 	cf_curser["items"] = []
@@ -3719,15 +3719,15 @@ func _init() -> void:
 	# 治療師混亂打傷害不治療（決策目標含受傷隊友、射程用普攻射程）
 	var cf_healer := cf_foe2.duplicate(); cf_healer["pos"] = Vector2i(5, 3); cf_healer["min_range"] = 1; cf_healer["max_range"] = 2
 	Rules.apply_confusion(cf_healer)
-	var cf_hurt := cf_foe.duplicate(); cf_hurt["pos"] = Vector2i(6, 3); cf_hurt["hp"] = 5
+	var cf_hurt := cf_foe.duplicate(); cf_hurt["pos"] = Vector2i(6, 3); cf_hurt["hp"] = 50
 	var cf_hdec := Rules.confused_decide(lc_map, cf_healer, [cf_healer, cf_hurt, cf_curser])
 	check(cf_hdec["target"] == cf_hurt, "混亂治療師朝最近單位普攻（不治療）")
 	# 敵AI混亂：最近是其隊友時用、低攻且最近是我方不用
-	var cf_ai := cf_curser.duplicate(); cf_ai["team"] = "enemy"; cf_ai["pos"] = Vector2i(8, 3); cf_ai["mp"] = 36
+	var cf_ai := cf_curser.duplicate(); cf_ai["team"] = "enemy"; cf_ai["pos"] = Vector2i(8, 3); cf_ai["mp"] = 360
 	var cf_prey := cf_foe.duplicate(); cf_prey["team"] = "ally"; cf_prey["pos"] = Vector2i(6, 3); cf_prey["confused_turns"] = 0
-	var cf_prey2 := cf_prey.duplicate(); cf_prey2["name"] = "我方治療"; cf_prey2["pos"] = Vector2i(6, 4); cf_prey2["atk"] = 8
+	var cf_prey2 := cf_prey.duplicate(); cf_prey2["name"] = "我方治療"; cf_prey2["pos"] = Vector2i(6, 4); cf_prey2["atk"] = 80
 	check(String(Rules.enemy_skill_decide(lc_map, cf_ai, [cf_ai, cf_prey, cf_prey2]).get("skill", "")) == "confusion", "敵AI混亂最近是其隊友時用")
-	cf_prey2["pos"] = Vector2i(0, 0); cf_prey["atk"] = 8
+	cf_prey2["pos"] = Vector2i(0, 0); cf_prey["atk"] = 80
 	check(Rules.enemy_skill_decide(lc_map, cf_ai, [cf_ai, cf_prey, cf_prey2]).is_empty(), "敵AI混亂低攻且最近是施放者方不用")
 	# 城牆阻擋、隱匿不可選
 	cf_prey["pos"] = Vector2i(5, 3)
@@ -3756,60 +3756,60 @@ func _init() -> void:
 
 	# 共鳴石：被主動治療額外回復 MP 上限10%（60→6）
 	var res := mk_unit("共鳴", "ally", Vector2i(0, 0), ["resonance_stone"])
-	res["mp"] = 10
-	check(Rules.resonance_mp_gain(res, 5) == 6 and res["mp"] == 16, "共鳴石被治療回復MP上限10%")
-	check(Rules.resonance_mp_gain(res, 0) == 0 and res["mp"] == 16, "共鳴石實際回復0不觸發")
-	res["mp"] = 58
-	check(Rules.resonance_mp_gain(res, 5) == 2 and res["mp"] == 60, "共鳴石回復不超過MP上限")
+	res["mp"] = 100
+	check(Rules.resonance_mp_gain(res, 5) == 60 and res["mp"] == 160, "共鳴石被治療回復MP上限10%")
+	check(Rules.resonance_mp_gain(res, 0) == 0 and res["mp"] == 160, "共鳴石實際回復0不觸發")
+	res["mp"] = 580
+	check(Rules.resonance_mp_gain(res, 5) == 20 and res["mp"] == 600, "共鳴石回復不超過MP上限")
 	var res_healer := mk_unit("治療", "ally", Vector2i(0, 1), [])
-	res_healer["atk"] = 8
-	res["hp"] = 20
-	res["mp"] = 10
+	res_healer["atk"] = 80
+	res["hp"] = 200
+	res["mp"] = 100
 	Rules.apply_skill(imap, res_healer, res, [res_healer, res], "minor_heal")
-	check(res["hp"] > 20 and res["mp"] == 16, "共鳴石治療技能觸發回MP")
+	check(res["hp"] > 200 and res["mp"] == 160, "共鳴石治療技能觸發回MP")
 	var res2 := mk_unit("共鳴2", "ally", Vector2i(1, 1), ["resonance_stone"])
-	res2["hp"] = 20
-	res2["mp"] = 10
+	res2["hp"] = 200
+	res2["mp"] = 100
 	Rules.apply_skill(imap, res_healer, res_healer, [res_healer, res2], "cross_heal", null, -1, Vector2i(0, 1))
-	check(res2["hp"] > 20 and res2["mp"] == 16, "共鳴石範圍治療觸發回MP")
+	check(res2["hp"] > 200 and res2["mp"] == 160, "共鳴石範圍治療觸發回MP")
 
-	# 獵人徽章：森林格額外攻擊+2（原型；基礎+2在道具數值）
+	# 獵人徽章：森林格額外攻擊+20（基礎攻擊在道具數值）
 	var hunter := mk_unit("獵人", "ally", Vector2i(0, 0), ["hunter_badge"])
 	var hunter_plain_atk := Rules.attack_total(imap, hunter)
 	hunter["pos"] = Vector2i(1, 1)
-	check(Rules.attack_total(imap, hunter) == hunter_plain_atk + 2, "獵人徽章森林格額外攻擊+20（原型+2）")
+	check(Rules.attack_total(imap, hunter) == hunter_plain_atk + 20, "獵人徽章森林格額外攻擊+20")
 
 	# 每回合回復：神奇泉水5%／清泉瓶2.5%／生命之杖固定3／魔力石5%／微光魔石2.5%
 	var spring := mk_unit("泉水", "ally", Vector2i(0, 0), ["magic_spring", "clear_spring", "life_staff", "mana_stone", "dim_mana_stone"])
-	spring["hp"] = 20
-	spring["mp"] = 10
+	spring["hp"] = 200
+	spring["mp"] = 100
 	var spring_foe := mk_unit("敵泉", "enemy", Vector2i(6, 0), ["magic_spring"])
-	spring_foe["hp"] = 20
+	spring_foe["hp"] = 200
 	Rules.item_turn_start([spring, spring_foe], "ally")
-	check(spring["hp"] == 26, "神奇泉水2+清泉瓶1+生命之杖3每回合回復疊加")
-	check(spring["mp"] == 14, "魔力石3+微光魔石1每回合額外回MP疊加")
-	check(spring_foe["hp"] == 20, "道具回復只結算該隊回合開始")
+	check(spring["hp"] == 260, "神奇泉水2+清泉瓶1+生命之杖3每回合回復疊加")
+	check(spring["mp"] == 145, "魔力石3+微光魔石1每回合額外回MP疊加")
+	check(spring_foe["hp"] == 200, "道具回復只結算該隊回合開始")
 	Rules.item_turn_start([spring, spring_foe], "enemy")
-	check(spring_foe["hp"] == 22, "敵方回合開始道具回復照常")
-	spring["hp"] = 40
-	spring["mp"] = 60
+	check(spring_foe["hp"] == 220, "敵方回合開始道具回復照常")
+	spring["hp"] = 400
+	spring["mp"] = 600
 	check(Rules.item_turn_start([spring], "ally").is_empty(), "滿血滿MP道具回復不產生效果")
 
-	# 毒箭：弓手專精60傷4回合（原型6/4）、非專精40傷3回合（原型4/3）；護盾吸收仍附毒
+	# 毒箭：弓手專精60傷4回合（60/4）、非專精40傷3回合（40/3）；護盾吸收仍附毒
 	var archer := mk_unit("弓手", "ally", Vector2i(0, 0), ["poison_arrow"])
 	archer["job"] = "弓手"
 	var poison_foe := mk_unit("毒敵", "enemy", Vector2i(1, 0), [])
-	Rules.resolve_attack(imap, archer, poison_foe, 5)
-	check(poison_foe["poison_amount"] == 6 and poison_foe["poison_turns"] == 4, "毒箭弓手專精中毒6傷4回合")
+	Rules.resolve_attack(imap, archer, poison_foe, 50)
+	check(poison_foe["poison_amount"] == 60 and poison_foe["poison_turns"] == 4, "毒箭弓手專精中毒6傷4回合")
 	var mage_arrow := mk_unit("法師箭", "ally", Vector2i(0, 0), ["poison_arrow"])
 	mage_arrow["job"] = "元素法師"
 	var poison_foe2 := mk_unit("毒敵2", "enemy", Vector2i(1, 0), [])
-	Rules.resolve_attack(imap, mage_arrow, poison_foe2, 5)
-	check(poison_foe2["poison_amount"] == 4 and poison_foe2["poison_turns"] == 3, "毒箭非專精中毒4傷3回合")
+	Rules.resolve_attack(imap, mage_arrow, poison_foe2, 50)
+	check(poison_foe2["poison_amount"] == 40 and poison_foe2["poison_turns"] == 3, "毒箭非專精中毒4傷3回合")
 	var poison_foe3 := mk_unit("毒敵3", "enemy", Vector2i(1, 0), [])
 	poison_foe3["shield_turns"] = 2
-	Rules.resolve_attack(imap, archer, poison_foe3, 5)
-	check(poison_foe3["hp"] == 30 and poison_foe3["poison_amount"] == 6, "毒箭護盾吸收傷害仍附毒")
+	Rules.resolve_attack(imap, archer, poison_foe3, 50)
+	check(poison_foe3["hp"] == 300 and poison_foe3["poison_amount"] == 60, "毒箭護盾吸收傷害仍附毒")
 
 	# 火焰箭：點燃目標腳下格（草地3回合／森林1回合／平地無效；大地之心+1）
 	var fire_archer := mk_unit("火弓", "ally", Vector2i(2, 0), ["fire_arrow"])
@@ -3832,35 +3832,35 @@ func _init() -> void:
 
 	# 吸血鬼牙：回復造成傷害20%（實際傷害計、護盾吸收不回、過量不計）
 	var vamp := mk_unit("吸血", "ally", Vector2i(0, 0), ["vampire_fang"])
-	vamp["hp"] = 20
+	vamp["hp"] = 200
 	var vamp_foe := mk_unit("血敵", "enemy", Vector2i(1, 0), [])
-	Rules.resolve_attack(imap, vamp, vamp_foe, 10)
-	check(vamp["hp"] == 22, "吸血鬼牙回復造成傷害20%")
+	Rules.resolve_attack(imap, vamp, vamp_foe, 100)
+	check(vamp["hp"] == 220, "吸血鬼牙回復造成傷害20%")
 	var vamp_foe2 := mk_unit("血敵2", "enemy", Vector2i(1, 0), [])
 	vamp_foe2["shield_turns"] = 2
-	Rules.resolve_attack(imap, vamp, vamp_foe2, 10)
-	check(vamp["hp"] == 22, "吸血鬼牙護盾吸收不回復")
+	Rules.resolve_attack(imap, vamp, vamp_foe2, 100)
+	check(vamp["hp"] == 220, "吸血鬼牙護盾吸收不回復")
 	var vamp_foe3 := mk_unit("血敵3", "enemy", Vector2i(1, 0), [])
-	vamp_foe3["hp"] = 10
-	Rules.resolve_attack(imap, vamp, vamp_foe3, 50)
-	check(vamp["hp"] == 24, "吸血鬼牙過量傷害只計實際HP傷害")
+	vamp_foe3["hp"] = 100
+	Rules.resolve_attack(imap, vamp, vamp_foe3, 500)
+	check(vamp["hp"] == 240, "吸血鬼牙過量傷害只計實際HP傷害")
 
 	# 鳳凰羽毛：倒地以HP上限20%站起一次（40→8）、清負面；第二次倒地不再觸發
 	var phoenix := mk_unit("鳳凰", "ally", Vector2i(0, 0), ["phoenix_feather"])
-	phoenix["hp"] = 5
-	Rules.apply_poison(phoenix, 4, 3)
-	Rules.deal_damage(phoenix, 10)
-	check(phoenix["hp"] == 8 and phoenix["phoenix_used"] and not Rules.is_poisoned(phoenix), "鳳凰羽毛倒地以20%站起並清負面")
+	phoenix["hp"] = 50
+	Rules.apply_poison(phoenix, 40, 3)
+	Rules.deal_damage(phoenix, 100)
+	check(phoenix["hp"] == 80 and phoenix["phoenix_used"] and not Rules.is_poisoned(phoenix), "鳳凰羽毛倒地以20%站起並清負面")
 	check(Rules.collect_phoenix_effects([phoenix]).size() == 1, "鳳凰羽毛觸發飄字收集")
-	Rules.deal_damage(phoenix, 20)
+	Rules.deal_damage(phoenix, 200)
 	check(phoenix["hp"] == 0, "鳳凰羽毛每場只觸發一次")
 	var phoenix2 := mk_unit("鳳凰2", "ally", Vector2i(0, 0), ["phoenix_feather"])
-	phoenix2["hp"] = 3
-	phoenix2["poison_amount"] = 5
+	phoenix2["hp"] = 30
+	phoenix2["poison_amount"] = 50
 	phoenix2["poison_turns"] = 2
 	phoenix2["poison_fresh"] = false
 	var phoenix_tick := Rules.tick_debuffs([phoenix2], "ally")
-	check(phoenix2["hp"] == 8 and phoenix_tick.size() == 2, "鳳凰羽毛中毒tick致死也站起")
+	check(phoenix2["hp"] == 80 and phoenix_tick.size() == 2, "鳳凰羽毛中毒tick致死也站起")
 
 	# 大地之心：地形／障礙／陷阱持續+1（與專精加強疊加）
 	var earth := mk_unit("大地", "ally", Vector2i(0, 0), ["earth_heart"])
@@ -3886,7 +3886,7 @@ func _init() -> void:
 	var earth_scorch := Rules.apply_scorched(imap, [Vector2i(0, 0)], {}, {}, Rules.earth_heart_bonus(earth))
 	check(earth_scorch[Vector2i(0, 0)]["turns"] == 4, "大地之心焦土持續+1")
 	var earth_caster := mk_unit("大地法", "ally", Vector2i(0, 2), ["earth_heart"])
-	earth_caster["mp"] = 60
+	earth_caster["mp"] = 600
 	var decay_res := Rules.apply_skill(imap, earth_caster, earth_caster, [earth_caster], "decay_field", null, -1, Vector2i(2, 2))
 	check(decay_res["decay_zones"][Vector2i(2, 2)]["ally"]["turns"] == 3, "大地之心衰弱領域持續+1")
 
@@ -3914,7 +3914,7 @@ func _init() -> void:
 	var shadow_ally := mk_unit("影行", "ally", Vector2i(1, 1), [])
 	shadow_ally["def"] = 0
 	var plain_ally := mk_unit("平地", "ally", Vector2i(3, 1), [])
-	plain_ally["def"] = 2
+	plain_ally["def"] = 20
 	check(Rules.enemy_decide(shadow_map, shadow_foe, [shadow_foe, shadow_ally, plain_ally])["target"] == shadow_ally, "無影行衣同分先選森林目標（對照）")
 	shadow_ally["items"] = ["shadow_cloth"]
 	check(Rules.enemy_decide(shadow_map, shadow_foe, [shadow_foe, shadow_ally, plain_ally])["target"] == plain_ally, "影行衣森林格敵AI改選其他目標")
@@ -3938,7 +3938,7 @@ func _init() -> void:
 	for st in range(13, 32):
 		if not dlg_stages.has(st):
 			dlg_all_stages = false
-	check(DialogueData.scene_ids().size() == 52 and dlg_line_count == 353 and dlg_lines_ok, "對話資料52場353行完整")
+	check(DialogueData.scene_ids().size() == 61 and dlg_line_count == 382 and dlg_lines_ok, "對話資料61場382行完整（含分支戰銜接場）")
 	check(dlg_all_stages, "對話階段13–31齊全")
 	check(DialogueData.render_text("『{團名}』晉級", "疾風冒險團") == "『疾風冒險團』晉級", "對話{團名}代入")
 	check(DialogueData.render_text("{團名}", "") == "無名冒險團", "對話團名空白預設無名")
@@ -4005,21 +4005,21 @@ func _init() -> void:
 	check(Data.item_by_id("sling").is_empty() and Data.item_by_id("wooden_fence").is_empty() and Data.item_by_id("flash_powder").is_empty(), "補滿方案移除投石索/木柵板/閃光粉（未知id回空、讀檔清掉）")
 	check(not Rules.TOOLS.has("sling") and not Rules.TOOLS.has("wooden_fence") and not Rules.TOOLS.has("flash_powder") and Rules.TOOLS.size() == 11, "工具表11種一列全滿")
 	var b2_ally_hurt := mk_unit("傷友", "ally", Vector2i(1, 3), [])
-	b2_ally_hurt["hp"] = 38
+	b2_ally_hurt["hp"] = 380
 	var b2_ally_full := mk_unit("滿血友", "ally", Vector2i(0, 2), [])
-	b2_ally_full["hp"] = 40
-	b2_caster["hp"] = 40
+	b2_ally_full["hp"] = 400
+	b2_caster["hp"] = 400
 	var b2_aid_targets := Rules.tool_targets(b2_map, b2_caster, "first_aid_kit", [b2_caster, b2_ally_hurt, b2_ally_full], {})
 	check(b2_ally_hurt in b2_aid_targets and b2_ally_full not in b2_aid_targets and b2_caster not in b2_aid_targets, "急救包只選相鄰未滿血友軍（滿血自己不可選）")
 	Rules.apply_tool(b2_map, b2_caster, [b2_caster, b2_ally_hurt], "first_aid_kit", Vector2i(1, 3), {}, {}, {}, {}, {}, {}, {}, {})
-	check(int(b2_ally_hurt["hp"]) == 40, "急救包回復4且不超過上限（38→40）")
-	b2_caster["hp"] = 20
+	check(int(b2_ally_hurt["hp"]) == 400, "急救包回復4且不超過上限（38→40）")
+	b2_caster["hp"] = 200
 	Rules.apply_tool(b2_map, b2_caster, [b2_caster], "first_aid_kit", Vector2i(1, 2), {}, {}, {}, {}, {}, {}, {}, {})
-	check(int(b2_caster["hp"]) == 24, "急救包可補自己（20→24）")
+	check(int(b2_caster["hp"]) == 240, "急救包可補自己（20→24）")
 	# 敵AI急救包保守決策：相鄰殘血隊友才補
 	var b2_ai_medic := mk_unit("敵醫護", "enemy", Vector2i(1, 2), ["first_aid_kit"])
 	var b2_ai_hurt := mk_unit("敵傷兵", "enemy", Vector2i(1, 3), [])
-	b2_ai_hurt["hp"] = 10
+	b2_ai_hurt["hp"] = 100
 	var b2_ai_foe2 := mk_unit("我方2", "ally", Vector2i(6, 2), [])
 	var b2_ai_decision2 := Rules.enemy_tool_decide(b2_map, b2_ai_medic, [b2_ai_medic, b2_ai_hurt, b2_ai_foe2], {}, {}, {}, {})
 	check(String(b2_ai_decision2.get("tool", "")) == "first_aid_kit", "敵AI相鄰殘血隊友用急救包")
@@ -4038,8 +4038,8 @@ func _init() -> void:
 	fill_healer["items"] = []
 	check(Data.can_equip_item(fill_healer, Data.item_by_id("priest_robe"), {"priest_robe": 1}, [fill_healer]) == "", "祭司長袍輔助可裝")
 	check(Data.can_equip_item(fill_healer, Data.item_by_id("hunter_cloak"), {"hunter_cloak": 1}, [fill_healer]) == "限遠攻職業", "獵手斗篷限遠攻職業")
-	check(int(Data.item_by_id("knight_sword")["fx"]["atk"]) == 8 and int(Data.item_by_id("knight_sword")["fx"]["def"]) == 2 and int(Data.item_by_id("knight_sword")["pool"]) == 3, "騎士劍攻擊+80防禦+20池階3（原型/10）")
-	check(int(Data.item_by_id("element_book")["fx"]["atk"]) == 6 and int(Data.item_by_id("element_book")["fx"]["mp"]) == 10 and int(Data.item_by_id("prayer_book")["pool"]) == 2, "元素法書魔攻+60MP+100池階3、祈禱書池階2")
+	check(int(Data.item_by_id("knight_sword")["fx"]["atk"]) == 80 and int(Data.item_by_id("knight_sword")["fx"]["def"]) == 20 and int(Data.item_by_id("knight_sword")["pool"]) == 3, "騎士劍攻擊+80防禦+20池階3")
+	check(int(Data.item_by_id("element_book")["fx"]["atk"]) == 60 and int(Data.item_by_id("element_book")["fx"]["mp"]) == 100 and int(Data.item_by_id("prayer_book")["pool"]) == 2, "元素法書魔攻+60MP+100池階3、祈禱書池階2")
 	check("first_aid_kit" in Data.GUILD_SUPPLY_ITEMS and "smoke_tool" in Data.GUILD_SUPPLY_ITEMS and Data.GUILD_SUPPLY_ITEMS.size() == 8, "公會補給投石索/木柵板換急救包/煙霧工具（仍8選4）")
 	check(Data.collected_kinds({}) == 7 and Data.collection_target() == 60, "收集目標維持60種（99種池、可計上限91）")
 
@@ -4185,15 +4185,15 @@ func _init() -> void:
 	var sp_map := [".........", ".........", ".........", ".........", "........."]
 	# 祝福擴散：主目標全幅2回合（祝福符3）、相鄰隊友半幅1回合不吃祝福符；敵人不受惠
 	var sp_caster := mk_unit("祝福", "ally", Vector2i(2, 2), ["bless_talisman"])
-	sp_caster["job"] = "祝福者"; sp_caster["passives"] = ["passive_rock"]; sp_caster["mp"] = 36; sp_caster["max_mp"] = 36
+	sp_caster["job"] = "祝福者"; sp_caster["passives"] = ["passive_rock"]; sp_caster["mp"] = 360; sp_caster["max_mp"] = 360
 	var sp_main := mk_unit("主目標", "ally", Vector2i(3, 2), [])
 	var sp_adj := mk_unit("相鄰", "ally", Vector2i(3, 3), [])
 	var sp_foe := mk_unit("敵", "enemy", Vector2i(4, 2), [])
 	var sp_units := [sp_caster, sp_main, sp_adj, sp_foe]
 	check(sp_adj in Rules.bless_spread_units(sp_caster, sp_main, sp_units) and sp_foe not in Rules.bless_spread_units(sp_caster, sp_main, sp_units) and sp_main not in Rules.bless_spread_units(sp_caster, sp_main, sp_units), "祝福擴散預覽受惠者（相鄰隊友、不含主目標/敵人）")
 	var sp_res := Rules.apply_skill(sp_map, sp_caster, sp_main, sp_units, "inspire", null, 0)
-	check(Rules.buff_amount(sp_main, "atk") == 3 and int(sp_main["atk_up_turns"]) == 3, "祝福擴散主目標全幅、祝福符延長")
-	check(Rules.buff_amount(sp_adj, "atk") == 1 and int(sp_adj["atk_up_turns"]) == 1, "祝福擴散相鄰半幅1回合、不吃祝福符")
+	check(Rules.buff_amount(sp_main, "atk") == 30 and int(sp_main["atk_up_turns"]) == 3, "祝福擴散主目標全幅、祝福符延長")
+	check(Rules.buff_amount(sp_adj, "atk") == 15 and int(sp_adj["atk_up_turns"]) == 1, "祝福擴散相鄰半幅1回合、不吃祝福符")
 	check(Rules.buff_amount(sp_foe, "atk") == 0, "祝福擴散敵人不受惠")
 	var sp_spread_text := false
 	for e in sp_res["effects"]:
@@ -4205,15 +4205,15 @@ func _init() -> void:
 	var sp_adj2 := mk_unit("相鄰2", "ally", Vector2i(3, 1), [])
 	sp_units.append(sp_adj2)
 	Rules.apply_skill(sp_map, sp_caster, sp_main, sp_units, "aegis_blessing", null, 0)
-	check(Rules.buff_amount(sp_adj2, "def") == 0 and Rules.buff_amount(sp_main, "def") == 4, "沒裝祝福擴散不擴散")
+	check(Rules.buff_amount(sp_adj2, "def") == 0 and Rules.buff_amount(sp_main, "def") == 40, "沒裝祝福擴散不擴散")
 	# 詛咒汲取：單體5%、毒霧多人上限10%、衰弱只算施放當下
 	var cd_caster := mk_unit("詛咒", "ally", Vector2i(2, 2), [])
-	cd_caster["job"] = "詛咒師"; cd_caster["passives"] = ["passive_regen"]; cd_caster["mp"] = 50; cd_caster["max_mp"] = 100
+	cd_caster["job"] = "詛咒師"; cd_caster["passives"] = ["passive_regen"]; cd_caster["mp"] = 500; cd_caster["max_mp"] = 1000
 	var cd_foe := mk_unit("敵1", "enemy", Vector2i(4, 2), [])
 	var cd_units := [cd_caster, cd_foe]
 	var cd_res := Rules.apply_skill(sp_map, cd_caster, cd_foe, cd_units, "weaken", null, 0)
 	# 弱化MP5：50-5+5(上限100的5%)=50
-	check(int(cd_caster["mp"]) == 50, "詛咒汲取單體回MP上限5%")
+	check(int(cd_caster["mp"]) == 500, "詛咒汲取單體回MP上限5%")
 	var cd_drain_text := false
 	for e in cd_res["effects"]:
 		if String(e["text"]).begins_with("汲取MP"):
@@ -4223,56 +4223,218 @@ func _init() -> void:
 	var cd_f1 := mk_unit("敵2", "enemy", Vector2i(5, 2), [])
 	var cd_f2 := mk_unit("敵3", "enemy", Vector2i(4, 1), [])
 	var cd_f3 := mk_unit("敵4", "enemy", Vector2i(4, 3), [])
-	cd_caster["mp"] = 50
+	cd_caster["mp"] = 500
 	Rules.apply_skill(sp_map, cd_caster, cd_caster, [cd_caster, cd_f1, cd_f2, cd_f3], "poison_fog", null, 0, Vector2i(4, 2))
-	check(int(cd_caster["mp"]) == 50 - 13 + 10, "詛咒汲取毒霧多人單次最多10%")
+	check(int(cd_caster["mp"]) == 470, "詛咒汲取毒霧多人單次最多10%")
 	# 衰弱領域：區域內2人回10%，之後走進來的不再回（汲取只在施放結算）
-	cd_caster["mp"] = 50
+	cd_caster["mp"] = 500
 	var cd_zones := {}
 	var cd_dres := Rules.apply_skill(sp_map, cd_caster, cd_caster, [cd_caster, cd_f1, cd_f2], "decay_field", null, 0, Vector2i(4, 2), {}, {}, {}, {}, {}, {}, cd_zones)
-	# 衰弱MP36：50-36+10=24
-	check(int(cd_caster["mp"]) == 24, "詛咒汲取衰弱領域算施放當下敵人數")
+	# 衰弱MP30：50-30+10=30
+	check(int(cd_caster["mp"]) == 300, "詛咒汲取衰弱領域算施放當下敵人數")
 	# 沒裝被動不回
-	cd_caster["passives"] = []; cd_caster["mp"] = 50
+	cd_caster["passives"] = []; cd_caster["mp"] = 500
 	Rules.apply_skill(sp_map, cd_caster, cd_foe, cd_units, "slow_curse", null, 0)
-	check(int(cd_caster["mp"]) == 50 - 8, "沒裝詛咒汲取不回MP")
+	check(int(cd_caster["mp"]) == 425, "沒裝詛咒汲取不回MP")
 	# 治療餘韻：溢出50%轉相鄰HP比例最低隊友；範圍治療不觸發；血怒減半先結算
 	var he_caster := mk_unit("治療", "ally", Vector2i(2, 2), [])
-	he_caster["job"] = "治療師"; he_caster["healer"] = true; he_caster["passives"] = ["passive_burn_resist"]; he_caster["atk"] = 20; he_caster["mp"] = 50; he_caster["max_mp"] = 50
+	he_caster["job"] = "治療師"; he_caster["healer"] = true; he_caster["passives"] = ["passive_burn_resist"]; he_caster["atk"] = 200; he_caster["mp"] = 500; he_caster["max_mp"] = 500
 	var he_main := mk_unit("主目標", "ally", Vector2i(3, 2), [])
-	he_main["hp"] = 38; he_main["max_hp"] = 40
+	he_main["hp"] = 380; he_main["max_hp"] = 400
 	var he_low := mk_unit("最殘", "ally", Vector2i(3, 3), [])
-	he_low["hp"] = 10; he_low["max_hp"] = 40
+	he_low["hp"] = 100; he_low["max_hp"] = 400
 	var he_mid := mk_unit("次殘", "ally", Vector2i(3, 1), [])
-	he_mid["hp"] = 20; he_mid["max_hp"] = 40
+	he_mid["hp"] = 200; he_mid["max_hp"] = 400
 	var he_units := [he_caster, he_main, he_low, he_mid]
 	check(Rules.heal_echo_target(he_caster, he_main, he_units) == he_low, "治療餘韻預覽受惠者（相鄰HP比例最低）")
 	# 治療量=20+6=26，主目標只缺2，溢出24，餘韻12給最殘
 	var he_res := Rules.apply_skill(sp_map, he_caster, he_main, he_units, "heal", null, 0)
-	check(int(he_main["hp"]) == 40 and int(he_low["hp"]) == 22 and int(he_mid["hp"]) == 20, "治療餘韻溢出50%轉最殘隊友")
+	check(int(he_main["hp"]) == 400 and int(he_low["hp"]) == 220 and int(he_mid["hp"]) == 200, "治療餘韻溢出50%轉最殘隊友")
 	var he_echo_text := false
 	for e in he_res["effects"]:
 		if String(e["text"]).begins_with("餘韻"):
 			he_echo_text = true
 	check(he_echo_text, "治療餘韻飄字")
 	# 無溢出不觸發；範圍治療不觸發
-	he_main["hp"] = 10; he_low["hp"] = 10
+	he_main["hp"] = 100; he_low["hp"] = 100
 	Rules.apply_skill(sp_map, he_caster, he_main, he_units, "heal", null, 0)
-	check(int(he_main["hp"]) == 36 and int(he_low["hp"]) == 10, "治療無溢出餘韻不觸發")
-	he_main["hp"] = 39; he_low["hp"] = 10
+	check(int(he_main["hp"]) == 360 and int(he_low["hp"]) == 100, "治療無溢出餘韻不觸發")
+	he_main["hp"] = 390; he_low["hp"] = 100
 	Rules.apply_skill(sp_map, he_caster, he_caster, he_units, "cross_heal", null, 0, Vector2i(3, 2))
-	check(int(he_low["hp"]) > 10 and int(he_main["hp"]) == 40, "範圍治療正常回復（餘韻不另觸發）")
+	check(int(he_low["hp"]) > 100 and int(he_main["hp"]) == 400, "範圍治療正常回復（餘韻不另觸發）")
 	# 血怒減半先結算：治療量26減半13，主目標缺2溢出11，餘韻5
-	he_main["hp"] = 38; he_main["blood_rage_turns"] = 2; he_low["hp"] = 10; he_mid["hp"] = 40; he_caster["mp"] = 50
+	he_main["hp"] = 380; he_main["blood_rage_turns"] = 2; he_low["hp"] = 100; he_mid["hp"] = 400; he_caster["mp"] = 500
 	Rules.apply_skill(sp_map, he_caster, he_main, he_units, "heal", null, 0)
-	check(int(he_main["hp"]) == 40 and int(he_low["hp"]) == 15, "治療餘韻血怒減半先結算")
+	check(int(he_main["hp"]) == 400 and int(he_low["hp"]) == 155, "治療餘韻血怒減半先結算")
 	he_main["blood_rage_turns"] = 0
 	# 舊效果移除：燃燒格照常受傷（原燃燒耐性ID已換治療餘韻）
 	var sp_burn_unit := mk_unit("站火", "ally", Vector2i(1, 1), [])
 	sp_burn_unit["passives"] = ["passive_burn_resist"]
 	var burn_res := Rules.tick_burning([sp_burn_unit], {Vector2i(1, 1): {"turns": 2, "stacks": 1}})
-	check(int(sp_burn_unit["hp"]) < 30, "舊燃燒耐性效果移除（站燃燒格受傷）")
+	check(int(sp_burn_unit["hp"]) < 300, "舊燃燒耐性效果移除（站燃燒格受傷）")
 
+
+	# ---- 分支招募戰（奧蘭多驗證流程＋艾莉絲／薇爾丹蒂複製）----
+	check(Flow.has_branch_battles("orlando") and Flow.has_branch_battles("alice") and Flow.has_branch_battles("verdandi"), "分支戰三位特殊人才皆有定義")
+	var bb1 := Flow.branch_battle_def("orlando", 1)
+	var bb2 := Flow.branch_battle_def("orlando", 2)
+	check(bb1["map"] == "plains" and bool(bb1["guest_ai"]) and bb1["enemies"].size() == 5, "分支戰1平原挑戰者編成、奧蘭多友軍AI")
+	check(bb2["map"] == "forest" and not bool(bb2["guest_ai"]) and bb2["enemies"].size() == 5, "分支戰2森林野狼獵人、奧蘭多可操作")
+	check(Flow.branch_battle_def("orlando", 3).is_empty(), "分支戰只有兩場")
+	check(Data.battle_exp("branch", 1) == Data.outside_exp(1), "分支戰經驗比照同輪外出戰")
+	# 加入等級：準時 Lv2；拖延到隊伍平均6時加入 Lv5（平均-1）；平均低不倒扣
+	check(Data.level_from_exp(Data.talent_join_exp(Flow.ORLANDO, [])) == 2, "奧蘭多準時加入Lv2")
+	var bb_party: Array = []
+	for i in range(6):
+		bb_party.append({"name": "隊員%d" % i, "level": 6})
+	check(Data.level_from_exp(Data.talent_join_exp(Flow.ORLANDO, bb_party)) == 5, "拖延招募加入等級=隊伍平均-1")
+	var bb_guest := Data.make_member(Flow.ORLANDO, true, bb_party)
+	check(int(bb_guest["level"]) == 5 and "劍士_3" in bb_guest["skills"], "拖延加入客座等級與三階技能跟上")
+	var bb_party_low: Array = [{"name": "甲", "level": 1}, {"name": "乙", "level": 1}]
+	check(Data.talent_join_exp(Flow.VERDANDI, bb_party_low) == int(Flow.VERDANDI["join_exp"]), "隊伍平均低時加入經驗不倒扣")
+	# 友軍 AI 決策：team=ally 的單位用敵方決策會朝敵人移動/攻擊，不打隊友
+	var bb_map := ["............", "............", "............", "............", "............"]
+	var bb_guest_u := mk_unit("奧蘭多", "ally", Vector2i(2, 2), [])
+	bb_guest_u["move"] = 4
+	var bb_foe := mk_unit("挑戰者", "enemy", Vector2i(6, 2), [])
+	var bb_ally := mk_unit("洛恩", "ally", Vector2i(3, 2), [])
+	var bb_dec := Rules.enemy_decide(bb_map, bb_guest_u, [bb_guest_u, bb_ally, bb_foe])
+	check(bb_dec["target"] == bb_foe or Rules.manhattan(bb_dec["move_to"], bb_foe["pos"]) < 4, "友軍AI朝敵人靠近或攻擊、不打隊友")
+	# 艾莉絲：戰1平原保護 NPC＋支援型友軍AI，戰2湖畔可操作
+	var ab1 := Flow.branch_battle_def("alice", 1)
+	var ab2 := Flow.branch_battle_def("alice", 2)
+	check(ab1["map"] == "plains" and bool(ab1["guest_ai"]) and String(ab1.get("guest_ai_mode", "")) == "support" and ab1["enemies"].size() == 5, "艾莉絲戰1平原混混、支援型友軍AI")
+	check(String(ab1.get("protect_npc", {}).get("name", "")) == "送貨大哥", "艾莉絲戰1保護送貨大哥")
+	check(ab2["map"] == "lake" and not bool(ab2["guest_ai"]) and ab2["enemies"].size() == 5, "艾莉絲戰2湖畔野狼盜匪、可操作客座")
+	check(Flow.branch_battle_def("alice", 3).is_empty(), "艾莉絲分支戰只有兩場")
+	check(Data.level_from_exp(Data.talent_join_exp(Flow.ALICE, [])) == 3, "艾莉絲準時加入Lv3")
+	var alice_guest := Data.make_member(Flow.ALICE, true, [])
+	check("治療師_1" in alice_guest["skills"] and "祝福者_1" in alice_guest["skills"], "艾莉絲客座治療＋祝福起手")
+	# 薇爾丹蒂：戰1洞窟野獸友軍AI，戰2洞窟更強編成可操作
+	var vb1 := Flow.branch_battle_def("verdandi", 1)
+	var vb2 := Flow.branch_battle_def("verdandi", 2)
+	check(vb1["map"] == "cave" and bool(vb1["guest_ai"]) and vb1["enemies"].size() == 5, "薇爾丹蒂戰1洞窟野獸、友軍AI")
+	check(vb2["map"] == "cave" and not bool(vb2["guest_ai"]) and vb2["enemies"].size() == 6, "薇爾丹蒂戰2洞窟更強編成、可操作客座")
+	check(Flow.branch_battle_def("verdandi", 3).is_empty(), "薇爾丹蒂分支戰只有兩場")
+	check(Data.level_from_exp(Data.talent_join_exp(Flow.VERDANDI, [])) == 5, "薇爾丹蒂準時加入Lv5")
+	var verd_guest := Data.make_member(Flow.VERDANDI, true, [])
+	check("元素法師_3" in verd_guest["skills"], "薇爾丹蒂客座雷鏈（元素法師3階）")
+	# 對話拆段場次齊全（原台詞不改、登記旁白移至 _c）
+	for sid in ["28_a", "28_pre1", "28_b", "28_pre2", "28_c", "30_a", "30_pre1", "30_b", "30_pre2", "30_c"]:
+		check(DialogueData.has_scene(sid), "分支對話場次齊全：" + sid)
+	# 保護勝負條件：NPC 倒地判負（即使敵人全滅）；NPC 存活且敵全滅判勝
+	var pv_npc := mk_unit("送貨大哥", "ally", Vector2i(3, 4), [])
+	pv_npc["protect_npc"] = true
+	var pv_ally := mk_unit("洛恩", "ally", Vector2i(2, 4), [])
+	var pv_foe := mk_unit("混混", "enemy", Vector2i(8, 4), [])
+	check(Rules.check_victory([pv_npc, pv_ally, pv_foe]) == "", "保護NPC存活、敵未全滅未分勝負")
+	pv_foe["hp"] = 0
+	check(Rules.check_victory([pv_npc, pv_ally, pv_foe]) == "win", "保護NPC存活且敵全滅判勝")
+	pv_npc["hp"] = 0
+	check(Rules.check_victory([pv_npc, pv_ally, pv_foe]) == "lose", "保護NPC倒地判負（優先於全滅敵人）")
+	pv_foe["hp"] = 100
+	check(Rules.check_victory([pv_npc, pv_ally, pv_foe]) == "lose", "保護NPC倒地立即判負")
+
+
+	# ---- 2026-12-27 定案：七階 MP 尺度／泥濘只上平地草地／地形適應優先／敵方 MP 成長 ----
+	for job_name in Data.JOB_SKILLS.keys():
+		var lv16 := {"job": job_name, "level": 16, "skills": [], "items": []}
+		var lv16_mp: int = Data.member_stats(lv16)["mp"]
+		var tier7_mp: int = Data.skill_by_id(Data.skill_id(job_name, 7))["mp"]
+		var tier1_mp: int = Data.skill_by_id(Data.skill_id(job_name, 1))["mp"]
+		var tier6_mp: int = Data.skill_by_id(Data.skill_id(job_name, 6))["mp"]
+		check(lv16_mp == int(round(float(Data.JOBS[job_name]["mp"]) + float(Data.GROWTH[job_name]["mp"]) * 15.0)), job_name + " Lv16基礎MP=職業基礎+MP成長×15")
+		check(lv16_mp >= tier7_mp and lv16_mp - tier7_mp >= tier1_mp, job_name + " Lv16基礎MP放得出七階且剩餘>=一階消耗")
+		check(tier6_mp < tier7_mp, job_name + " 六階消耗<七階消耗")
+	var mud_map := [".GF", "GFR", ".W."]
+	var mud_new_tiles := Rules.apply_mud(mud_map, [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(0, 2), Vector2i(1, 2)], {})
+	check(mud_new_tiles.size() == 4 and mud_new_tiles.has(Vector2i(0, 0)) and mud_new_tiles.has(Vector2i(1, 0)) and mud_new_tiles.has(Vector2i(0, 1)) and mud_new_tiles.has(Vector2i(0, 2)) and not mud_new_tiles.has(Vector2i(2, 0)) and not mud_new_tiles.has(Vector2i(1, 1)), "泥濘只上平地／草地，不上森林")
+	var mud_walker2 := mk_unit("地形適應者", "ally", Vector2i(0, 0), [])
+	mud_walker2["move"] = 2; mud_walker2["passives"] = ["passive_terrain_free"]
+	check(int(Rules.move_range(["..."], mud_walker2, [mud_walker2], {}, {Vector2i(1, 0): {"turns": 2}, Vector2i(2, 0): {"turns": 2}})[Vector2i(2, 0)]) == 2, "地形適應優先權最高、抵銷泥濘+1")
+	var MainScript := load("res://scripts/main.gd")
+	var main_inst = MainScript.new()
+	var foe_t7: Dictionary = main_inst._enemy_unit("敵法師", "元素法師", 5, 2, 1.0, 0, [1, 7])
+	var foe_t2: Dictionary = main_inst._enemy_unit("敵法師", "元素法師", 5, 2, 1.0, 0, [1, 2])
+	var foe_t6: Dictionary = main_inst._enemy_unit("敵弓手", "弓手", 5, 2, 1.0, 0, [6])
+	check(int(foe_t7["max_mp"]) == int(Data.JOBS["元素法師"]["mp"]) + 150 and int(foe_t7["mp"]) == int(foe_t7["max_mp"]), "敵方七階MP=基礎+(16-1)比照成長")
+	check(int(foe_t2["max_mp"]) == int(Data.JOBS["元素法師"]["mp"]), "敵方低階MP不成長（解鎖等級1）")
+	check(int(foe_t6["max_mp"]) == int(Data.JOBS["弓手"]["mp"]) + 120, "敵方六階MP=基礎+(13-1)")
+	main_inst.free()
+
+	# ---- 數值尺度統一（2026-12-27 B1）：單一尺度關鍵值＋舊存檔遷移 ----
+	check(Data.member_stats({"job": "重裝", "level": 1, "skills": [], "items": []})["hp"] == 340, "尺度統一：重裝Lv1 HP340")
+	check(Data.member_stats({"job": "元素法師", "level": 1, "skills": [], "items": []})["mp"] == 400, "尺度統一：法師Lv1 MP400")
+	check(Data.skill_by_id(Data.skill_id("重裝", 7))["mp"] == 270, "尺度統一：城牆消耗270")
+	check(Data.item_fx_text(Data.item_by_id("knight_armor")).contains("HP上限+350"), "尺度統一：騎士鎧HP+350顯示")
+	var mig_main = MainScript.new()
+	mig_main._apply_state({"party": [{"name": "舊", "branch": "近戰", "job": "劍士", "skills": [], "level": 3, "exp": 0, "cur_hp": 18, "items": []}, {"name": "滿", "branch": "近戰", "job": "劍士", "skills": [], "level": 3, "exp": 0, "cur_hp": -1, "items": []}], "side_progress": {"orlando": {"stage": 1, "guest": {"name": "客", "branch": "近戰", "job": "劍聖", "skills": [], "items": [], "level": 2, "exp": 0, "cur_hp": 12}}}})
+	check(int(mig_main.party[0]["cur_hp"]) == 180 and int(mig_main.party[1]["cur_hp"]) == -1, "舊存檔遷移：cur_hp乘10、滿血-1不動")
+	check(int(mig_main.side_progress["orlando"]["guest"]["cur_hp"]) == 120, "舊存檔遷移：分支客座cur_hp乘10")
+	mig_main._apply_state({"scale_version": 2, "party": [{"name": "新", "branch": "近戰", "job": "劍士", "skills": [], "level": 3, "exp": 0, "cur_hp": 180, "items": []}]})
+	check(int(mig_main.party[0]["cur_hp"]) == 180, "新存檔不重複遷移")
+	mig_main.free()
+
+
+	# ---- 職業成長系統（2026-12-27 第二批）----
+	var lv16_hp_expect := {"重裝": 790, "狂戰": 655, "劍士": 560, "弓手": 425, "元素法師": 360, "遊俠": 425, "治療師": 350, "祝福者": 350, "詛咒師": 350}
+	var lv16_mp_expect := {"重裝": 360, "狂戰": 375, "劍士": 450, "弓手": 375, "元素法師": 640, "遊俠": 465, "治療師": 610, "祝福者": 540, "詛咒師": 540}
+	for job_name in lv16_hp_expect.keys():
+		var naked := {"job": job_name, "level": 16, "skills": [], "items": [], "growth": Data.growth_for_levels(job_name, 15)}
+		var nst := Data.member_stats(naked)
+		check(int(nst["hp"]) == int(lv16_hp_expect[job_name]) and int(nst["mp"]) == int(lv16_mp_expect[job_name]), job_name + " Lv16裸裝HP/MP對照")
+	# 升級累積不重複：劍士分段加經驗到Lv3，成長=2級份；未升級不累積
+	var grow_m := Data.make_member({"name": "成長測試", "branch": "近戰", "job": "劍士", "bg": ""})
+	check(float(grow_m["growth"]["hp"]) == 0.0, "Lv1新成員成長0")
+	Data.gain_exp(grow_m, 500)
+	check(float(grow_m["growth"]["hp"]) == 0.0, "未升級不累積成長")
+	Data.gain_exp(grow_m, 500) # Lv2
+	Data.gain_exp(grow_m, 1200) # Lv3
+	check(grow_m["level"] == 3 and float(grow_m["growth"]["hp"]) == 40.0 and float(grow_m["growth"]["mp"]) == 20.0 and float(grow_m["growth"]["atk"]) == 12.0 and float(grow_m["growth"]["def"]) == 2.0, "分段升級成長累積2級份、不重複")
+	# 一次跳多級只累積跳過的級數
+	var jump_m := Data.make_member({"name": "跳級", "branch": "近戰", "job": "重裝", "bg": ""})
+	Data.gain_exp(jump_m, Data.total_exp_for_level(6))
+	check(jump_m["level"] == 6 and float(jump_m["growth"]["hp"]) == 150.0 and float(jump_m["growth"]["def"]) == 7.5, "一次跳5級成長累積5級份（含小數防禦）")
+	jump_m["items"] = []
+	check(int(Data.member_stats(jump_m)["def"]) == 98, "成長小數加總四捨五入（90+7.5→98）")
+	# 轉職保留成長、新成長生效：法師練到Lv11（MP成長16×10=160）轉劍士，再升1級MP+10
+	var switch_m := Data.make_member({"name": "轉職測試", "branch": "遠攻", "job": "元素法師", "bg": ""})
+	Data.gain_exp(switch_m, Data.total_exp_for_level(11))
+	check(switch_m["level"] == 11 and float(switch_m["growth"]["mp"]) == 160.0, "法師Lv11 MP成長累積160")
+	switch_m["job"] = "劍士"
+	check(float(switch_m["growth"]["mp"]) == 160.0 and int(Data.member_stats(switch_m)["mp"]) == 460, "轉職保留累積成長、基礎換新職業（300+160）")
+	Data.gain_exp(switch_m, Data.exp_required(11))
+	check(switch_m["level"] == 12 and float(switch_m["growth"]["mp"]) == 170.0, "轉職後升級用新職業成長率（劍士MP+10）")
+	# 舊存檔無growth遷移：以當前職業×(等級-1)回推
+	var old_m := {"name": "舊檔", "branch": "輔助", "job": "治療師", "level": 11, "exp": Data.total_exp_for_level(11), "skills": [], "items": []}
+	Data.ensure_growth(old_m)
+	check(float(old_m["growth"]["hp"]) == 100.0 and float(old_m["growth"]["mp"]) == 140.0, "舊存檔無growth以當前職業回推")
+	var old_m2 := {"name": "舊檔2", "branch": "近戰", "job": "狂戰", "level": 4, "exp": 0, "skills": [], "items": []}
+	Data.gain_exp(old_m2, Data.total_exp_for_level(5) - int(old_m2["exp"]))
+	check(old_m2["level"] == 5 and float(old_m2["growth"]["hp"]) == 100.0, "舊存檔升級先回推再累積、不漏不重（25×4）")
+	# 招募/特殊人才加入等級成長：艾莉絲Lv3聖女、薇爾丹蒂Lv5大魔導、延遲加入
+	var alice_g := Data.make_member(Flow.ALICE, true, [])
+	check(alice_g["level"] == 3 and float(alice_g["growth"]["hp"]) == 24.0 and float(alice_g["growth"]["mp"]) == 32.0, "特殊人才加入等級照自己職業成長（聖女Lv3）")
+	var verd_g := Data.make_member(Flow.VERDANDI, true, [])
+	check(verd_g["level"] == 5 and float(verd_g["growth"]["mp"]) == 72.0, "特殊人才加入等級照自己職業成長（大魔導Lv5 MP18×4）")
+	var late_party := [{"name": "甲", "level": 12}, {"name": "乙", "level": 12}]
+	var late_alice := Data.make_member(Flow.ALICE, true, late_party)
+	check(late_alice["level"] == 11 and float(late_alice["growth"]["mp"]) == 160.0, "延遲加入等級成長照加入等級累積（聖女Lv11）")
+	var recruit_g := Data.make_member({"name": "招募", "branch": "遠攻", "job": "弓手", "bg": ""}, true)
+	check(recruit_g["level"] == 1 and float(recruit_g["growth"]["hp"]) == 0.0, "城鎮招募Lv1成長0")
+	# 神殿暫行規則：來源growth歸零、接收者依當下職業累積
+	var t_src := Data.make_member({"name": "神殿來源", "branch": "近戰", "job": "劍士", "bg": ""})
+	Data.gain_exp(t_src, Data.total_exp_for_level(6))
+	var t_tgt := Data.make_member({"name": "神殿目標", "branch": "輔助", "job": "治療師", "bg": ""})
+	Data.temple_transfer(t_src, t_tgt)
+	check(t_src["level"] == 1 and float(t_src["growth"]["hp"]) == 0.0, "神殿暫行：來源等級回初始、growth歸零")
+	check(float(t_tgt["growth"]["mp"]) == 14.0 * float(int(t_tgt["level"]) - 1) and float(t_tgt["growth"]["hp"]) == 10.0 * float(int(t_tgt["level"]) - 1), "神殿暫行：接收者依當下職業成長累積")
+	# 讀檔遷移補growth（party＋分支客座）
+	var mig2_main = MainScript.new()
+	mig2_main._apply_state({"scale_version": 2, "party": [{"name": "舊", "branch": "近戰", "job": "重裝", "skills": [], "level": 6, "exp": 0, "cur_hp": -1, "items": []}], "side_progress": {"orlando": {"stage": 1, "guest": {"name": "客", "branch": "近戰", "job": "劍聖", "skills": [], "items": [], "level": 3, "exp": 0, "cur_hp": -1}}}})
+	check(float(mig2_main.party[0]["growth"]["hp"]) == 150.0, "讀檔遷移：party無growth回推補上")
+	check(float(mig2_main.side_progress["orlando"]["guest"]["growth"]["hp"]) == 50.0, "讀檔遷移：分支客座無growth回推補上")
+	mig2_main.free()
 
 	if failures == 0:
 		print("ALL TESTS PASSED")

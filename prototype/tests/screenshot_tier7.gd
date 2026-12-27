@@ -34,17 +34,17 @@ func _process(_delta: float) -> bool:
 		mage["skills"] = ["meteor"]
 		mage["items"] = []
 		mage["pos"] = Vector2i(2, 3)
-		mage["hp"] = 18
-		mage["max_hp"] = 18
-		mage["mp"] = 100
-		mage["max_mp"] = 100
+		mage["hp"] = 180
+		mage["max_hp"] = 180
+		mage["mp"] = 1000
+		mage["max_mp"] = 1000
 		mage["acted"] = false
 		# 隕石中心 (5,3)：敵人在中心與上格（森林）、隊友在左格（不受傷）
 		foe = scene.units[4]
 		foe["name"] = "敵甲"
 		foe["pos"] = Vector2i(5, 3)
-		foe["hp"] = 24
-		foe["max_hp"] = 30
+		foe["hp"] = 240
+		foe["max_hp"] = 300
 		scene.units[5]["pos"] = Vector2i(5, 2)
 		scene.units[0]["pos"] = Vector2i(4, 3)
 		scene.units[1]["pos"] = Vector2i(1, 5)

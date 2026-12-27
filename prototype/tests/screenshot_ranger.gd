@@ -32,10 +32,10 @@ func _process(_delta: float) -> bool:
 		ranger["skills"] = ["mark", "retreat_shot", "trap"]
 		ranger["items"] = ["trap_tool"]
 		ranger["pos"] = Vector2i(2, 3)
-		ranger["atk"] = 10
-		ranger["def"] = 3
-		ranger["mp"] = 30
-		ranger["max_mp"] = 30
+		ranger["atk"] = 100
+		ranger["def"] = 30
+		ranger["mp"] = 300
+		ranger["max_mp"] = 300
 		ranger["min_range"] = 2
 		ranger["max_range"] = 3
 		ranger["acted"] = false
@@ -44,9 +44,9 @@ func _process(_delta: float) -> bool:
 		scene.units[3]["pos"] = Vector2i(0, 8)
 		var foe: Dictionary = scene.units[4]
 		foe["pos"] = Vector2i(5, 3)
-		foe["hp"] = 20
-		foe["max_hp"] = 20
-		foe["def"] = 4
+		foe["hp"] = 200
+		foe["max_hp"] = 200
+		foe["def"] = 40
 		for i in range(5, scene.units.size()):
 			scene.units[i]["pos"] = Vector2i(10, i - 4)
 		# 先標記敵人，再進退射第二段選擇（落點紅格）
@@ -55,7 +55,7 @@ func _process(_delta: float) -> bool:
 		scene._finish_presentation()
 		print("MARK foe_marked=", Rules.is_marked(foe), " ranger_mp=", ranger["mp"])
 		ranger["acted"] = false
-		ranger["mp"] = 30
+		ranger["mp"] = 300
 		foe["pos"] = Vector2i(4, 3)
 		scene._select(ranger)
 		scene._on_skill_chosen("retreat_shot")
@@ -71,7 +71,7 @@ func _process(_delta: float) -> bool:
 		# 陷阱：遊俠相鄰放陷阱，敵人踩上定身；再放第二個陷阱看可見標示
 		var ranger2: Dictionary = scene.units[1]
 		ranger2["acted"] = false
-		ranger2["mp"] = 30
+		ranger2["mp"] = 300
 		ranger2["pos"] = Vector2i(2, 3)
 		scene._select(ranger2)
 		scene._ally_act(ranger2, "trap", Vector2i(3, 3))
@@ -79,12 +79,12 @@ func _process(_delta: float) -> bool:
 		print("TRAP placed=", scene.traps)
 		var foe2: Dictionary = scene.units[4]
 		foe2["pos"] = Vector2i(3, 3)
-		foe2["hp"] = 20
+		foe2["hp"] = 200
 		scene._check_trap_landing(foe2)
 		Rules.clear_root_fresh(scene.units, "enemy")
 		print("TRAP foe_hp=", foe2["hp"], " rooted=", foe2.get("rooted_turns", 0), " traps=", scene.traps)
 		ranger2["acted"] = false
-		ranger2["mp"] = 30
+		ranger2["mp"] = 300
 		scene._select(ranger2)
 		scene._ally_act(ranger2, "trap", Vector2i(2, 4))
 		scene._finish_presentation()

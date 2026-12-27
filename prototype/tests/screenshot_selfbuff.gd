@@ -35,10 +35,10 @@ func _process(_delta: float) -> bool:
 		hero["skills"] = ["roar", "sidestep", "aim", "sprint"]
 		hero["items"] = []
 		hero["pos"] = Vector2i(3, 4)
-		hero["hp"] = 26
-		hero["max_hp"] = 26
-		hero["mp"] = 30
-		hero["max_mp"] = 30
+		hero["hp"] = 260
+		hero["max_hp"] = 260
+		hero["mp"] = 300
+		hero["max_mp"] = 300
 		hero["move"] = 5
 		hero["min_range"] = 1
 		hero["max_range"] = 1
@@ -46,8 +46,8 @@ func _process(_delta: float) -> bool:
 		foe = scene.units[4]
 		foe["name"] = "敵甲"
 		foe["pos"] = Vector2i(5, 4)
-		foe["hp"] = 26
-		foe["max_hp"] = 30
+		foe["hp"] = 260
+		foe["max_hp"] = 300
 		scene.units[1]["pos"] = Vector2i(1, 6)
 		scene.units[2]["pos"] = Vector2i(1, 1)
 		scene.units[3]["pos"] = Vector2i(2, 6)
