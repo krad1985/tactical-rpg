@@ -98,6 +98,7 @@ func _process(_delta: float) -> bool:
 		3:
 			# 結束回合：玩家單位待機後友軍AI自動行動，再進敵方回合
 			scene._on_end_turn()
+			scene._on_end_turn() # 結束回合防誤按：還有人未行動要按兩次
 		14:
 			var gu := _guest_unit()
 			check(bool(gu["acted"]) or scene.turn > 1, "友軍AI在敵方回合前自動行動")

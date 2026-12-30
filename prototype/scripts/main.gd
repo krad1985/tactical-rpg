@@ -513,6 +513,11 @@ var font: Font
 var ui_nodes: Array = []
 var help_panel: Panel
 var help_btn: Button
+var terrain_label: Label # 滑鼠停留格地形（第一次玩不用猜森林／水域效果）
+var forecast_label: Label # 滑鼠停在紅框目標上的預估傷害／回復
+var end_turn_armed := false # 結束回合防誤按：還有人未行動時要按兩次
+var restart_armed := false # 重新開始防誤按（教學戰）
+var deploy_armed := false # 出發防浪費：還剩行動／招募未用時要按兩次（回城鎮重置）
 var menu_nodes: Array = []
 # 小階段一流程：title -> recruit -> battle_intro -> battle -> schedule -> town
 var screen := "title"
@@ -534,7 +539,9 @@ var load_notice := ""  # 讀檔自動卸下不合規技能的提示
 var loadout_idx := 0
 var temple_src := -1
 var temple_tgt := -1
+var temple_armed := false  # 神殿轉移不可逆，確認要按兩次；換來源／目標就解除
 var town_candidate: Dictionary = {}
+var recruit_notice := "" # 招募畫面提示（如該系已無可招募者），不用 town_msg 免得帶進戰後訊息
 var drop_choices: Array = []
 var drop_selected: Array = []  # 掉落多選已勾選的道具 id
 var drop_picks := 0  # 本次可選件數（全部戰鬥統一4，8選4／萬寶囊9選4）
@@ -569,6 +576,8 @@ var seen_items: Array = []  # 曾持有過的道具 id（整裝圖鑑：未見�
 var loadout_tab := "skills"  # 整裝下方分頁 skills/items
 var loadout_picked: Dictionary = {}  # 點選待放入格子的 {type,id}
 var loadout_msg := ""
+var loadout_context := "town"  # town=城鎮整裝；tutorial=教學戰前裝備道具教學（補給後）
+var town_place_idx := 0  # 城鎮裡逛逛目前看的去處
 var class_idx := 0
 var pending_job := ""
 var drag_src: Dictionary = {}  # 拖曳來源 {type,id,slot_kind,slot_idx,rect,label}
@@ -807,21 +816,42 @@ func _make_ui() -> void:
 	win_btn.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	_button("結束回合", Vector2(232, 664), _on_end_turn)
 	_button("重新開始", Vector2(432, 664), _restart_battle)
-	# 說明預設收合：右下「說明」按鈕點擊展開／再點擊收合，面板上移不貼底
+	# 停留資訊：地形與預估傷害（z 高於行動選單，滑鼠移開地圖即清空，不擋選單點擊）
+	forecast_label = Label.new()
+	forecast_label.position = Vector2(830, 556)
+	forecast_label.size = Vector2(420, 44)
+	forecast_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	forecast_label.add_theme_font_size_override("font_size", 16)
+	forecast_label.add_theme_stylebox_override("normal", _style_box(Color(0.08, 0.08, 0.12, 0.92), Color(0.9, 0.8, 0.4)))
+	forecast_label.z_index = 40
+	forecast_label.visible = false
+	add_child(forecast_label)
+	terrain_label = Label.new()
+	terrain_label.position = Vector2(830, 604)
+	terrain_label.size = Vector2(300, 44)
+	terrain_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	terrain_label.add_theme_font_size_override("font_size", 15)
+	terrain_label.add_theme_stylebox_override("normal", _style_box(Color(0.08, 0.08, 0.12, 0.92), Color(0.52, 0.59, 0.74)))
+	terrain_label.z_index = 40
+	terrain_label.visible = false
+	add_child(terrain_label)
+	# 說明預設收合：右下「說明」按鈕點擊展開／再點擊收合。面板要夠高裝下全部文字（舊版 198 高會溢出）
 	help_panel = Panel.new()
-	help_panel.position = Vector2(830, 448)
-	help_panel.size = Vector2(430, 198)
-	help_panel.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.08, 0.12, 0.95), Color(0.9, 0.8, 0.4)))
+	help_panel.position = Vector2(830, 60)
+	help_panel.size = Vector2(430, 586)
+	help_panel.add_theme_stylebox_override("panel", _style_box(Color(0.08, 0.08, 0.12, 1.0), Color(0.9, 0.8, 0.4)))
 	help_panel.visible = false
 	help_panel.z_index = 50
 	add_child(help_panel)
 	var help := Label.new()
-	help.text = "點我方單位→藍格移動，或右側選單選行動。\n紅格=攻擊／技能範圍，紫格=與移動重疊。\n點紅框目標施放，右鍵或 Esc 取消。\n技能耗 MP，每回合回復上限10%。\n草地可點燃（燃燒3回合）；森林移動成本2、防禦+20。\n岩石／水域不可通行。弓手射程2–3，治療0–2。\n城牆阻擋移動與直線射擊，牆後友軍遠程傷害減半。\n旋風斬／擒抱／修羅場／劍氣／貫穿箭不分敵我；修羅場自己HP降至1。\n疾風連斬／連珠箭選兩次目標，第二擊可同目標。\n爆裂箭點命中格十字傷敵點燃；天雨箭指定3×3不分敵我、平地／草地泥濘移動+1。\n無想劍擊殺再行動；火花點燃；冰錐緩速／凍水面；土牆只擋移動。\n林間隱匿森林不可選目標（範圍波及）；牽制射擊十字傷敵緩速。\n鼓舞攻+30／疾風移動+2／鐵壁防+40；連鎖攻防+20；回魔周圍回MP；再行動。\n弱化攻-30／緩速咒移動-2（2回合）；毒霧十字中毒每回合30傷（3回合）。\n封魔2回合不可用技能；混亂下回合攻擊最近單位（不分敵我、只用普攻）。\n雷鏈跳躍相鄰另一敵人（只跳一次），水面／冰面目標傷害+50%。\n衰弱領域3×3防-40、離開失效。\n獵場全場標記＋地形自由；隕石3×3高傷焦土；英雄史詩全體增益解負面。\n命運逆轉射程1-4：敵人攻／防／移動增益轉等量減益、護盾消除。\n青藍色技能不佔行動；疾走移動前施放、側步攻擊後再移動2格。"
-	help.position = Vector2(10, 6)
-	help.size = Vector2(410, 204)
-	help.add_theme_font_size_override("font_size", 13)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.text = "【基本】勝利：擊倒全部敵人；我方全倒地敗北。倒地不會永久死亡，戰後復活。\n每人每回合：移動＋一次行動（攻擊／技能／工具／待機）。全員行動完或按結束回合，換敵方行動。\n點我方單位→藍格移動，或右側選單選行動。紅格=攻擊／技能範圍，紫格=與移動重疊；範圍內可打的目標有紅框，滑鼠停上去看預估傷害。\n移動後、行動前按右鍵或 Esc 可還原移動；攻擊後不能還原。選技能後右鍵取消。\n傷害約=攻擊-防禦（地形防禦另計），攻擊必中；暴擊率看單位資訊，暴擊1.5倍。\n普通攻擊／普通治療不耗 MP；技能耗 MP，每回合回復上限10%，每場戰鬥 MP 重新補滿，不用留到下一場。\n森林移動成本2、防禦+20（少受20傷害）；岩石／水域不可通行；草地可點燃。滑鼠停在格子上看地形。\n弓手射程2–3，貼身打不到；治療師普通治療射程0–2（含自己），滿血隊友不能選。\n分支戰：客座不佔出戰6人，第一場友軍AI不可操作、第二場由你操作；標「保護」者倒地就敗北。\n【之後才會遇到】城牆阻擋移動與直線射擊，牆後友軍遠程傷害減半。\n旋風斬／擒抱／修羅場／劍氣／貫穿箭不分敵我；修羅場自己HP降至1。\n疾風連斬／連珠箭選兩次目標，第二擊可同目標。\n爆裂箭點命中格十字傷敵點燃；天雨箭指定3×3不分敵我、平地／草地泥濘移動+1。\n無想劍擊殺再行動；火花點燃；冰錐緩速／凍水面；土牆只擋移動。\n林間隱匿森林不可選目標（範圍波及）；牽制射擊十字傷敵緩速。\n鼓舞攻+30／疾風移動+2／鐵壁防+40；連鎖攻防+20；回魔周圍回MP；再行動。\n弱化攻-30／緩速咒移動-2（2回合）；毒霧十字中毒每回合30傷（3回合）。\n封魔2回合不可用技能；混亂下回合攻擊最近單位（不分敵我、只用普攻）。\n雷鏈跳躍相鄰另一敵人（只跳一次），水面／冰面目標傷害+50%。\n衰弱領域3×3防-40、離開失效。\n獵場全場標記＋地形自由；隕石3×3高傷焦土；英雄史詩全體增益解負面。\n命運逆轉射程1-4：敵人攻／防／移動增益轉等量減益、護盾消除。\n青藍色技能不佔行動；疾走移動前施放、側步攻擊後再移動2格。"
+	help.add_theme_font_size_override("font_size", 12)
+	help.add_theme_constant_override("line_spacing", -1)
+	help.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY # 中文無空格，WORD_SMART 不斷行會溢出面板右邊
+	help.clip_text = true
 	help_panel.add_child(help)
+	help.position = Vector2(10, 6)
+	help.size = Vector2(410, 574) # 先加進面板再定尺寸，避免文字最小寬度把標籤撐出面板
 	help_btn = Button.new()
 	help_btn.text = "說明"
 	help_btn.position = Vector2(1140, 656)
@@ -855,17 +885,19 @@ func _rebuild_menu() -> void:
 	menu_nodes = []
 	if selected.is_empty() or state not in ["move", "action", "skill", "sidestep"]:
 		menu_label.text = ""
+		_update_hover_info(hover_tile)
 		return
 	if state == "sidestep":
 		menu_label.text = "%s　%s" % [selected["name"], "時之沙漏：攻擊後再移動（每場一次）" if extra_move_kind == "hourglass" else "側步：再移動2格"]
 		_menu_button("原地結束", 350, _on_wait, 36)
 		return
-	menu_label.text = "%s　MP %d/%d" % [selected["name"], selected["mp"], selected["max_mp"]]
+	menu_label.text = "%s　MP %d/%d（每回合回復%d）" % [selected["name"], selected["mp"], selected["max_mp"], maxi(1, int(selected["max_mp"]) / 10)]
 	var tools := Rules.usable_tools(selected)
 	var count: int = 2 + selected["skills"].size() + tools.size() + (1 if state == "skill" else 0)
 	var step: int = 40 if count <= 9 else maxi(30, 356 / count)
 	var y := 350
-	var normal := _menu_button("普通攻擊", y, _on_normal_chosen, step - 4)
+	var normal := _menu_button("%s（射程%d-%d，不耗 MP）" % ["普通治療" if selected["healer"] else "普通攻擊", Rules.effective_min_range(selected), Rules.effective_max_range(selected)], y, _on_normal_chosen, step - 4)
+	normal.tooltip_text = "射程內受傷隊友（含自己）回復；滿血不能選" if selected["healer"] else "射程內敵人有紅框，滑鼠停上去看預估傷害"
 	normal.disabled = state == "skill"
 	y += step
 	for sid in selected["skills"]:
@@ -878,7 +910,17 @@ func _rebuild_menu() -> void:
 			b.icon = sicon
 			b.expand_icon = true
 		b.disabled = not Rules.can_use_skill(selected, sid) or sid == current_skill or (sid == "sprint" and moved)
-		b.tooltip_text = def["desc"] + ("（封魔中，不可使用技能）" if Rules.is_silenced(selected) else "") + ("（本回合已用過）" if Rules.is_self_buff(sid) and Rules.self_buff_used(selected) else "") + ("（已移動，疾走須在移動前施放）" if sid == "sprint" and moved else "")
+		# MP 消耗要連剩餘一起看：七階一放吃掉大半池，只寫消耗不知道放完還剩什麼、
+		# 要等幾回合才能再放；MP 不足變灰也要講差多少，不要只灰掉
+		var mp_cost := int(def["mp"])
+		var mp_regen := maxi(1, int(selected["max_mp"]) / 10)
+		var mp_note := ""
+		if int(selected["mp"]) >= mp_cost:
+			var mp_left := int(selected["mp"]) - mp_cost
+			mp_note = "（放完剩 %d MP%s）" % [mp_left, "，約 %d 回合後可再放這招" % int(ceil(float(mp_cost - mp_left) / float(mp_regen))) if mp_left < mp_cost else ""]
+		else:
+			mp_note = "（MP 不足，還差 %d，每回合回復 %d，約 %d 回合後可用）" % [mp_cost - int(selected["mp"]), mp_regen, int(ceil(float(mp_cost - int(selected["mp"])) / float(mp_regen)))]
+		b.tooltip_text = def["desc"] + mp_note + ("（封魔中，不可使用技能）" if Rules.is_silenced(selected) else "") + ("（本回合已用過）" if Rules.is_self_buff(sid) and Rules.self_buff_used(selected) else "") + ("（已移動，疾走須在移動前施放）" if sid == "sprint" and moved else "")
 		y += step
 	for tid in tools:
 		var tdef: Dictionary = Rules.tool_def(tid)
@@ -889,7 +931,8 @@ func _rebuild_menu() -> void:
 	if state == "skill":
 		_menu_button("取消", y, _cancel_skill, step - 4)
 		y += step
-	_menu_button("待機", y, _on_wait, step - 4)
+	_menu_button("待機（結束這人回合）", y, _on_wait, step - 4)
+	_update_hover_info(hover_tile)
 
 func _menu_button(text: String, y: int, cb: Callable, h: int = 36) -> Button:
 	var b := Button.new()
@@ -997,7 +1040,8 @@ func _refresh_info(u: Dictionary) -> void:
 			mud_note += "　治療圖騰範圍（回合開始回復50）"
 	if traps.has(u["pos"]) and String(traps[u["pos"]]["team"]) == "ally":
 		mud_note += "　我方%s陷阱%d回合" % ["強化工具" if bool(traps[u["pos"]].get("heavy", false)) else ("工具" if String(traps[u["pos"]].get("kind", "skill")) == "tool" else ""), int(traps[u["pos"]]["turns"])]
-	info_label.text = "%s（%s）%s\nHP %d/%d　MP %d/%d\n攻擊 %d　防禦 %d　移動 %d　射程 %d–%d　暴擊 %d%%\n技能：%s%s\n所在格：%s（防禦 +%d）%s" % [u["name"], u["job"], "【我方】" if u["team"] == "ally" else "【敵方】", u["hp"], u["max_hp"], u["mp"], u["max_mp"], u["atk"], u["def"], u["move"], u["min_range"], Rules.effective_max_range(u), Rules.crit_rate(u), "／".join(skill_names) if not skill_names.is_empty() else "（無）", status, t["name"], t["def"], mud_note]
+	var side_tag := "【敵方】" if u["team"] != "ally" else ("【保護對象・倒地敗北・不會移動】" if bool(u.get("protect_npc", false)) else ("【友軍 AI・不可操作】" if bool(u.get("ai_controlled", false)) else ("【客座・未正式加入】" if bool(u.get("guest", false)) else "【我方】")))
+	info_label.text = "%s（%s）%s\nHP %d/%d　MP %d/%d\n攻擊 %d　防禦 %d　移動 %d　射程 %d–%d　暴擊 %d%%\n技能：%s%s\n所在格：%s（防禦 +%d）%s" % [u["name"], u["job"], side_tag, u["hp"], u["max_hp"], u["mp"], u["max_mp"], u["atk"], u["def"], u["move"], u["min_range"], Rules.effective_max_range(u), Rules.crit_rate(u), "／".join(skill_names) if not skill_names.is_empty() else "（無）", status, t["name"], t["def"], mud_note]
 	if u["team"] == "ally":
 		# 右側一橫條道具格（名稱占位，hover 看效果），提醒玩家準備的能力
 		var cap := Label.new()
@@ -1021,6 +1065,78 @@ func _refresh_info(u: Dictionary) -> void:
 				var box2 := _icon_box("空", pos, Vector2(box_w, 48), Color(0.20, 0.20, 0.24), Color(0.5, 0.5, 0.55), 12,
 					{}, "空的道具格。", "", false, false)
 				battle_item_nodes.append(box2)
+
+## 滑鼠停留資訊：地形效果＋紅框目標預估（第一次玩不用猜森林加成與傷害怎麼算）
+func _update_hover_info(tile: Vector2i) -> void:
+	if terrain_label == null or forecast_label == null:
+		return
+	terrain_label.text = ""
+	forecast_label.text = ""
+	terrain_label.visible = false
+	forecast_label.visible = false
+	if screen != "battle":
+		return
+	var s := Rules.map_size(map_rows)
+	if tile.x < 0 or tile.y < 0 or tile.x >= s.x or tile.y >= s.y:
+		return
+	var t: Dictionary = Rules.terrain_at(map_rows, tile)
+	if not t.is_empty():
+		if not bool(t["passable"]):
+			terrain_label.text = "地形：%s（不可通行）" % t["name"]
+		elif int(t["def"]) > 0:
+			terrain_label.text = "地形：%s（移動成本%d，防禦+%d，少受%d傷害）" % [t["name"], int(t["cost"]), int(t["def"]), int(t["def"])]
+		elif String(t["name"]) == "草地":
+			terrain_label.text = "地形：草地（可被點燃）"
+		else:
+			terrain_label.text = "地形：%s" % t["name"]
+		# 地面狀態也要講（泥濘／凍結／焦土／燃燒），不然停在泥濘格只看到「平地」，
+		# 第一次遇到不知道為什麼移動變貴；有地形適應者標明不受影響
+		var ground_notes: Array = []
+		var terrain_free: bool = not selected.is_empty() and ("passive_terrain_free" in selected.get("passives", []) or Rules.is_terrain_free(selected))
+		if muddy.has(tile):
+			ground_notes.append("泥濘%d回合（移動成本+1%s）" % [int(muddy[tile]["turns"]), "，你有地形適應不受影響" if terrain_free else ""])
+		if frozen.has(tile):
+			ground_notes.append("冰面%d回合（可通行）" % int(frozen[tile]["turns"]) if String(t["name"]) == "水域" else "凍結地面%d回合（移動成本+1%s）" % [int(frozen[tile]["turns"]), "，你有地形適應不受影響" if terrain_free else ""])
+		if scorched.has(tile):
+			ground_notes.append("焦土%d回合（地形防禦加成消失）" % int(scorched[tile]["turns"]))
+		if burning.has(tile):
+			ground_notes.append("燃燒%d回合（站上面每回合受傷）" % int(burning[tile]["turns"]))
+		if not ground_notes.is_empty():
+			terrain_label.text += "　" + "、".join(ground_notes)
+	terrain_label.visible = terrain_label.text != ""
+	if selected.is_empty() or state not in ["move", "action", "skill"]:
+		return
+	var hovered := unit_at(tile)
+	# 友傷預估：不分敵我的範圍技能停在會被波及的隊友身上，先講會打掉多少，
+	# 不要按下去才知道（旋風斬相鄰、修羅場十字2、天雨箭以停留格為中心的3×3）
+	if state == "skill" and current_skill in ["whirlwind", "asura_field", "rain_arrow"] and not hovered.is_empty() and hovered["team"] == selected["team"]:
+		var in_area := false
+		if current_skill == "whirlwind":
+			in_area = Rules.manhattan(selected["pos"], hovered["pos"]) == 1
+		elif current_skill == "asura_field":
+			in_area = hovered != selected and ((hovered["pos"] in Rules.blast_cross_tiles(map_rows, selected["pos"])) or (Rules.manhattan(selected["pos"], hovered["pos"]) == 2 and (selected["pos"].x == hovered["pos"].x or selected["pos"].y == hovered["pos"].y)))
+		else:
+			in_area = tile in skill_tiles_arr and hovered["pos"] in Rules.rain_area_tiles(map_rows, tile)
+		if in_area:
+			var fdmg := Rules.skill_damage(map_rows, selected, hovered, current_skill, walls, decay_zones, scorched, frozen)
+			forecast_label.text = "注意友傷：%s會受 %d 傷害（HP %d→%d）" % [hovered["name"], fdmg, int(hovered["hp"]), maxi(0, int(hovered["hp"]) - fdmg)]
+			forecast_label.visible = true
+			return
+	if hovered.is_empty() or hovered not in targets:
+		return
+	if state == "skill" and current_skill in ["minor_heal", "heal"]:
+		var amt := mini(Rules.heal_received(hovered, Rules.skill_heal_amount(selected, current_skill)), int(hovered["max_hp"]) - int(hovered["hp"]))
+		forecast_label.text = "預估：%s回復 %d（HP %d→%d）" % [hovered["name"], amt, int(hovered["hp"]), int(hovered["hp"]) + amt]
+	elif state == "skill" and current_skill != "" and Rules.is_damage_skill(current_skill) and hovered["team"] != selected["team"]:
+		var dmg := Rules.skill_damage(map_rows, selected, hovered, current_skill, walls, decay_zones, scorched, frozen)
+		forecast_label.text = "預估：對%s造成 %d 傷害（暴擊%d，%d%%；HP %d→%d）" % [hovered["name"], dmg, Rules.crit_damage(dmg), Rules.crit_rate(selected), int(hovered["hp"]), maxi(0, int(hovered["hp"]) - dmg)]
+	elif state in ["move", "action"] and bool(selected.get("healer", false)):
+		var amt2 := mini(Rules.heal_received(hovered, Rules.heal_amount(selected)), int(hovered["max_hp"]) - int(hovered["hp"]))
+		forecast_label.text = "預估：%s回復 %d（HP %d→%d）" % [hovered["name"], amt2, int(hovered["hp"]), int(hovered["hp"]) + amt2]
+	elif state in ["move", "action"]:
+		var dmg2 := Rules.damage(map_rows, selected, hovered, walls, decay_zones, scorched)
+		forecast_label.text = "預估：對%s造成 %d 傷害（暴擊%d，%d%%；HP %d→%d）" % [hovered["name"], dmg2, Rules.crit_damage(dmg2), Rules.crit_rate(selected), int(hovered["hp"]), maxi(0, int(hovered["hp"]) - dmg2)]
+	forecast_label.visible = forecast_label.text != ""
 
 func tile_center(p: Vector2i) -> Vector2:
 	return ORIGIN + Vector2(p) * TILE + Vector2(TILE, TILE) / 2.0
@@ -1062,8 +1178,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ht := pixel_to_tile(event.position)
 		if ht != hover_tile:
 			hover_tile = ht
-			if state == "skill" and (current_skill in ["blast_arrow", "rain_arrow", "flame_cross", "suppression_shot", "cross_heal", "thrust", "chain_blessing", "poison_fog", "meteor", "decay_field", "lightning_chain"] or current_tool in ["smoke_tool", "rope", "grapple_hook", "fire_oil", "freeze_device", "heal_totem", "dense_fog_device"]):
-				queue_redraw()
+			_update_hover_info(ht)
+			queue_redraw()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		_cancel_or_undo()
@@ -1081,6 +1197,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state == "select":
 		if not clicked.is_empty():
 			_refresh_info(clicked)
+			if bool(clicked.get("protect_npc", false)):
+				_update_status("%s受傷坐著、不會移動；他倒地就敗北，治療師可治療他" % clicked["name"])
+			elif bool(clicked.get("ai_controlled", false)):
+				_update_status("%s是友軍 AI，不能操作；我方行動完、敵方行動前會自動行動" % clicked["name"])
 			if clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)) and Rules.is_confused(clicked):
 				_run_confused_ally(clicked) # 混亂：點選即自動朝最近單位移動＋普攻（可先用隊友淨化再點）
 			elif clicked["team"] == "ally" and not clicked["acted"] and not bool(clicked.get("ai_controlled", false)):
@@ -1239,9 +1359,17 @@ func _select(u: Dictionary) -> void:
 	reachable = Rules.move_range(map_rows, u, units, walls, muddy, frozen)
 	targets = Rules.action_targets(u, units, walls, map_rows, fog_zones)
 	state = "move"
+	end_turn_armed = false
+	restart_armed = false
 	_refresh_info(u)
-	_update_status("%s：點藍格移動，或點紅框%s" % [u["name"], "治療" if u["healer"] else "攻擊"])
+	if not targets.is_empty():
+		_update_status("%s：點藍格移動，或點紅框%s（停留看預估）" % [u["name"], "治療" if u["healer"] else "攻擊"])
+	elif u["healer"]:
+		_update_status("%s：點藍格移動；附近沒有受傷隊友可治療" % u["name"])
+	else:
+		_update_status("%s：點藍格移動；紅／紫格是攻擊範圍，範圍內敵人有紅框" % u["name"])
 	_rebuild_menu()
+	_update_hover_info(hover_tile)
 	queue_redraw()
 
 func _cancel_or_undo() -> void:
@@ -1274,8 +1402,9 @@ func _deselect() -> void:
 	current_skill = ""
 	current_tool = ""
 	state = "select"
-	_update_status("我方回合：點選我方單位")
+	_update_status("我方回合：點選我方單位（每人移動＋一次行動）")
 	_rebuild_menu()
+	_update_hover_info(hover_tile)
 	queue_redraw()
 
 ## 移動／位移落點踩陷阱（己方陷阱不觸發）；回傳是否觸發
@@ -1305,9 +1434,15 @@ func _move_selected(tile: Vector2i) -> void:
 	else:
 		state = "action"
 		targets = Rules.action_targets(selected, units, walls, map_rows, fog_zones)
-		_update_status("%s：點紅框%s，或右鍵還原移動" % [selected["name"], "治療" if selected["healer"] else "攻擊"])
+		if not targets.is_empty():
+			_update_status("%s：點紅框%s，或右鍵還原移動" % [selected["name"], "治療" if selected["healer"] else "攻擊"])
+		elif selected["healer"]:
+			_update_status("%s：附近沒有受傷隊友；可選右側行動、待機，或右鍵還原移動" % selected["name"])
+		else:
+			_update_status("%s：攻擊範圍內沒有敵人；可選右側技能、待機，或右鍵還原移動" % selected["name"])
 	_refresh_info(selected)
 	_rebuild_menu()
+	_update_hover_info(hover_tile)
 	queue_redraw()
 
 ## 站入聖光領域觸發（移動落點；位移落點在 Rules.apply_skill 內處理）
@@ -1322,8 +1457,14 @@ func _on_normal_chosen() -> void:
 	skill_tiles_arr = []
 	state = "action" if moved else "move"
 	targets = Rules.action_targets(selected, units, walls, map_rows, fog_zones)
-	_update_status("%s：點紅框目標" % selected["name"])
+	if not targets.is_empty():
+		_update_status("%s：點紅框目標（停留看預估）" % selected["name"])
+	elif selected["healer"]:
+		_update_status("%s：射程內沒有受傷隊友%s" % [selected["name"], "，先點藍格移動" if not moved else "；可待機或右鍵還原移動"])
+	else:
+		_update_status("%s：射程%d-%d內沒有敵人%s" % [selected["name"], Rules.effective_min_range(selected), Rules.effective_max_range(selected), "，先點藍格移動" if not moved else "；可待機或右鍵還原移動"])
 	_rebuild_menu()
+	_update_hover_info(hover_tile)
 	queue_redraw()
 
 func _on_skill_chosen(skill_id: String) -> void:
@@ -1449,7 +1590,7 @@ func _on_skill_chosen(skill_id: String) -> void:
 		hint = "點2格內空地跳劈"
 	elif not moved:
 		hint += "，或先點藍格移動"
-	_update_status("%s：%s（MP %d）%s — %s；右鍵取消" % [selected["name"], def["name"], def["mp"], def["desc"], hint])
+	_update_status("%s：%s（MP %d）%s — %s；右鍵取消" % [selected["name"], def["name"], def["mp"], String(def["desc"]).split("；")[0], hint]) # 狀態列只放說明第一句，完整說明在選單 hover
 	_rebuild_menu()
 	queue_redraw()
 
@@ -1872,6 +2013,7 @@ func _finish_presentation() -> void:
 		n.visible = true
 	if help_panel:
 		help_panel.visible = help_btn.text == "收合" # 說明面板還原演出前的開合狀態，不被 ui_nodes 全開帶出來
+	_update_hover_info(hover_tile) # 停留資訊框依有無文字顯示，不被 ui_nodes 全開帶出空框
 	# 自 buff：不佔行動、不標 acted，回到可移動／行動選單（依 moved 狀態）
 	if Rules.is_self_buff(pres_skill) and int(attacker["hp"]) > 0 and Rules.check_victory(units) == "":
 		selected = attacker
@@ -1957,6 +2099,8 @@ func _start_reaction(u: Dictionary, status_text: String = "") -> void:
 	queue_redraw()
 
 func _finish_unit() -> void:
+	end_turn_armed = false
+	restart_armed = false
 	if not selected.is_empty():
 		selected["acted"] = true
 		selected["sidestep_pending"] = false # 沒攻擊就結束：側步消失
@@ -1988,6 +2132,13 @@ func _on_wait() -> void:
 
 func _on_end_turn() -> void:
 	if state in ["select", "move", "action", "skill"]:
+		var remaining := _player_units_remaining()
+		if remaining > 0 and not end_turn_armed:
+			end_turn_armed = true
+			_update_status("還有 %d 人未行動，再按一次「結束回合」才換敵方行動" % remaining)
+			return
+		end_turn_armed = false
+		restart_armed = false
 		selected = {}
 		reachable = {}
 		targets = []
@@ -2820,7 +2971,7 @@ func _draw() -> void:
 			draw_circle(dc + Vector2(0, 10), 18, dcol)
 			draw_arc(dc + Vector2(0, 10), 21, 0, TAU, 24, Color(0.3, 0.3, 0.3, 0.8), 2.0)
 		draw_string(font, dc + Vector2(-24, -30), "倒", HORIZONTAL_ALIGNMENT_CENTER, 48, 16, Color(0.25, 0.25, 0.25))
-		draw_string(font, dc + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, Color(0.35, 0.35, 0.35))
+		draw_string(font, dc + Vector2(-48, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 96, 13, Color(0.35, 0.35, 0.35))
 	for u in units:
 		if u["hp"] <= 0:
 			continue
@@ -2907,12 +3058,18 @@ func _draw() -> void:
 			draw_string(font, c + Vector2(-48, 64), " ".join(debuff_parts), HORIZONTAL_ALIGNMENT_CENTER, 96, 14, Color(0.45, 0.20, 0.65))
 		if not tex:
 			draw_string(font, c + Vector2(-24, 6), String(u["name"]).substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 48, 20, Color.WHITE)
-		draw_string_outline(font, c + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, 4, Color(1, 1, 1, 0.85))
-		draw_string(font, c + Vector2(-32, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 64, 13, Color(0.1, 0.1, 0.1))
+		draw_string_outline(font, c + Vector2(-48, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 96, 13, 4, Color(1, 1, 1, 0.85))
+		draw_string(font, c + Vector2(-48, 50), u["name"], HORIZONTAL_ALIGNMENT_CENTER, 96, 13, Color(0.1, 0.1, 0.1))
 		if bool(u.get("protect_npc", false)):
 			draw_arc(c, 30, 0, TAU, 32, Color(0.95, 0.75, 0.2), 3.0)
 			draw_string_outline(font, c + Vector2(-32, -52), "保護", HORIZONTAL_ALIGNMENT_CENTER, 64, 15, 4, Color(1, 1, 1, 0.9))
 			draw_string(font, c + Vector2(-32, -52), "保護", HORIZONTAL_ALIGNMENT_CENTER, 64, 15, Color(0.75, 0.45, 0.0))
+		elif bool(u.get("guest", false)):
+			# 客座與一般隊員區分：第一場友軍AI、第二場可操作客座
+			var guest_tag := "友軍AI" if bool(u.get("ai_controlled", false)) else "客座"
+			draw_arc(c, 30, 0, TAU, 32, Color(0.35, 0.75, 0.95), 3.0)
+			draw_string_outline(font, c + Vector2(-40, -52), guest_tag, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, 4, Color(1, 1, 1, 0.9))
+			draw_string(font, c + Vector2(-40, -52), guest_tag, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, Color(0.05, 0.40, 0.65))
 		var bar := Rect2(c + Vector2(-24, -45), Vector2(48, 7))
 		draw_rect(bar, Color(0.2, 0.2, 0.2))
 		draw_rect(Rect2(bar.position, Vector2(48.0 * u["hp"] / u["max_hp"], 7)), Color(0.3, 0.85, 0.35))
@@ -3434,6 +3591,8 @@ func _show_party_name_input() -> void:
 	_set_battle_ui_visible(false)
 	_screen_label("補登名冊・重新取名", Vector2(140, 64), 28, 1000)
 	_ui_panel(Vector2(140, 292), Vector2(1000, 264))
+	var name_hint := _screen_label("團名最多 4 個字，後面固定接「冒險團」。不填就沿用「無名冒險團」。", Vector2(300, 326), 18, 680)
+	name_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	party_name_input = LineEdit.new()
 	party_name_input.position = Vector2(300, 386)
 	party_name_input.size = Vector2(360, 56)
@@ -3444,6 +3603,11 @@ func _show_party_name_input() -> void:
 	add_child(party_name_input)
 	screen_nodes.append(party_name_input)
 	_screen_label("冒險團", Vector2(676, 392), 30, 220)
+	var name_preview := _screen_label("送出後：無名冒險團", Vector2(300, 462), 18, 680)
+	name_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	party_name_input.text_changed.connect(func(t: String) -> void:
+		var shown := t.strip_edges()
+		name_preview.text = "送出後：%s冒險團" % (shown if shown != "" else "無名"))
 	_screen_button("確認", Vector2(740, 584), _confirm_party_name, false, 180)
 	party_name_input.grab_focus()
 	queue_redraw()
@@ -3539,9 +3703,10 @@ func _show_recruit() -> void:
 	screen = "recruit"
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	_screen_label("開頭招募", Vector2(180, 60), 34)
+	_screen_label("開頭招募", Vector2(180, 44), 34)
 	var recruit_hint := "已選滿，可確認；再點已選者可取消" if chosen.size() >= 2 else "還差 %d 位；再點已選者可取消，換一批會清除已選" % (2 - chosen.size())
-	_screen_label("選 2 位加入（已選 %d／2）　%s" % [chosen.size(), recruit_hint], Vector2(180, 115), 19)
+	_screen_label("選 2 位加入（已選 %d／2）　%s" % [chosen.size(), recruit_hint], Vector2(180, 92), 19)
+	_screen_label("原團隊：洛恩（劍士）・巴爾特（重裝）・米菈（弓手）・希雅（治療師）。換一批不限次數；沒選上的人，之後進城鎮還能招募。", Vector2(180, 122), 16, 1000)
 	var colors := [Color(0.30, 0.45, 0.85), Color(0.80, 0.45, 0.30), Color(0.35, 0.70, 0.45)]
 	for i in range(candidates.size()):
 		var c: Dictionary = candidates[i]
@@ -3561,14 +3726,26 @@ func _show_recruit() -> void:
 		card.pressed.connect(_toggle_candidate.bind(c["name"]))
 		add_child(card)
 		screen_nodes.append(card)
-		_portrait_head(c["name"], Vector2(x + 75, 186), Vector2(180, 158), is_chosen)
-		var name_l := _screen_label("%s%s" % ["✓ " if is_chosen else "", c["name"]], Vector2(x + 15, 352), 24, 300)
+		_portrait_head(c["name"], Vector2(x + 75, 186), Vector2(180, 140), is_chosen)
+		var name_l := _screen_label("%s%s" % ["✓ " if is_chosen else "", c["name"]], Vector2(x + 15, 330), 24, 300)
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var job_l := _screen_label("%s・%s・自帶%s" % [c["branch"], c["job"], Data.item_by_id(Data.recruit_accessory(c["branch"]))["name"]], Vector2(x + 15, 386), 18, 300)
+		var job_l := _screen_label("%s・%s" % [c["branch"], c["job"]], Vector2(x + 15, 362), 18, 300)
 		job_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		job_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var bg_l := _screen_label(c["bg"], Vector2(x + 25, 420), 16, 280)
+		var role_l := _screen_label(String(Data.JOB_ROLE.get(c["job"], "")), Vector2(x + 15, 388), 15, 300)
+		role_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		role_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var jd: Dictionary = Data.JOBS[c["job"]]
+		var range_txt := "%d" % int(jd["rmin"]) if int(jd["rmin"]) == int(jd["rmax"]) else "%d-%d" % [int(jd["rmin"]), int(jd["rmax"])]
+		var stat_l := _screen_label("HP%d　攻%d　防%d　移%d　射程%s" % [int(jd["hp"]), int(jd["atk"]), int(jd["def"]), int(jd["move"]), range_txt], Vector2(x + 15, 412), 16, 300)
+		stat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stat_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var acc := Data.item_by_id(Data.recruit_accessory(c["branch"]))
+		var acc_l := _screen_label("自帶%s（%s）" % [acc["name"], Data.item_fx_text(acc)], Vector2(x + 15, 436), 15, 300)
+		acc_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		acc_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bg_l := _screen_label(c["bg"], Vector2(x + 25, 462), 15, 280)
 		bg_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		bg_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bg_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3608,7 +3785,7 @@ func _show_guild_supply() -> void:
 	_render_supply()
 
 func _render_supply() -> void:
-	_render_item_choices("公會補給", "招募完成，公會提供弱特殊品與工具：選 %d 件，確認後自動裝給隊員，其餘空格以基礎飾品補滿（之後可在整裝調整）。" % Data.GUILD_SUPPLY_PICKS,
+	_render_item_choices("公會補給", "選 %d 件，確認後自動裝給隊員，其餘空格以基礎飾品補滿（之後可在整裝調整）。沒選的之後戰鬥掉落還拿得到；工具使用時佔一次行動、不耗 MP。" % Data.GUILD_SUPPLY_PICKS,
 		supply_choices, supply_selected, Data.GUILD_SUPPLY_PICKS, "supply", "確認領取", _confirm_supply, false)
 
 func _toggle_supply(id: String) -> void:
@@ -3631,7 +3808,28 @@ func _confirm_supply() -> void:
 	town_msg = "公會補給：%s。" % "、".join(parts)
 	supply_choices = []
 	supply_selected = []
-	_play_dialogue(["13_name_before", "__party_name__", "13_name_after"], _after_registration)
+	_show_supply_result(parts)
+
+## 補給分配結果：教學戰前先讓玩家看見誰拿到什麼（town_msg 要進城鎮才看得到，會被戰後訊息蓋掉）
+func _show_supply_result(parts: Array) -> void:
+	screen = "supply_result"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_screen_label("公會補給・分配結果", Vector2(180, 90), 30, 920)
+	_screen_label("已自動裝給隊員，其餘空格以基礎飾品補滿。自動分配不挑人，下一頁先整裝調整，順便學怎麼換裝備。", Vector2(180, 140), 18, 920)
+	var lines: Array = []
+	for p in parts:
+		lines.append("・%s" % p)
+	_screen_label("\n".join(lines), Vector2(220, 200), 22, 840)
+	# 2026-12-30 使用者拍板：教學戰前加裝備道具教學環節，補給分錯人當場改得了
+	_screen_button("整裝教學：調整裝備", Vector2(460, 520), func() -> void:
+		loadout_context = "tutorial"
+		loadout_tab = "items"
+		loadout_idx = 0
+		loadout_picked = {}
+		loadout_msg = ""
+		_show_loadout())
+	queue_redraw()
 
 func _after_registration() -> void:
 	if Data.should_skip_tutorial(ng_cycle, skip_tutorial_ng):
@@ -3673,9 +3871,9 @@ func _show_battle_intro() -> void:
 	_ui_panel(Vector2(340, 170), Vector2(600, 380))
 	var title := _screen_label("教學戰", Vector2(340, 220), 44, 600)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var info := _screen_label("場地：擂台\n對手：新手教官隊（隊長雷蒙）\n戰敗可重打", Vector2(340, 310), 24, 600)
+	var info := _screen_label("場地：擂台\n對手：新手教官隊（隊長雷蒙）\n勝利：擊倒全部教官隊；戰敗可重打\n每人每回合：移動＋一次行動，走錯可右鍵還原移動", Vector2(340, 300), 22, 600)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_screen_button("開始戰鬥", Vector2(460, 450), func() -> void: _start_battle("tutorial"))
+	_screen_button("開始戰鬥", Vector2(460, 462), func() -> void: _start_battle("tutorial"))
 	queue_redraw()
 
 ## 分支招募戰入口：戰前全隊＋客座恢復（重打不卡血）；進度旗標已在 side_progress
@@ -3733,12 +3931,38 @@ func _start_battle(kind: String) -> void:
 	_rebuild_menu()
 	var title := "教學戰" if kind == "tutorial" else ("外出・平原" if kind == "outside_plains" else ("外出・洞窟" if kind == "outside_cave" else ("分支戰・%s" % String(Flow.branch_battle_def(branch_talent_id, branch_stage).get("title", "")) if kind == "branch" else "%s・%s（%s）" % [schedule[round_idx]["venue"], schedule[round_idx]["team"], schedule[round_idx]["style"]])))
 	(ui_nodes[0] as Label).text = "最強冒險團決定賽 — " + title
-	_update_status("%s：點選我方單位" % title)
+	end_turn_armed = false
+	restart_armed = false
+	hover_tile = Vector2i(-999, -999)
+	_update_hover_info(hover_tile)
+	if kind == "branch":
+		# 分支戰第一次遇到客座／友軍AI／保護條件，開場先講清勝負與誰能操作
+		var bdef2 := Flow.branch_battle_def(branch_talent_id, branch_stage)
+		var talent2 := Flow.talent_by_id(branch_talent_id)
+		var branch_note := "分支戰 %d／2 場：擊倒全部敵人獲勝" % branch_stage
+		if not bdef2.get("protect_npc", {}).is_empty():
+			branch_note += "；保護%s（倒地敗北，可治療他）" % String(bdef2["protect_npc"]["name"])
+		if bool(bdef2.get("guest_ai", false)):
+			branch_note += "；%s友軍 AI（不可操作%s）" % [talent2["name"], "，只治療祝福" if String(bdef2.get("guest_ai_mode", "")) == "support" else "，我方後自動行動"]
+		else:
+			branch_note += "；%s客座，由你操作（不佔出戰 6 人）" % talent2["name"]
+		_update_status(branch_note)
+	else:
+		_update_status("%s：點選我方單位（每人移動＋一次行動；右下「說明」看規則）" % title)
 	queue_redraw()
 
 func _restart_battle() -> void:
-	if screen == "battle" and battle_kind == "tutorial":
-		_start_battle("tutorial")
+	if screen != "battle":
+		return
+	if battle_kind != "tutorial":
+		_update_status("重新開始只用在教學戰")
+		return
+	if not restart_armed:
+		restart_armed = true
+		_update_status("再按一次「重新開始」才重打教學戰（目前進度不保留）")
+		return
+	restart_armed = false
+	_start_battle("tutorial")
 
 func _resolve_battle(won: bool) -> void:
 	if battle_resolved:
@@ -3753,6 +3977,9 @@ func _resolve_battle(won: bool) -> void:
 		drop_round = round_idx
 	var catchup_names: Array = []
 	var leveled: Array = []
+	var injured_names: Array = []
+	# 追趕門檻先快照結算前的出戰6人平均（2026-12-30拍板），逐人發經驗時不跟著變
+	var avg_before := Data.deployed_avg_level(party, deployed)
 	for u in units:
 		if u["team"] != "ally":
 			continue
@@ -3762,7 +3989,9 @@ func _resolve_battle(won: bool) -> void:
 			if not guest_member.is_empty():
 				guest_member["cur_hp"] = maxi(1, int(u["hp"]))
 				if exp_gain > 0:
-					var guest_gain := Data.catchup_amount(guest_member, party, exp_gain)
+					var guest_gain := int(round(float(exp_gain) * 1.5)) if Data.catchup_eligible(guest_member, avg_before) else exp_gain
+					if guest_gain > exp_gain:
+						catchup_names.append(guest_member["name"])
 					if Data.gain_exp(guest_member, guest_gain):
 						leveled.append(guest_member["name"])
 			continue
@@ -3770,7 +3999,9 @@ func _resolve_battle(won: bool) -> void:
 			if m["name"] == u["member_name"]:
 				# 倒地戰後復活；外出傷害累積（至少留1），教學戰後進城鎮恢復
 				m["cur_hp"] = maxi(1, int(u["hp"]))
-				var member_gain := Data.catchup_amount(m, party, exp_gain) if is_outside else exp_gain
+				if battle_kind.begins_with("outside") and int(u["hp"]) < int(u["max_hp"]):
+					injured_names.append("%s HP%d/%d" % [m["name"], int(m["cur_hp"]), int(u["max_hp"])])
+				var member_gain := (int(round(float(exp_gain) * 1.5)) if Data.catchup_eligible(m, avg_before) else exp_gain) if is_outside else exp_gain
 				if is_outside and member_gain > exp_gain:
 					catchup_names.append(m["name"])
 				if exp_gain > 0 and Data.gain_exp(m, member_gain):
@@ -3780,7 +4011,9 @@ func _resolve_battle(won: bool) -> void:
 		if not catchup_names.is_empty():
 			town_msg += "追趕加成×1.5：" + "、".join(catchup_names) + "。"
 		if not leveled.is_empty():
-			town_msg += "升級：" + "、".join(leveled)
+			town_msg += "升級：" + "、".join(leveled) + "。"
+		if not injured_names.is_empty():
+			town_msg += "受傷保留（倒地者HP1）：%s；訓練恢復，或帶傷進主戰。" % "、".join(injured_names)
 	elif battle_kind == "main":
 		town_msg = "主戰鬥敗北，回到戰前狀態。"
 	elif battle_kind == "branch":
@@ -3788,9 +4021,11 @@ func _resolve_battle(won: bool) -> void:
 		for u in units:
 			if bool(u.get("protect_npc", false)) and int(u["hp"]) <= 0:
 				protect_down2 = true
-		town_msg = "保護對象倒下了，分支戰敗北，可原地重打（不扣行動）。" if protect_down2 else "分支戰敗北，可原地重打（不扣行動）。"
+		town_msg = "保護對象倒下了，分支戰敗北，可原地重打或回城鎮整裝後接續這一場（不扣行動）。" if protect_down2 else "分支戰敗北，可原地重打或回城鎮整裝後接續這一場（不扣行動）。"
 	elif battle_kind != "tutorial":
-		town_msg = "外出敗北，傷害保留。"
+		town_msg = "外出敗北，沒經驗沒掉落，行動已扣。"
+		if not injured_names.is_empty():
+			town_msg += "受傷保留（倒地者HP1）：%s；訓練恢復，或帶傷進主戰。" % "、".join(injured_names)
 	if battle_kind == "main":
 		for u in units:
 			if u["team"] == "ally" and int(u["hp"]) <= 0:
@@ -3878,6 +4113,41 @@ func _show_end_buttons(won: bool) -> void:
 	b.add_theme_font_size_override("font_size", 22)
 	add_child(b)
 	end_nodes.append(b)
+	if battle_kind == "branch" and not won:
+		# 2026-12-30 定案：敗北可回城鎮整裝／訓練後接續同一場（進度旗標 stage 不變、
+		# 不扣行動；已贏場次經驗掉落已結算領完，不會重打刷關）
+		var b2 := Button.new()
+		b2.text = "回城鎮（之後接續這一場）"
+		b2.position = Vector2(460, 516)
+		b2.size = Vector2(360, 56)
+		b2.add_theme_font_size_override("font_size", 22)
+		b2.pressed.connect(func() -> void:
+			_recover_party()
+			_save_slot(3)
+			_show_town())
+		add_child(b2)
+		end_nodes.append(b2)
+	if finished_kind == "branch":
+		# 結算訊息原本只進 town_msg、分支戰流程中看不到；戰後畫面直接講清進度與下一步
+		var end_note := Label.new()
+		var talent_name := String(Flow.talent_by_id(branch_talent_id).get("name", ""))
+		if won and branch_stage < 2:
+			end_note.text = "%s\n領完掉落進第 2 場（由你操作%s）；進度已自動存檔，中途離開可從城鎮地點拜訪接續。" % [town_msg, talent_name]
+		elif won:
+			end_note.text = "%s\n領完掉落，%s正式加入隊伍。" % [town_msg, talent_name]
+		else:
+			end_note.text = "%s\n重打或回城鎮接續都全隊恢復、不扣行動，進度保留在第 %d 場；已贏場次的經驗掉落不會重領。" % [town_msg, branch_stage]
+		end_note.position = Vector2(290, 580 if not won else 516)
+		end_note.size = Vector2(700, 64)
+		end_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		end_note.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		end_note.add_theme_font_size_override("font_size", 17)
+		end_note.add_theme_color_override("font_color", Color.WHITE)
+		end_note.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		end_note.add_theme_constant_override("shadow_offset_x", 2)
+		end_note.add_theme_constant_override("shadow_offset_y", 2)
+		add_child(end_note)
+		end_nodes.append(end_note)
 
 func _show_schedule(back: Callable = Callable()) -> void:
 	screen = "schedule"
@@ -3931,6 +4201,7 @@ func _side_entry_disabled() -> bool:
 
 func _show_town() -> void:
 	screen = "town"
+	deploy_armed = false
 	if not town_entered:
 		town_entered = true
 		_recover_party()
@@ -3941,34 +4212,62 @@ func _show_town() -> void:
 	_ui_panel(Vector2(150, 98), Vector2(480, 582))
 	_ui_panel(Vector2(670, 98), Vector2(520, 582))
 	_screen_label("城鎮", Vector2(180, 28), 38)
+	# 第一次進城鎮先講清成本規則：只有標「行動 -1」的才扣，其餘免費；剩餘行動出發後不保留
+	var legend := _screen_label("標「行動 -1」才扣行動，其餘不扣；出發後剩餘行動不保留", Vector2(360, 46), 15, 460)
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var act := _screen_label("剩餘行動：%d 次" % actions_left, Vector2(830, 38), 20, 270)
 	act.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_screen_label("隊伍 %d 人（●出戰）：\n%s" % [party.size(), _party_lines()], Vector2(695, 122), 18, 485)
-	var hint_y := 470
+	# 隊伍人多時縮小字級，特殊人才提示固定靠右欄底部，避免與隊伍名單重疊（14 人實測）
+	var party_font := 18 if party.size() <= 8 else (16 if party.size() <= 11 else 14)
+	_screen_label("隊伍 %d 人（●出戰）：\n%s" % [party.size(), _party_lines()], Vector2(695, 122), party_font, 485)
+	var hints: Array = []
 	for t in Flow.SPECIAL_TALENTS:
 		if Flow.talent_available(t, round_idx, side_done_map, _party_names()):
-			_screen_label(t["hint"], Vector2(700, hint_y), 15, 480)
-			hint_y += 26
+			hints.append(t)
+	var hint_y := 664 - hints.size() * 26
+	for t in hints:
+		_screen_label(t["hint"] + "（地點拜訪）", Vector2(700, hint_y), 15, 480)
+		hint_y += 26
 	if town_msg != "":
-		_screen_label(town_msg, Vector2(695, 560), 16, 485)
+		_screen_label(town_msg, Vector2(695, 664 - hints.size() * 26 - 34), 16, 485)
+	# 招募池全招完就直接標明，不要讓玩家點進去才發現沒人
+	var recruit_left := 0
+	for c in Flow.RECRUIT_POOL:
+		if c["name"] not in _party_names():
+			recruit_left += 1
+	var recruit_label := "招募（已無可招募者）" if recruit_left == 0 else ("招募（本次停留已招募）" if recruit_done else "招募（本次停留一次）")
 	var menu: Array = [
 		["轉職", _show_class_change, false],
-		["隊伍整裝", _show_loadout, false],
-		["招募", _show_town_recruit, recruit_done],
+		["隊伍整裝", func() -> void:
+			loadout_context = "town"
+			_show_loadout(), false],
+		[recruit_label, _show_town_recruit, recruit_done or recruit_left == 0],
 		["神殿", _show_temple, false],
 		["訓練（行動 -1）", _show_training, actions_left <= 0],
 		["外出戰鬥（行動 -1）", _show_outside_select, actions_left <= 0],
 	]
 	if _available_talents().size() > 0:
-		menu.append(["地點拜訪（行動 -1）", _show_side_places, _side_entry_disabled()])
+		# 接續分支戰不扣行動，標籤要講清，不要行動用完還寫行動 -1 讓人以為不能進
+		var any_resume := false
+		var all_resume := true
+		for t in _available_talents():
+			if side_progress.has(String(t["id"])):
+				any_resume = true
+			else:
+				all_resume = false
+		var side_label := "地點拜訪（接續分支戰・不扣行動）" if all_resume else ("地點拜訪（有接續・不扣行動）" if any_resume else "地點拜訪（行動 -1）")
+		menu.append([side_label, _show_side_places, _side_entry_disabled()])
 	menu.append(["小酒館", _show_tavern, false])
+	menu.append(["城鎮裡逛逛", _show_town_places, false])
+	menu.append(["成就清單", _show_achievements, false])
 	if round_idx >= schedule.size() and not schedule.is_empty():
 		menu.append(["新周回（保留成就道具）", func() -> void: _start_new_game(ng_cycle + 1), false])
 	else:
 		menu.append(["出發", _show_deploy, false])
 	menu.append(["設定", _show_settings, false])
+	var menu_step := 56 if menu.size() <= 10 else 48
 	for i in range(menu.size()):
-		_screen_button(menu[i][0], Vector2(180, 110 + i * 56), menu[i][1], menu[i][2], 420)
+		_screen_button(menu[i][0], Vector2(180, 110 + i * menu_step), menu[i][1], menu[i][2], 420)
 	queue_redraw()
 
 ## 設定：跳過教學戰開關、存檔／讀檔、賽程收納於此（城鎮主畫面只留入口）
@@ -3992,8 +4291,9 @@ func _show_tavern() -> void:
 	screen = "tavern"
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	_ui_panel(Vector2(190, 90), Vector2(900, 500))
-	_screen_label("小酒館", Vector2(230, 120), 36)
+	_ui_panel(Vector2(190, 70), Vector2(900, 570))
+	_screen_label("小酒館", Vector2(230, 95), 36)
+	_screen_label("不扣行動。客人會談下一場的場地、對手與準備建議。", Vector2(430, 113), 16, 560)
 	var lines: Array = []
 	if round_idx < schedule.size() and not schedule.is_empty():
 		var next_m: Dictionary = schedule[round_idx]
@@ -4003,24 +4303,140 @@ func _show_tavern() -> void:
 	else:
 		lines.append("客人甲：「冠軍隊來了！今晚這杯我請。」")
 		lines.append("客人乙：「千年慶典還沒結束，慢慢喝。」")
-	_screen_label("\n\n".join(lines), Vector2(240, 200), 21, 800)
+	_screen_label("\n\n".join(lines), Vector2(240, 155), 19, 800)
+	# 傳聞（2026-12-30拍板）：特殊人才解鎖前小酒館先有線索，混幾條一般傳聞不那麼直白
+	var rumors := _tavern_rumors()
+	if not rumors.is_empty():
+		_screen_label("—— 酒館裡的傳聞 ——\n" + "\n".join(rumors), Vector2(240, 300), 16, 800)
 	var orlando_avail := false
 	for t in _available_talents():
 		if String(t["id"]) == "orlando":
 			orlando_avail = true
 	if orlando_avail:
-		_screen_button("找老闆奧蘭多（地點拜訪・行動 -1）", Vector2(240, 470), func() -> void: _show_side("orlando"), _side_entry_disabled(), 520)
-	_screen_button("回城鎮", Vector2(790, 470), _show_town, false, 260)
+		var orlando_label := "找老闆奧蘭多（接續分支戰・不扣行動）" if side_progress.has("orlando") else "找老闆奧蘭多（地點拜訪・行動 -1）"
+		_screen_button(orlando_label, Vector2(240, 555), func() -> void: _show_side("orlando"), _side_entry_disabled(), 520)
+	_screen_button("回城鎮", Vector2(790, 555), _show_town, false, 260)
 	queue_redraw()
 
-func _small_button(text: String, pos: Vector2, cb: Callable, disabled: bool = false, w: float = 220.0) -> Button:
+## 小酒館傳聞：真線索（特殊人才，解鎖前就聽得到、加入後消失）混一般傳聞（混淆去處）
+func _tavern_rumors() -> Array:
+	var out: Array = []
+	var names := _party_names()
+	if "奧蘭多" not in names and not bool(side_done_map.get("orlando", false)):
+		out.append("客人丁：「這家店的湯，你們喝過沒？老闆年輕時好像很厲害，問他他只笑，說湯要趁熱喝。」")
+	if "艾莉絲" not in names and not bool(side_done_map.get("alice", false)):
+		out.append("客人戊：「旅店那位女僕，做事俐落得不像話。附近的人受傷，第一個想到的都是她。」")
+	if "薇爾丹蒂" not in names and not bool(side_done_map.get("verdandi", false)):
+		out.append("獵戶：「洞窟練習場深處住著人，蘑菇湯的味道飄得老遠。沒事別隨便靠近，人家喜歡安靜。」")
+	out.append("客人己：「市場那位賣舊刀的老兵，說自己以前一刀劈開過城門——他賣的刀倒是真便宜。」")
+	out.append("客人庚：「鐵匠鋪的學徒手藝不錯，就是話多，修一把劍能聊掉半個下午。」")
+	return out
+
+## 城鎮裡逛逛：一般去處對話（不扣行動、沒有獎勵），混在真線索旁邊讓城鎮像個城鎮
+const TOWN_PLACES := [
+	["市場", "市場・賣舊刀的攤子", [["賣刀老兵", "看看這把，陪我打過三場仗。……好啦，兩場。另一場是切西瓜。"], ["米菈", "切西瓜那場贏了嗎？"], ["賣刀老兵", "贏了。西瓜切得可漂亮了。"]]],
+	["鐵匠鋪", "鐵匠鋪・爐火邊", [["鐵匠學徒", "修劍啊？放著吧。對了，你們聽說沒，隔壁隊伍的隊長昨天把盾牌坐扁了——"], ["巴爾特", "……盾牌，坐不扁。"], ["鐵匠學徒", "是嗎？那他坐的應該是鍋蓋。"]]],
+	["公會佈告欄", "公會佈告欄前", [["希雅", "委託又多了。找貓的、修屋頂的、陪老爺爺下棋的……"], ["洛恩", "比賽期間先不接。記下來，賽後再說。"], ["米菈", "下棋那張我撕……啊，沒事，我就看看。"]]],
+	["神殿前廣場", "神殿前廣場", [["掃地修士", "廣場的鴿子最近變多了，慶典的關係吧。"], ["希雅", "牠們不怕人了。"], ["掃地修士", "餵的人多，自然就不怕了。人也一樣。"]]],
+	["旅店大廳", "旅店大廳", [["旅店老闆", "住得還習慣嗎？被子不夠就說，別跟我客氣。"], ["米菈", "老闆，你們這裡幫忙的人都這麼能幹嗎？"], ["旅店老闆", "能幹是能幹，就是太不愛休息，我唸都唸不聽。"]]],
+	["洞窟練習場入口", "洞窟練習場入口", [["守衛", "進去練習可以，往深處走就自己小心，裡面岔路多。"], ["米菈", "深處真的有人住啊？"], ["守衛", "有時候聞得到湯味。聞到就別吵人家，繞過去就好。"]]],
+]
+
+func _show_town_places() -> void:
+	screen = "town_places"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_ui_panel(Vector2(150, 60), Vector2(980, 560))
+	_screen_label("城鎮裡逛逛", Vector2(190, 90), 34)
+	_screen_label("不扣行動。聽聽城鎮裡的人在聊什麼。", Vector2(470, 108), 16, 560)
+	for i in range(TOWN_PLACES.size()):
+		_screen_button(("●" if i == town_place_idx else "") + String(TOWN_PLACES[i][0]), Vector2(190, 160 + i * 64), func() -> void:
+			town_place_idx = i
+			_show_town_places(), false, 280)
+	var place: Array = TOWN_PLACES[clampi(town_place_idx, 0, TOWN_PLACES.size() - 1)]
+	_screen_label(String(place[1]), Vector2(520, 160), 24, 560)
+	var lines: Array = []
+	for ln in place[2]:
+		lines.append("%s：「%s」" % [ln[0], ln[1]])
+	var body := _screen_label("\n\n".join(lines), Vector2(520, 215), 20, 560)
+	body.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_screen_button("回城鎮", Vector2(790, 540), _show_town, false, 260)
+	queue_redraw()
+
+## 成就清單（2026-12-30拍板）：8件成就道具條件／進度／已取得一次看完，入口在城鎮選單
+func _achievement_progress(aid: String) -> String:
+	if aid in achievements_owned:
+		return "已取得（跨周回保留，整裝道具表可裝）"
+	var deployed_members := _deployed_members()
+	match aid:
+		"iron_wall_emblem", "eagle_eye_lens", "space_badge":
+			var branch: String = {"iron_wall_emblem": "近戰", "eagle_eye_lens": "遠攻", "space_badge": "輔助"}[aid]
+			var n := 0
+			for m in deployed_members:
+				if Data.JOBS[m["job"]]["branch"] == branch:
+					n += 1
+			return "目前出戰%s %d／6 人，差 %d 人（決賽這樣出戰通關達成）" % [branch, n, 6 - n]
+		"dual_swordsman_proof", "strongest_firepower":
+			var job := "劍士" if aid == "dual_swordsman_proof" else "元素法師"
+			var n2 := 0
+			for m in deployed_members:
+				if m["job"] == job:
+					n2 += 1
+			return "目前出戰%s %d／6 人，差 %d 人（轉職湊齊，決賽通關達成）" % [job, n2, 6 - n2]
+		"undefeated_banner":
+			return "本輪已有人在主戰鬥倒地，資格已失去（下一輪再挑戰）" if bool(run_tracking.get("ally_downed_main", false)) else "進行中：本輪主戰鬥至今無人倒地（外出倒地不算）"
+		"wanbao":
+			return "本輪已收集 %d／%d 種，還差 %d 種" % [Data.collected_kinds(inventory), Data.collection_target(), maxi(0, Data.collection_target() - Data.collected_kinds(inventory))]
+		"hunter_compass":
+			if bool(run_tracking.get("all_outside_failed", false)):
+				return "本輪已失去資格（有行動用在訓練／地點拜訪，或行動沒用完就出發）"
+			return "進行中：本輪行動外出 %d／%d 次，全部外出才算" % [int(run_tracking.get("outside_actions", 0)), int(run_tracking.get("total_actions", 0))]
+	return ""
+
+func _show_achievements() -> void:
+	screen = "achievements"
+	_clear_screen()
+	_set_battle_ui_visible(false)
+	_screen_label("成就清單（%d／8 已取得）" % achievements_owned.size(), Vector2(70, 24), 30, 700)
+	_screen_label("成就道具跨周回保留，每人最多裝1件、佔道具格。極致編成看目前出戰名單。", Vector2(70, 64), 16, 900)
+	for i in range(Data.ACHIEVEMENT_ITEMS.size()):
+		var aid: String = Data.ACHIEVEMENT_ITEMS[i]
+		var def := Data.achievement_def(aid)
+		var owned: bool = aid in achievements_owned
+		var y := 100 + i * 68
+		var panel := Panel.new()
+		panel.position = Vector2(70, y)
+		panel.size = Vector2(1140, 62)
+		panel.add_theme_stylebox_override("panel", _style_box(Color(0.16, 0.24, 0.18, 0.95) if owned else Color(0.10, 0.10, 0.16, 0.95), Color(0.45, 0.65, 0.50, 0.8) if owned else Color(0.45, 0.48, 0.55, 0.6), 1))
+		add_child(panel)
+		screen_nodes.append(panel)
+		var icon := _item_icon_texture(aid)
+		if icon != null:
+			var tr := TextureRect.new()
+			tr.texture = icon
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.position = Vector2(82, y + 7)
+			tr.size = Vector2(48, 48)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(tr)
+			screen_nodes.append(tr)
+		_screen_label("%s「%s」→ %s" % ["●已取得" if owned else "○未取得", def["achievement"], def["name"]], Vector2(145, y + 6), 19, 420)
+		_screen_label("條件：%s" % def["condition"], Vector2(145, y + 34), 15, 620)
+		_screen_label("效果：%s" % def["desc"], Vector2(780, y + 6), 15, 410).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		_screen_label(_achievement_progress(aid), Vector2(780, y + 34), 15, 410).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_screen_button("回城鎮", Vector2(1020, 652), _show_town, false, 190)
+	queue_redraw()
+
+
+func _small_button(text: String, pos: Vector2, cb: Callable, disabled: bool = false, w: float = 220.0, h: float = 26.0, font_px: int = 14) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.position = pos
-	b.size = Vector2(w, 26)
+	b.size = Vector2(w, h)
 	b.disabled = disabled
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", font_px)
 	_plain_button(b, text.begins_with("●"))
 	b.pressed.connect(cb)
 	add_child(b)
@@ -4188,27 +4604,43 @@ func _handle_icon_click(src: Dictionary) -> void:
 		else:
 			_unequip_slot(src)
 		return
-	# 技能／被動：點選直接切換裝卸（技能格無序集合，不需先移除主動再放被動）
+	# 技能／被動：點選直接切換裝卸；格滿／被動上限時比照道具直接換（2026-12-30拍板）：
+	# 先點新技能選取，再點要換下的已裝技能（表格或上方格子）直接替換
 	if src["type"] in ["skill", "passive"]:
 		if src["id"] in m["skills"]:
-			m["skills"].erase(src["id"])
-			loadout_msg = "已卸下。"
+			if not loadout_picked.is_empty() and loadout_picked["type"] in ["skill", "passive"]:
+				_try_equip(loadout_picked, {"slot_kind": "skill", "slot_idx": m["skills"].find(src["id"])})
+			else:
+				m["skills"].erase(src["id"])
+				loadout_msg = "已卸下。"
+				loadout_picked = {}
+				_show_loadout()
 		else:
 			var r := _equip_reason(m, src)
-			if r != "":
+			if r == "技能格已滿" or r.begins_with("被動已達上限"):
+				if not loadout_picked.is_empty() and loadout_picked["type"] == src["type"] and loadout_picked["id"] == src["id"]:
+					loadout_picked = {}
+					loadout_msg = ""
+				else:
+					loadout_picked = {"type": src["type"], "id": src["id"]}
+					loadout_msg = "已選取「%s」，點要換下的已裝技能直接替換。" % src["label"]
+				_show_loadout()
+			elif r != "":
 				loadout_msg = "不能裝備：" + r
+				loadout_picked = {}
+				_show_loadout()
 			else:
 				m["skills"].append(src["id"])
 				loadout_msg = "已裝備。"
-		loadout_picked = {}
-		_show_loadout()
+				loadout_picked = {}
+				_show_loadout()
 		return
 	# 道具圖示：已裝備提示卸下方式；不可裝提示原因；其餘點選待放入
 	var reason := _equip_reason(m, src)
 	if reason == "已裝備":
 		loadout_msg = "已裝備。點格子卸下。"
 		_show_loadout()
-	elif reason != "":
+	elif reason != "" and not (reason == "道具格已滿" or reason.begins_with("已裝武器") or reason.begins_with("已裝防具") or reason.begins_with("已裝2件")):
 		loadout_msg = "不能裝備：" + reason
 		_show_loadout()
 	elif not loadout_picked.is_empty() and loadout_picked["type"] == src["type"] and loadout_picked["id"] == src["id"]:
@@ -4217,7 +4649,7 @@ func _handle_icon_click(src: Dictionary) -> void:
 		_show_loadout()
 	else:
 		loadout_picked = {"type": src["type"], "id": src["id"]}
-		loadout_msg = "已選取「%s」，點道具格放入。" % src["label"]
+		loadout_msg = "已選取「%s」，點道具格放入（點已裝的格子換下它）。" % src["label"] if reason != "" else "已選取「%s」，點道具格放入。" % src["label"]
 		_show_loadout()
 
 func _handle_drop(src: Dictionary, at: Vector2) -> void:
@@ -4305,8 +4737,14 @@ func _show_loadout() -> void:
 	# 技能格無序集合，顯示時自動被動在前、主動在後（位置不影響可裝性）
 	m["skills"] = m["skills"].filter(func(sid: String) -> bool: return Data.is_passive(sid)) + m["skills"].filter(func(sid: String) -> bool: return not Data.is_passive(sid))
 	var job: Dictionary = Data.JOBS[m["job"]]
-	_screen_label("隊伍整裝", Vector2(40, 10), 24)
-	_screen_button("回城鎮", Vector2(1060, 6), _show_town, false, 180)
+	var in_tutorial := loadout_context == "tutorial"
+	_screen_label("教學・隊伍整裝" if in_tutorial else "隊伍整裝", Vector2(40, 10), 24)
+	if in_tutorial:
+		_screen_button("完成整裝，回櫃台登記", Vector2(900, 6), func() -> void:
+			loadout_context = "town"
+			_play_dialogue(["13_name_before", "__party_name__", "13_name_after"], _after_registration), false, 340)
+	else:
+		_screen_button("回城鎮", Vector2(1060, 6), _show_town, false, 180)
 	for i in range(party.size()):
 		_small_button(("●" if i == loadout_idx else "") + party[i]["name"], Vector2(40 + i * 96, 44), func() -> void:
 			loadout_idx = i
@@ -4314,7 +4752,7 @@ func _show_loadout() -> void:
 			loadout_msg = ""
 			_show_loadout(), false, 90)
 	var st := Data.member_stats(m)
-	_screen_label("%s（%s・%s%s）Lv%d　HP%d 攻%d 防%d 移%d 射程%d-%d MP%d　技能 %d/%d（剩%d）・被動 %d/%d（剩%d）・道具格%d" % [m["name"], m["branch"], m["job"], "・特殊職業12格" if Data.is_special_job(m["job"]) else "", m["level"], st["hp"], st["atk"], st["def"], st["move"], st["rmin"], st["rmax"], st["mp"], m["skills"].size(), job["skill_slots"], int(job["skill_slots"]) - m["skills"].size(), Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m), Data.item_slots(m)], Vector2(40, 76), 15, 1200)
+	_screen_label("%s（%s・%s%s）Lv%d　HP%d 攻%d 防%d 移%d 射程%d-%d MP%d 暴擊%d%%　技能 %d/%d（剩%d）・被動 %d/%d・道具 %d/%d（剩%d）" % [m["name"], m["branch"], m["job"], "・特殊職業12格" if Data.is_special_job(m["job"]) else "", m["level"], st["hp"], st["atk"], st["def"], st["move"], st["rmin"], st["rmax"], st["mp"], st["crit"], m["skills"].size(), job["skill_slots"], int(job["skill_slots"]) - m["skills"].size(), Data.passive_count(m), Data.passive_cap(m["job"]), m["items"].size(), Data.item_slots(m), Data.item_slots(m) - m["items"].size()], Vector2(40, 76), 15, 1200)
 	# 上方一橫條格子：技能格藍、道具格橘（空間徽章道具格+3，格寬自動縮小）
 	var total_slots := int(job["skill_slots"]) + Data.item_slots(m)
 	var slot_w := minf(112.0, 1200.0 / float(total_slots) - 8.0)
@@ -4337,7 +4775,7 @@ func _show_loadout() -> void:
 				(_passive_icon_texture(arr[idx]) if is_p else _skill_icon_texture(String(Data.skill_by_id(arr[idx]).get("implemented", "")))) if kind == "skill" else _item_icon_texture(arr[idx]), false, FREE_ACTION_ICON_TINT if is_free else Color.WHITE)
 		else:
 			_icon_box("技能格" if kind == "skill" else "道具格", pos, Vector2(slot_w, 54), bg.darkened(0.35), Color(0.45, 0.47, 0.52), 13,
-				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": ""}, "點下方技能／被動直接裝卸。" if kind == "skill" else "")
+				{"type": "slot", "slot_kind": kind, "slot_idx": idx, "label": ""}, "點下方技能／被動直接裝卸。" if kind == "skill" else "點下方道具再點此格放入；點已裝格子卸下。")
 	# 分頁
 	_screen_button(("●" if loadout_tab == "skills" else "") + "技能表", Vector2(40, 166), func() -> void:
 		loadout_tab = "skills"
@@ -4345,8 +4783,10 @@ func _show_loadout() -> void:
 	_screen_button(("●" if loadout_tab == "items" else "") + "道具表", Vector2(260, 166), func() -> void:
 		loadout_tab = "items"
 		_show_loadout(), false, 200)
-	if loadout_msg != "":
-		_screen_label(loadout_msg, Vector2(490, 178), 15, 348)
+	var guide := "點技能／被動直接裝卸；1階全職業、2階限同系、3階起限本職業。\n被動佔技能格，上限為技能格一半進位；灰格停留看原因。技能格滿：點新技能，再點要換下的已裝技能。" if loadout_tab == "skills" else "點道具再點上方格子放入；格滿可點道具再點要換下的格子。\n武器／防具各1件；右下數字＝持有量，∞不限量，？？？尚未取得。"
+	if in_tutorial:
+		guide = "補給自動分配，分錯人就在這裡換：點隊員→點道具→點上方格子。\n點已裝格子可卸下；不想調整直接按右上完成。" if loadout_tab == "items" else "技能點一下就裝上、再點一次卸下；格滿時點新技能，再點要換下的已裝技能。\n教學戰用現在的技能就夠了，不想調整可直接按右上完成。"
+	_screen_label(loadout_msg if loadout_msg != "" else guide, Vector2(490, 168), 14, 480)
 	if loadout_tab == "skills":
 		_render_skill_table(m)
 		var swatch := Panel.new()  # 圖例：青藍＝不佔行動
@@ -4356,12 +4796,21 @@ func _show_loadout() -> void:
 		swatch.add_theme_stylebox_override("panel", _style_box(FREE_ACTION_BG, FREE_ACTION_BORDER, 1))
 		add_child(swatch)
 		screen_nodes.append(swatch)
-		_screen_label("青藍＝不佔行動", Vector2(66, 677), 15, 200)
+		_screen_label("青藍＝不佔行動（仍耗 MP、每回合限1招）　紫＝被動　綠✓＝已裝備", Vector2(66, 677), 15, 700)
 	else:
 		_render_item_table(m)
-		_screen_button("一鍵裝備", Vector2(980, 166), func() -> void:
+		_screen_button("一鍵裝備（數值最高）", Vector2(980, 166), func() -> void:
+			var before: Array = m["items"].duplicate()
 			var r := Data.auto_equip_numeric(m, inventory, party)
-			loadout_msg = "%s 一鍵裝備完成，要特殊效果再替換。" % m["name"] if r["changed"] else "%s 已是數值最高組合。" % m["name"]
+			var added: Array = []
+			var removed: Array = []
+			for iid in r["items"]:
+				if iid not in before:
+					added.append(Data.item_by_id(iid)["name"])
+			for iid in before:
+				if iid not in r["items"]:
+					removed.append(Data.item_by_id(iid)["name"])
+			loadout_msg = "%s 已是數值最高組合。" % m["name"] if not r["changed"] else "只作用%s。換上：%s\n卸下回道具庫：%s\n工具與特殊效果不自動裝，要用再手動換。" % [m["name"], "、".join(added) if not added.is_empty() else "無", "、".join(removed) if not removed.is_empty() else "無"]
 			loadout_picked = {}
 			_show_loadout(), false, 260)
 	queue_redraw()
@@ -4375,7 +4824,8 @@ func _equipped_by(kind: String, id: String) -> String:
 
 func _skill_tip(s: Dictionary) -> String:
 	var limit := "1階（全職業可裝）" if int(s["tier"]) == 1 else ("2階（限%s職業）" % String(Data.JOBS[s["job"]]["branch"]) if int(s["tier"]) == 2 else "專精（限%s）" % s["job"])
-	return "%s（%s %d階）\nMP %d\n%s\n限制：%s；%d級解鎖\n已裝備：%s" % [s["name"], s["job"], s["tier"], s["mp"], Data.skill_description(s), limit, Data.tier_unlock_level(int(s["tier"])), _equipped_by("skill", s["id"])]
+	var free_note := "\n青藍：不佔行動（仍耗 MP、每回合限1招）" if Rules.is_self_buff(String(s.get("implemented", ""))) else ""
+	return "%s（%s %d階）\nMP %d%s\n%s\n限制：%s；%d級解鎖\n已裝備：%s" % [s["name"], s["job"], s["tier"], s["mp"], free_note, Data.skill_description(s), limit, Data.tier_unlock_level(int(s["tier"])), _equipped_by("skill", s["id"])]
 
 func _passive_tip(pv: Dictionary) -> String:
 	var limit := "全職業可裝" if String(pv.get("branch", "")) == "通用" else "限%s職業" % String(pv.get("branch", ""))
@@ -4391,7 +4841,7 @@ func _item_tip(it: Dictionary) -> String:
 func _render_skill_table(m: Dictionary) -> void:
 	var jobs := Data.JOB_SKILLS.keys()
 	for t in range(7):
-		_screen_label("%d階" % (t + 1), Vector2(190 + t * 152, 218), 13, 60)
+		_screen_label("%d階" % (t + 1) if t < 2 else "%d階 Lv%d解鎖" % [t + 1, Data.tier_unlock_level(t + 1)], Vector2(190 + t * 152, 218), 13, 110)
 	for r in range(jobs.size()):
 		var jb: String = jobs[r]
 		_screen_label(jb, Vector2(40, 244 + r * 38), 15, 95)
@@ -4405,7 +4855,7 @@ func _render_skill_table(m: Dictionary) -> void:
 			var border := FREE_ACTION_BORDER if is_free else (Color(0.45, 0.65, 0.50) if equipped else (Color(0.75, 0.80, 0.90) if picked else Color(0.40, 0.43, 0.50)))
 			_icon_box(s["name"], Vector2(140 + t * 152, 238 + r * 38), Vector2(144, 34), bg, border, 14,
 				{"type": "skill", "id": s["id"], "label": s["name"]}, _skill_tip(s) + (("\n不可裝：" + reason) if reason != "" else ""), "", equipped, true,
-				_skill_icon_texture(String(s.get("implemented", ""))), reason != "" and not equipped, FREE_ACTION_ICON_TINT if is_free else Color.WHITE)
+				_skill_icon_texture(String(s.get("implemented", ""))), reason != "" and reason != "技能格已滿" and not equipped, FREE_ACTION_ICON_TINT if is_free else Color.WHITE)
 	# 被動四區塊（通用6＋三系專用各4；2列×9欄，左通用3欄、右近戰/遠攻/輔助各2欄，區塊內解鎖低在左上）
 	_screen_label("被動\n%d/%d 剩%d" % [Data.passive_count(m), Data.passive_cap(m["job"]), Data.passive_cap(m["job"]) - Data.passive_count(m)], Vector2(28, 598), 14, 110)
 	var col0 := 0
@@ -4420,7 +4870,7 @@ func _render_skill_table(m: Dictionary) -> void:
 			var border2 := Color(0.45, 0.65, 0.50) if equipped2 else (Color(0.75, 0.80, 0.90) if picked2 else Color(0.50, 0.42, 0.66))
 			_icon_box(pv["name"], Vector2(140 + (col0 + i % int(grp["cols"])) * 118, 594 + (i / int(grp["cols"])) * 38), Vector2(112, 34), bg2, border2, 13,
 				{"type": "passive", "id": pv["id"], "label": pv["name"]}, _passive_tip(pv) + (("\n不可裝：" + reason2) if reason2 != "" else ""), "", equipped2, true,
-				_passive_icon_texture(pv["id"]), reason2 != "" and not equipped2)
+				_passive_icon_texture(pv["id"]), reason2 != "" and reason2 != "技能格已滿" and not reason2.begins_with("被動已達上限") and not equipped2)
 		col0 += int(grp["cols"])
 
 func _render_item_table(m: Dictionary) -> void:
@@ -4463,10 +4913,21 @@ func _render_item_table(m: Dictionary) -> void:
 				_icon_box(it["name"], pos, Vector2(96, 40), bg, border, 13,
 					{"type": "item", "id": it["id"], "label": it["name"]}, _item_tip(it) + (("\n不可裝：" + reason) if reason != "" else ""),
 					"∞" if it["basic"] else (str(1 if it["id"] in achievements_owned else 0) if it["kind"] == "achievement" else str(owned)), equipped, true,
-					_item_icon_texture(it["id"]), exhausted)
+					_item_icon_texture(it["id"]), exhausted or (reason != "" and not (reason == "道具格已滿" or reason.begins_with("已裝武器") or reason.begins_with("已裝防具") or reason.begins_with("已裝2件"))))
 		y += ceil(float(ids.size()) / 11.0) * 46 + 2
 
 # ===== 轉職（城鎮獨立，不扣行動；對話框占位，劇情之後再做） =====
+# Friday 總檢第6段：點職業先預覽（轉後數值／成長率／會卸下什麼），確認才真的轉；
+# 成長率與已累積成長原本全遊戲看不到，第一次轉職只能看格數猜。
+
+func _fmt_growth(v: float) -> String:
+	return str(int(v)) if v == floor(v) else str(v)
+
+func _growth_text(g: Dictionary) -> String:
+	return "HP+%s、MP+%s、攻+%s、防+%s" % [_fmt_growth(float(g["hp"])), _fmt_growth(float(g["mp"])), _fmt_growth(float(g["atk"])), _fmt_growth(float(g["def"]))]
+
+func _range_text(st: Dictionary) -> String:
+	return "%d" % int(st["rmin"]) if int(st["rmin"]) == int(st["rmax"]) else "%d-%d" % [int(st["rmin"]), int(st["rmax"])]
 
 func _show_class_change() -> void:
 	screen = "class_change"
@@ -4474,41 +4935,108 @@ func _show_class_change() -> void:
 	_set_battle_ui_visible(false)
 	class_idx = clampi(class_idx, 0, party.size() - 1)
 	var m: Dictionary = party[class_idx]
+	var st: Dictionary = Data.member_stats(m)
+	var growth: Dictionary = Data.ensure_growth(m)
 	_screen_label("轉職", Vector2(140, 40), 34)
+	# 隊員按鈕每列9人換行（隊伍壯大後原本會排到畫面外、選不到後面的人）
 	for i in range(party.size()):
-		_small_button(("●" if i == class_idx else "") + party[i]["name"], Vector2(140 + i * 110, 96), func() -> void:
+		_small_button(("●" if i == class_idx else "") + party[i]["name"], Vector2(140 + (i % 9) * 110, 96 + (i / 9) * 32), func() -> void:
 			class_idx = i
 			pending_job = ""
 			_show_class_change(), false, 104)
+	var panel_y := 138 + (maxi(1, int(ceil(float(party.size()) / 9.0))) - 1) * 32
 	# 對話框占位（未來劇情：公會櫃台轉職儀式）
 	var panel := Panel.new()
-	panel.position = Vector2(140, 150)
-	panel.size = Vector2(1000, 110)
+	panel.position = Vector2(140, panel_y)
+	panel.size = Vector2(1000, 104)
 	panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.10, 0.16, 0.95), Color(0.55, 0.48, 0.30, 0.80), 1))
 	add_child(panel)
 	screen_nodes.append(panel)
-	var dlg := "公會櫃台：「%s 現在是%s。想轉成哪個職業？」" % [m["name"], m["job"]]
+	var dlg := "公會櫃台：「%s 現在是%s（Lv%d）。點下面的職業先看轉職後的數值，不會馬上轉；轉職不扣行動，之後隨時可以再轉回來。」" % [m["name"], m["job"], int(m["level"])]
 	if Data.is_special_job(m["job"]):
-		dlg = "公會櫃台：「%s 是%s，特殊職業共12格，不用轉職。」" % [m["name"], m["job"]]
+		dlg = "公會櫃台：「%s 是%s，特殊職業共12格（技能格%d／道具格%d），固定職業不用轉職。」" % [m["name"], m["job"], int(Data.JOBS[m["job"]]["skill_slots"]), int(Data.JOBS[m["job"]]["item_slots"])]
 	if pending_job != "":
-		dlg = "公會櫃台：「%s 從%s轉職為%s，確定嗎？不合的技能與道具會自動卸下。」" % [m["name"], m["job"], pending_job]
-	_screen_label(dlg, Vector2(170, 185), 22, 940)
+		dlg = "公會櫃台：「%s 從%s轉成%s，確定嗎？等級和已經累積的成長都保留，之後升級改用%s的成長率。」" % [m["name"], m["job"], pending_job, pending_job]
+	var dlg_l := _screen_label(dlg, Vector2(170, panel_y + 16), 20, 940)
+	dlg_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	var jobs := Data.allowed_jobs(m)
+	var jobs_y := panel_y + 118
 	for i in range(jobs.size()):
 		var jb: String = jobs[i]
 		var j: Dictionary = Data.JOBS[jb]
-		_screen_button("%s%s（技能格%d／道具格%d）" % ["●" if jb == m["job"] else "", jb, j["skill_slots"], j["item_slots"]],
-			Vector2(140 + (i % 3) * 350, 292 + (i / 3) * 62), func() -> void:
+		_screen_button("%s%s（技能格%d／道具格%d）" % ["●" if jb == m["job"] else "▶" if jb == pending_job else "", jb, j["skill_slots"], j["item_slots"]],
+			Vector2(140 + (i % 3) * 350, jobs_y + (i / 3) * 60), func() -> void:
 				pending_job = jb
 				_show_class_change(), jb == m["job"], 330)
+	# 預覽面板：沒選職業看現在的成長，選了看轉職後對照與代價
+	var prev_y := jobs_y + int(ceil(float(jobs.size()) / 3.0)) * 60 + 4
+	var prev_panel := Panel.new()
+	prev_panel.position = Vector2(140, prev_y)
+	prev_panel.size = Vector2(1000, 158)
+	prev_panel.add_theme_stylebox_override("panel", _style_box(Color(0.10, 0.10, 0.16, 0.95), Color(0.55, 0.48, 0.30, 0.80), 1))
+	add_child(prev_panel)
+	screen_nodes.append(prev_panel)
+	var prev_txt := ""
+	if pending_job == "":
+		var scope := ""
+		if Data.is_special_job(m["job"]):
+			scope = "特殊職業合計12格，比一般職業多2格。"
+		elif m["name"] == "洛恩":
+			scope = "洛恩可以轉三系九個職業，其他人只能在自己系內轉。技能格多、道具格就少（合計10格）：技能型靠技能、被動上限也較高，道具型靠裝備堆數值。"
+		else:
+			scope = "%s是%s，只能在%s三個職業之間轉。技能格多、道具格就少（合計10格）：技能型靠技能、被動上限也較高，道具型靠裝備堆數值。" % [m["name"], Data.JOBS[m["job"]]["branch"], Data.JOBS[m["job"]]["branch"]]
+		prev_txt = "%s（%s・%s）Lv%d：%s\n現在數值（含裝備）：HP%d　攻%d　防%d　移%d　射程%s　MP%d　暴擊%d%%　技能格%d／道具格%d（被動上限%d）\n每升一級：%s。已經累積的成長：%s（轉職全部保留，等級不變）。\n%s" % [
+			m["name"], Data.JOBS[m["job"]]["branch"], m["job"], int(m["level"]), String(Data.JOB_ROLE.get(m["job"], "")),
+			int(st["hp"]), int(st["atk"]), int(st["def"]), int(st["move"]), _range_text(st), int(st["mp"]), int(st["crit"]),
+			int(Data.JOBS[m["job"]]["skill_slots"]), Data.item_slots(m), Data.passive_cap(m["job"]),
+			_growth_text(Data.GROWTH[m["job"]]), _growth_text(growth), scope]
+	else:
+		var pv: Dictionary = Data.job_change_preview(m, pending_job)
+		var pst: Dictionary = pv["stats"]
+		var removed: Array = []
+		removed.append_array(pv["removed_skills"])
+		removed.append_array(pv["removed_items"])
+		var notes: Array = []
+		if not removed.is_empty():
+			notes.append("卸下的回道具庫、不會消失，空格記得去整裝補上（超格時從最後一格開始卸）。")
+		if bool(Data.JOBS[m["job"]]["healer"]) and not bool(Data.JOBS[pending_job]["healer"]):
+			notes.append("普通攻擊不再治療隊友。")
+		if not bool(Data.JOBS[m["job"]]["healer"]) and bool(Data.JOBS[pending_job]["healer"]):
+			notes.append("普通攻擊改為治療隊友。")
+		if int(pst["rmin"]) >= 2 and int(st["rmin"]) < 2:
+			notes.append("射程最小%d，貼身打不到人。" % int(pst["rmin"]))
+		if int(m.get("cur_hp", -1)) >= 0:
+			notes.append("目前HP不會回血（上限變低時目前HP跟著降到上限）。")
+		prev_txt = "%s（%s）：%s\n轉職後（含還能裝的裝備）：HP%d→%d　攻%d→%d　防%d→%d　移%d→%d　射程%s→%s　MP%d→%d　暴擊%d%%→%d%%\n技能格%d→%d／道具格%d→%d（被動上限%d→%d）。每升一級：%s（%s：%s）。\n會卸下：%s。%s" % [
+			pending_job, Data.JOBS[pending_job]["branch"], String(Data.JOB_ROLE.get(pending_job, "")),
+			int(st["hp"]), int(pst["hp"]), int(st["atk"]), int(pst["atk"]), int(st["def"]), int(pst["def"]),
+			int(st["move"]), int(pst["move"]), _range_text(st), _range_text(pst), int(st["mp"]), int(pst["mp"]), int(st["crit"]), int(pst["crit"]),
+			int(Data.JOBS[m["job"]]["skill_slots"]), int(Data.JOBS[pending_job]["skill_slots"]), Data.item_slots(m), int(Data.JOBS[pending_job]["item_slots"]) + (3 if "space_badge" in pv["items"] else 0),
+			Data.passive_cap(m["job"]), Data.passive_cap(pending_job),
+			_growth_text(Data.GROWTH[pending_job]), m["job"], _growth_text(Data.GROWTH[m["job"]]),
+			"、".join(removed) if not removed.is_empty() else "沒有，現在裝的都還能裝", " ".join(notes)]
+	var prev_l := _screen_label(prev_txt, Vector2(170, prev_y + 12), 16, 940)
+	prev_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	var btn_y := prev_y + 170
 	if pending_job != "":
-		_screen_button("確認", Vector2(140, 492), func() -> void:
-			m["job"] = pending_job # 轉職只換職業基礎；累積成長保留，之後升級用新職業成長率
-			Data.cleanup_loadout(m)
-			town_msg = "%s 轉職為%s。" % [m["name"], pending_job]
+		var target_job := pending_job
+		_screen_button("確認轉職為%s" % target_job, Vector2(140, btn_y), func() -> void:
+			var pv2: Dictionary = Data.job_change_preview(m, target_job)
+			Data.change_job(m, target_job)
+			var gone: Array = []
+			gone.append_array(pv2["removed_skills"])
+			gone.append_array(pv2["removed_items"])
+			town_msg = "%s 轉職為%s（Lv%d不變，已累積成長保留）。" % [m["name"], target_job, int(m["level"])]
+			if not gone.is_empty():
+				town_msg += "卸下：%s，記得去整裝補空格。" % "、".join(gone)
 			pending_job = ""
 			_show_town(), false, 330)
-	_screen_button("回城鎮", Vector2(140, 560), _show_town, false, 330)
+		_screen_button("不轉了", Vector2(490, btn_y), func() -> void:
+			pending_job = ""
+			_show_class_change(), false, 200)
+		_screen_button("回城鎮", Vector2(710, btn_y), _show_town, false, 330)
+	else:
+		_screen_button("回城鎮", Vector2(140, btn_y), _show_town, false, 330)
 	queue_redraw()
 
 
@@ -4522,25 +5050,49 @@ func _show_town_recruit() -> void:
 	if recruit_done:
 		_screen_label("本次停留已招募，下次再來。", Vector2(180, 140), 20)
 	elif town_candidate.is_empty():
-		_screen_label("選職業類別後隨機一位候選。拒絕後本次不刷新。", Vector2(180, 140), 20, 900)
-		for i in range(Data.BRANCHES.size()):
-			var br: String = Data.BRANCHES[i]
-			_screen_button(br, Vector2(180 + i * 300, 240), func() -> void:
+		# 不扣行動、每次停留一次；先列目前組成，第一次選才知道缺哪一系
+		var comp: Array = []
+		for br2 in Data.BRANCHES:
+			var cnt := 0
+			for m in party:
+				if m["branch"] == br2:
+					cnt += 1
+			comp.append("%s %d 人" % [br2, cnt])
+		_screen_label("招募不扣行動，每次停留一次。選一系，隨機來一位該系候選（出戰上限 6 人，新人先在隊伍裡待命）。\n目前隊伍 %d 人：%s。拒絕後本次停留不再刷新，下次停留還能再招募。" % [party.size(), "、".join(comp)], Vector2(180, 140), 20, 920).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		if recruit_notice != "":
+			_screen_label(recruit_notice, Vector2(180, 238), 18, 920)
+		# 該系候選池已空就不顯示該系（2026-12-30拍板）；三系全空顯示已無可招募者
+		var avail_branches: Array = []
+		for br0 in Data.BRANCHES:
+			for c0 in Flow.RECRUIT_POOL:
+				if c0["branch"] == br0 and c0["name"] not in _party_names():
+					avail_branches.append(br0)
+					break
+		if avail_branches.is_empty():
+			_screen_label("已無可招募者，招募池的人都加入了。", Vector2(180, 292), 20, 920)
+		for i in range(avail_branches.size()):
+			var br: String = avail_branches[i]
+			_screen_button(br, Vector2(180 + i * 300, 292), func() -> void:
 				var names: Array = []
 				for m in party:
 					names.append(m["name"])
 				town_candidate = Data.draw_recruit(rng, br, names)
 				if town_candidate.is_empty():
-					town_msg = "%s職業已無可招募者。" % br
-					recruit_done = true
-					_show_town()
+					# 該系沒人不要吃掉本次招募，留在招募畫面改選別系
+					recruit_notice = "%s已無可招募者，改選其他系（本次招募還沒用掉）。" % br
+					_show_town_recruit()
 				else:
+					recruit_notice = ""
 					_show_town_recruit(), false, 260)
 	else:
 		var c := town_candidate
 		_portrait_head(c["name"], Vector2(180, 160), Vector2(240, 212), true)
-		_screen_label("%s（%s・%s）\n自帶：基礎武器＋防具＋%s\n\n%s" % [c["name"], c["branch"], c["job"], Data.item_by_id(Data.recruit_accessory(c["branch"]))["name"], c["bg"]], Vector2(470, 190), 26, 620)
-		_screen_button("接受", Vector2(180, 430), func() -> void:
+		# 與開頭招募卡同樣的資訊：定位＋數值＋自帶飾品效果，不然接受／拒絕只能看名字
+		var jd: Dictionary = Data.JOBS[c["job"]]
+		var range_txt := "%d" % int(jd["rmin"]) if int(jd["rmin"]) == int(jd["rmax"]) else "%d-%d" % [int(jd["rmin"]), int(jd["rmax"])]
+		var acc := Data.item_by_id(Data.recruit_accessory(c["branch"]))
+		_screen_label("%s（%s・%s）Lv1\n%s\nHP%d　攻%d　防%d　移%d　射程%s\n自帶：基礎武器＋防具＋%s（%s）\n\n%s\n\n接受不扣行動；等級落後隊伍時，訓練／外出經驗有追趕加成×1.5。拒絕後本次停留不再刷新。" % [c["name"], c["branch"], c["job"], String(Data.JOB_ROLE.get(c["job"], "")), int(jd["hp"]), int(jd["atk"]), int(jd["def"]), int(jd["move"]), range_txt, acc["name"], Data.item_fx_text(acc), c["bg"]], Vector2(470, 170), 22, 620)
+		_screen_button("接受", Vector2(180, 498), func() -> void:
 			var joined_name := String(town_candidate["name"])
 			party.append(Data.make_member(town_candidate, true))
 			Data.fill_basic_accessories([party[party.size() - 1]], inventory, party)
@@ -4552,12 +5104,12 @@ func _show_town_recruit() -> void:
 				_play_dialogue([join_scene], _show_town)
 			else:
 				_show_town())
-		_screen_button("拒絕", Vector2(620, 430), func() -> void:
+		_screen_button("拒絕", Vector2(620, 498), func() -> void:
 			town_msg = "拒絕了 %s。" % town_candidate["name"]
 			town_candidate = {}
 			recruit_done = true
 			_show_town())
-	_screen_button("回城鎮", Vector2(180, 560), _show_town)
+	_screen_button("回城鎮（稍後再決定）" if not town_candidate.is_empty() else "回城鎮", Vector2(180, 560), _show_town)
 	queue_redraw()
 
 # ===== 神殿 =====
@@ -4567,31 +5119,59 @@ func _show_temple() -> void:
 	_clear_screen()
 	_set_battle_ui_visible(false)
 	_screen_label("神殿・經驗轉移", Vector2(120, 40), 28)
+	_screen_label("不扣行動、不限次數。把沒在上場的人的經驗轉給主力；來源回 Lv1、已累積成長歸零、超過 Lv1 解鎖的技能／被動卸下（道具不動）。\n目標得來源 80%，損失最多約來源一級需求（大額比例較低）；不能取消，轉回來再損失一次。", Vector2(400, 44), 16, 720).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	_screen_label("來源：", Vector2(120, 100), 19)
 	_screen_label("目標：", Vector2(680, 100), 19)
+	# 緊湊列高：隊伍最多約14人，舊列距34會壓到預覽與按鈕
 	for i in range(party.size()):
 		var m: Dictionary = party[i]
-		_small_button("%s%s Lv%d 經驗%d（距下一級%d）" % ["●" if i == temple_src else "", m["name"], m["level"], m["exp"], Data.exp_to_next(m)], Vector2(120, 140 + i * 34), func() -> void:
+		var tag := "（出戰）" if m["name"] in deployed else ""
+		_small_button("%s%s%s Lv%d 經驗%d（距下一級%d）" % ["●" if i == temple_src else "", m["name"], tag, m["level"], m["exp"], Data.exp_to_next(m)], Vector2(120, 132 + i * 24), func() -> void:
 			temple_src = i
-			_show_temple(), false, 420)
-		_small_button("%s%s Lv%d 經驗%d（距下一級%d）" % ["●" if i == temple_tgt else "", m["name"], m["level"], m["exp"], Data.exp_to_next(m)], Vector2(680, 140 + i * 34), func() -> void:
+			temple_armed = false
+			_show_temple(), false, 420, 22, 13)
+		_small_button("%s%s%s Lv%d 經驗%d（距下一級%d）" % ["●" if i == temple_tgt else "", m["name"], tag, m["level"], m["exp"], Data.exp_to_next(m)], Vector2(680, 132 + i * 24), func() -> void:
 			temple_tgt = i
-			_show_temple(), false, 420)
+			temple_armed = false
+			_show_temple(), false, 420, 22, 13)
 	var preview := "選來源與目標。"
 	var can := temple_src >= 0 and temple_tgt >= 0 and temple_src != temple_tgt and int(party[temple_src]["exp"]) > 0
-	if temple_src >= 0 and temple_tgt >= 0 and temple_src != temple_tgt:
+	if temple_src >= 0 and temple_src == temple_tgt:
+		preview = "來源與目標不能是同一人。"
+	elif temple_src >= 0 and temple_tgt >= 0 and int(party[temple_src]["exp"]) <= 0:
+		preview = "%s 經驗 0，沒有可轉移的經驗。" % party[temple_src]["name"]
+	elif can:
 		var src: Dictionary = party[temple_src]
 		var tgt: Dictionary = party[temple_tgt]
-		var gain := Data.temple_gain(int(src["exp"]))
-		preview = "%s 經驗 %d → 回初始 Lv1；%s 得到 %d，經驗 %d→%d（Lv%d→Lv%d）；損失 %d。" % [src["name"], src["exp"], tgt["name"], gain, tgt["exp"], int(tgt["exp"]) + gain, tgt["level"], Data.level_from_exp(int(tgt["exp"]) + gain), int(src["exp"]) - gain]
-	_screen_label(preview, Vector2(120, 460), 20, 1000)
-	_screen_button("確認", Vector2(120, 540), func() -> void:
-		var gain := Data.temple_transfer(party[temple_src], party[temple_tgt])
-		town_msg = "神殿轉移完成：%s 得到經驗 %d。" % [party[temple_tgt]["name"], gain]
+		var pv := Data.temple_preview(src, tgt)
+		var sst: Dictionary = Data.member_stats(src)
+		var tst: Dictionary = Data.member_stats(tgt)
+		var tier_txt := "，%d階技能開放！" % int(pv["new_tier"]) if int(pv["new_tier"]) > 0 else ""
+		preview = "%s 經驗 %d → 回初始 Lv1；%s 得到 %d，經驗 %d→%d（Lv%d→Lv%d%s）；損失 %d（%d%%）。\n%s 數值（含裝備）：HP%d→%d　MP%d→%d　攻%d→%d　防%d→%d；已累積成長（%s）歸零；超過 Lv1 解鎖的技能／被動卸下：%s（道具不動）。\n%s 數值：HP%d→%d　MP%d→%d　攻%d→%d　防%d→%d；升級成長依目前職業（%s）。" % [
+			src["name"], src["exp"], tgt["name"], pv["gain"], tgt["exp"], pv["tgt_exp"], tgt["level"], pv["tgt_level"], tier_txt, pv["loss"],
+			int(round(float(pv["loss"]) / float(maxi(1, int(src["exp"]))) * 100.0)),
+			src["name"], sst["hp"], pv["src_stats"]["hp"], sst["mp"], pv["src_stats"]["mp"], sst["atk"], pv["src_stats"]["atk"], sst["def"], pv["src_stats"]["def"],
+			_growth_text(pv["src_growth_cleared"]), "、".join(pv["src_removed_skills"]) if not pv["src_removed_skills"].is_empty() else "無",
+			tgt["name"], tst["hp"], pv["tgt_stats"]["hp"], tst["mp"], pv["tgt_stats"]["mp"], tst["atk"], pv["tgt_stats"]["atk"], tst["def"], pv["tgt_stats"]["def"],
+			_growth_text(pv["tgt_growth_gain"])]
+	var preview_y := maxf(430.0, 140.0 + float(party.size()) * 24.0 + 8.0)
+	var preview_l := _screen_label(preview, Vector2(120, preview_y), 17, 1040)
+	preview_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_screen_button("再按一次確認轉移（不能取消）" if temple_armed and can else "確認轉移", Vector2(120, preview_y + 124), func() -> void:
+		if not temple_armed:
+			temple_armed = true
+			_show_temple()
+			return
+		var removed_skills: Array = []
+		var gain := Data.temple_transfer(party[temple_src], party[temple_tgt], removed_skills)
+		town_msg = "神殿轉移完成：%s 得到經驗 %d（Lv%d），%s 回 Lv1。" % [party[temple_tgt]["name"], gain, party[temple_tgt]["level"], party[temple_src]["name"]]
+		if not removed_skills.is_empty():
+			town_msg += "卸下超過 Lv1 解鎖的技能：%s。" % "、".join(removed_skills)
 		temple_src = -1
 		temple_tgt = -1
+		temple_armed = false
 		_show_town(), not can)
-	_screen_button("回城鎮", Vector2(620, 540), _show_town)
+	_screen_button("回城鎮", Vector2(620, preview_y + 124), _show_town)
 	queue_redraw()
 
 # ===== 訓練 =====
@@ -4600,20 +5180,31 @@ func _show_training() -> void:
 	screen = "training"
 	_clear_screen()
 	_set_battle_ui_visible(false)
-	# 清掉失效索引；首次進入預選前3人，方便直接確認
+	# 清掉失效索引；首次進入預選出戰6人（不是隨便前3人），可再點選增減
 	train_selected = train_selected.filter(func(i): return int(i) >= 0 and int(i) < party.size())
 	if train_selected.is_empty():
-		for i in range(mini(3, party.size())):
-			train_selected.append(i)
+		for i in range(party.size()):
+			if party[i]["name"] in deployed:
+				train_selected.append(i)
+		if train_selected.is_empty():
+			for i in range(mini(6, party.size())):
+				train_selected.append(i)
 	var count := train_selected.size()
 	var pool := Data.train_pool_exp(round_idx)
 	var base := Data.train_exp(round_idx, count)
 	_screen_label("訓練", Vector2(140, 40), 30)
-	_screen_label("已選 %d 人，經驗池 %d，每人 +%d（%d%%）" % [count, pool, base, int(round(Data.train_share(count) * 100.0))], Vector2(140, 95), 19, 1040)
+	_screen_label("開始訓練扣 1 行動：不打架、保證拿到經驗、沒掉落、全隊恢復（沒選的人也恢復）；沒出戰的人也能練。\n選的人越多每人越少；訓練基準隨輪次增加（後期升級費用也增加）。外出每人經驗較多又有掉落，但要打架且受傷保留；專練1人則比外出多。", Vector2(300, 44), 16, 860).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	# 「經驗池」不是總量上限：每人拿基準的比例，合計可超過基準；合計與追趕門檻直接寫出
+	var catchup_avg := Data.deployed_avg_level(party, deployed)
+	var total_actual := 0
+	for i in train_selected:
+		total_actual += Data.catchup_amount_avg(party[i], catchup_avg, base)
+	var summary_l := _screen_label("已選 %d 人，每人 +%d（基準 %d 的 %d%%），合計 +%d。出戰6人平均 Lv%.1f，低於平均者追趕×1.5（板凳不拉低門檻）。" % [count, base, pool, int(round(Data.train_share(count) * 100.0)), total_actual, catchup_avg], Vector2(140, 95), 18, 1040)
+	summary_l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	for i in range(party.size()):
 		var m: Dictionary = party[i]
 		var picked: bool = i in train_selected
-		var amount := Data.catchup_amount(m, party, base) if picked else 0
+		var amount := Data.catchup_amount_avg(m, catchup_avg, base) if picked else 0
 		var bonus := "（追趕×1.5）" if picked and amount > base else ""
 		var row_txt := "%s%s Lv%d（距下一級%d）" % ["○", m["name"], m["level"], Data.exp_to_next(m)]
 		if picked:
@@ -4627,11 +5218,11 @@ func _show_training() -> void:
 				train_selected.append(i)
 			_show_training(), false, 500)
 	var confirm_y := 170 + int(ceil(float(party.size()) / 2.0)) * 38
-	_screen_button("開始訓練", Vector2(140, confirm_y), func() -> void:
+	_screen_button("開始訓練（行動 -1）", Vector2(140, confirm_y), func() -> void:
 		_spend_town_action("training")
 		var amounts := {}
 		for i in train_selected:
-			amounts[i] = Data.catchup_amount(party[i], party, base)
+			amounts[i] = Data.catchup_amount_avg(party[i], catchup_avg, base)
 		var names: Array = []
 		var boosted: Array = []
 		for i in train_selected:
@@ -4644,6 +5235,7 @@ func _show_training() -> void:
 		if not boosted.is_empty():
 			town_msg += "，追趕加成×1.5：" + "、".join(boosted)
 		town_msg += "，全隊恢復。"
+		train_selected = []  # 下次進訓練重新預選出戰6人，不沿用舊勾選
 		_show_town(), actions_left <= 0 or count == 0, 520)
 	_screen_button("回城鎮", Vector2(720, confirm_y), _show_town, false, 320)
 	queue_redraw()
@@ -4668,13 +5260,46 @@ func _show_outside_select() -> void:
 			speaker = m["name"]
 			break
 	_screen_label("%s：「洛恩，我們要去哪裡探索？」" % speaker, Vector2(220, 195), 26, 840)
-	_screen_button("平原", Vector2(220, 330), func() -> void:
+	# payoff 與代價先講清：誰上場、贏拿什麼、輸虧什麼、傷會保留；平原／洞窟差別只在敵人與地形
+	var roster_names: Array = []
+	for m in party:
+		if m["name"] in deployed:
+			roster_names.append(m["name"])
+	if roster_names.size() != 6:
+		roster_names = []
+		for m in party.slice(0, mini(6, party.size())):
+			roster_names.append(m["name"])
+	# 追趕名單、目前帶傷、最後1行動的後果先講清：這些都影響要不要現在外出
+	var roster_members: Array = []
+	for nm in roster_names:
+		for m in party:
+			if m["name"] == nm:
+				roster_members.append(m)
+	var catchup_avg := Data.deployed_avg_level(party, roster_names)
+	var catchup_txt: Array = []
+	var injured_txt: Array = []
+	for m in roster_members:
+		if Data.catchup_eligible(m, catchup_avg):
+			catchup_txt.append("%s +%d" % [m["name"], Data.catchup_amount_avg(m, catchup_avg, Data.outside_exp(round_idx))])
+		if int(m.get("cur_hp", -1)) >= 0 and int(m["cur_hp"]) < int(Data.member_stats(m)["hp"]):
+			injured_txt.append("%s HP%d/%d" % [m["name"], int(m["cur_hp"]), int(Data.member_stats(m)["hp"])])
+	var outside_txt := "扣 1 行動，出戰 6 人（%s）打 4 名敵人；沒上場的人沒經驗。\n贏：上場每人經驗 +%d、掉落 8 選 4；輸：沒經驗沒掉落，行動照扣。出戰6人平均 Lv%.1f，低於平均者追趕×1.5：%s。\n受傷保留、倒地者以 HP1 回來，下一場就以剩餘 HP 上場（訓練恢復，或帶傷進主戰；主戰勝利後恢復）。想換人先回城鎮「出發」選人。" % [
+		"、".join(roster_names), Data.outside_exp(round_idx), catchup_avg,
+		"、".join(catchup_txt) if not catchup_txt.is_empty() else "上場者無人符合"]
+	if not injured_txt.is_empty():
+		outside_txt += "\n目前帶傷：%s。" % "、".join(injured_txt)
+	if actions_left == 1:
+		outside_txt += "\n這是最後 1 行動：外出後沒行動可訓練恢復，受傷就帶進主戰。"
+	_screen_label(outside_txt, Vector2(220, 278), 17, 880).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_screen_button("平原（行動 -1）", Vector2(220, 462), func() -> void:
 		_spend_town_action("outside")
 		_start_battle("outside_plains"), actions_left <= 0, 360)
-	_screen_button("洞窟", Vector2(660, 330), func() -> void:
+	_screen_button("洞窟（行動 -1）", Vector2(660, 462), func() -> void:
 		_spend_town_action("outside")
 		_start_battle("outside_cave"), actions_left <= 0, 360)
-	_screen_button("回城鎮", Vector2(220, 450), _show_town, false, 360)
+	_screen_label("野狼群首領＋盜匪弓手／法師／重裝\n開闊，有草地與森林", Vector2(220, 524), 16, 360)
+	_screen_label("洞窟詛咒師／遊俠／重裝／狂戰\n岩石多，通道較窄", Vector2(660, 524), 16, 360)
+	_screen_button("回城鎮", Vector2(220, 600), _show_town, false, 360)
 	queue_redraw()
 
 func _show_drops() -> void:
@@ -4684,14 +5309,42 @@ func _show_drops() -> void:
 	var spec := Data.drop_spec(drop_kind, Data.party_has_wanbao(party))
 	drop_picks = int(spec["picks"])
 	drop_next = "schedule" if drop_kind == "tutorial" else ("branch" if drop_kind == "branch" else "town")
-	# 無章節池鎖定：稀有度權重隨輪次提高；抽選優先未持有種類、持有滿2件不掉、基礎不進池
+	# 無章節池鎖定：稀有度權重隨輪次提高；候選6未持有＋2已持有（萬寶囊7＋2），持有滿2件不掉、基礎不進池
 	drop_choices = Data.draw_drops(rng, inventory, drop_round, int(spec["choices"]))
 	drop_selected = []
 	_render_drops()
 
 func _render_drops() -> void:
-	_render_item_choices("戰鬥掉落", "點卡片勾選，選滿後按確認帶走。已持有者可再拿第2件分給隊員。",
+	_render_item_choices("戰鬥掉落", "點卡片勾選，再點取消；選滿想換先取消一件，確認後不能改選。\n標「已持有1件」的是第2件，可給第二位隊員裝。沒選的之後還會掉；帶走的進道具庫，回城鎮整裝換上。",
 		drop_choices, drop_selected, drop_picks, "drop", "確認帶走", _confirm_drops, true)
+
+## 掉落／補給卡的比較行：武器／防具列能裝隊員目前同類現裝（不重複、最多2種），
+## 讓第一次選的人看得出是升級還是換口味；特殊品／工具講佔格與要不要換下一件。
+func _item_compare_line(it: Dictionary) -> String:
+	var eligible: Array = []
+	for m in party:
+		if it["limit"] == "全" or String(Data.JOBS[m["job"]]["branch"]) == it["limit"]:
+			eligible.append(m)
+	if eligible.is_empty():
+		return "目前隊伍沒人能裝"
+	if it["kind"] in ["weapon", "armor"]:
+		var seen: Array = []
+		var parts: Array = []
+		for m in eligible:
+			for iid in m["items"]:
+				var cur := Data.item_by_id(iid)
+				if cur["kind"] == it["kind"] and iid not in seen:
+					seen.append(iid)
+					var cur_fx := Data.item_fx_text(cur)
+					parts.append(cur["name"] + (cur_fx if cur_fx != "" else ""))
+		if parts.is_empty():
+			return "現裝：無"
+		var shown := parts.slice(0, 2)
+		return "現裝：" + "、".join(shown) + ("等" if parts.size() > 2 else "")
+	for m in eligible:
+		if m["items"].size() < Data.item_slots(m):
+			return "佔1道具格"
+	return "佔1道具格，裝時換下一件"
 
 ## 掉落（8選4／萬寶囊9選4）與公會補給（8選4）共用卡片版面：3欄×3列排得下9張，
 ## 框線低調（未選細淡邊、已選金邊＋勾），右上角標限制與已持有狀態（新道具／已持有N件）。
@@ -4699,9 +5352,10 @@ func _render_item_choices(title: String, subtitle: String, choices: Array, selec
 	_clear_screen()
 	var need := mini(picks, choices.size())
 	_screen_label("%s：選擇 %d 件（目前 %d／%d）" % [title, need, selected.size(), need], Vector2(70, 34), 28, 760)
-	_screen_label(subtitle, Vector2(70, 76), 17, 900)
+	var subtitle_lbl := _screen_label(subtitle, Vector2(70, 76), 17, 800 if show_collected else 1140)
+	subtitle_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY  # 中文長句無空格，WORD_SMART 不會在寬度內斷行
 	if show_collected:
-		var collected := _screen_label("已收集 %d／%d 種" % [Data.collected_kinds(inventory), Data.collection_target()], Vector2(890, 40), 20, 320)
+		var collected := _screen_label("已收集 %d／%d 種\n集滿得萬寶囊（裝備後候選+1）" % [Data.collected_kinds(inventory), Data.collection_target()], Vector2(870, 34), 18, 340)
 		collected.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if choices.is_empty():
 		_screen_label("本次無掉落。", Vector2(180, 180), 22)
@@ -4711,38 +5365,42 @@ func _render_item_choices(title: String, subtitle: String, choices: Array, selec
 			var it := Data.item_by_id(choices[i])
 			var owned := int(inventory.get(it["id"], 0))
 			var picked: bool = it["id"] in selected
-			var limit_txt := "不限職業" if it["limit"] == "全" else "限%s職業" % it["limit"]
+			var limit_txt := "全職業" if it["limit"] == "全" else "限%s" % it["limit"]
+			var kind_txt: String = {"weapon": "武器", "armor": "防具", "special": "特殊品", "tool": "工具"}.get(it["kind"], "道具")
 			var fx := Data.item_fx_text(it)
 			var desc := Data.item_description(it)
 			# 卡面只放說明第一句（專精加強等完整文字在 hover），避免長說明被卡片裁掉
 			if "。" in desc:
 				desc = desc.split("。")[0] + "。"
-			# 名稱下先風味句，再效果說明；限制與持有狀態統一放右上
-			var body := "%s\n%s\n%s%s" % [it["name"], it.get("flavor", ""),
-				desc, ("\n實際影響：" + fx) if fx != "" and fx not in desc else ""]
+			# 名稱下先風味句，再效果說明（數值接在同一行，不另起「實際影響」），最後現裝比較；
+			# 類別／限制／持有狀態統一放右上。說明太長時省略風味句（hover 仍有），
+			# 避免比較行被卡片裁掉（卡面最多約5行）
+			var flavor_line := (String(it.get("flavor", "")) + "\n") if desc.length() <= 30 else ""
+			var body := "%s\n%s%s%s\n%s" % [it["name"], flavor_line,
+				desc, ("；" + fx) if fx != "" and fx not in desc else "", _item_compare_line(it)]
 			var pos := Vector2(70 + (i % 3) * 390, 124 + (i / 3) * 142)
 			var dicon := _item_icon_texture(it["id"])
 			var card := _icon_box(body, pos, Vector2(370, 130),
 				Color(0.48, 0.38, 0.14) if picked else Color(0.16, 0.18, 0.26),
-				Color(1, 0.85, 0.2) if picked else Color(0.45, 0.48, 0.55, 0.55), 15,
+				Color(1, 0.85, 0.2) if picked else Color(0.45, 0.48, 0.55, 0.55), 14,
 				{"type": src_type, "id": it["id"], "label": it["name"]}, _item_tip(it), "", picked, true, dicon)
 			var lbl: Label = card.get_child(1 if dicon != null else 0)
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-			lbl.position = Vector2(84 if dicon != null else 14, 10)
-			lbl.size = Vector2(370 - (84 + 10) if dicon != null else 370 - 28, 130 - 20)
-			lbl.add_theme_constant_override("line_spacing", -3)
+			lbl.position = Vector2(84 if dicon != null else 14, 6)
+			lbl.size = Vector2(370 - (84 + 10) if dicon != null else 370 - 28, 130 - 12)
+			lbl.add_theme_constant_override("line_spacing", -4)
 			lbl.clip_text = true
-			# 右上：限制＋持有狀態（新道具綠字、已持有黃字；選中打勾在最右，文字留邊避開）
+			# 右上：類別＋限制＋持有狀態（新道具綠字、已持有黃字；選中打勾在最右，文字留邊避開）
 			var corner := Label.new()
 			if src_type == "supply":
-				corner.text = "%s・%s" % ["特殊品" if it["kind"] == "special" else "工具", limit_txt]
+				corner.text = "%s・%s" % [kind_txt, limit_txt]
 			else:
-				corner.text = "%s・%s" % [limit_txt, "新道具" if owned == 0 else "已持有 %d 件" % owned]
-			corner.position = Vector2(370 - 224, 8)
-			corner.size = Vector2(190, 22)
+				corner.text = "%s・%s・%s" % [kind_txt, limit_txt, "新道具" if owned == 0 else "已持有%d件・第2件" % owned]
+			corner.position = Vector2(370 - 254, 8)
+			corner.size = Vector2(220, 22)
 			corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			corner.add_theme_font_size_override("font_size", 15)
+			corner.add_theme_font_size_override("font_size", 14)
 			corner.add_theme_color_override("font_color", Color(0.55, 0.95, 0.60) if owned == 0 else Color(1, 0.9, 0.4))
 			corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(corner)
@@ -4825,12 +5483,13 @@ func _show_side_places() -> void:
 	_clear_screen()
 	_set_battle_ui_visible(false)
 	_screen_label("地點拜訪", Vector2(140, 60), 30)
-	_screen_label("剩餘行動：%d 次。去哪裡走走？" % actions_left, Vector2(140, 120), 20, 980)
+	_screen_label("剩餘行動：%d 次。每位扣 1 行動打兩場分支戰，打完加入；接續已開始的不扣行動。\n之後停留再去也可以，但決賽後就找不到了。%s" % [actions_left, "行動用完，未開始的要等下次停留。" if actions_left <= 0 else ""], Vector2(140, 120), 20, 980)
 	var y := 200
 	for t in _available_talents():
 		var tid := String(t["id"])
 		var in_progress := side_progress.has(tid)
-		_screen_button("%s（%s）" % [t["place"], "接續分支戰" if in_progress else "行動 -1"], Vector2(140, y), func() -> void: _show_side(tid), actions_left <= 0 and not in_progress, 480)
+		var stage := int(side_progress.get(tid, {}).get("stage", 1))
+		_screen_button("%s：%s（%s・%s）" % [t["place"], t["name"], t["job"], "接續第 %d 場・不扣行動" % stage if in_progress else "行動 -1"], Vector2(140, y), func() -> void: _show_side(tid), actions_left <= 0 and not in_progress, 640)
 		y += 64
 	_screen_button("回城鎮", Vector2(140, y + 20), _show_town, false, 320)
 	queue_redraw()
@@ -4856,16 +5515,36 @@ func _show_side_invite(talent_id: String = "orlando") -> void:
 	_set_battle_ui_visible(false)
 	_screen_label(t["place"], Vector2(140, 60), 30)
 	_screen_label(t["intro"], Vector2(140, 120), 20, 980)
-	_screen_label("%s（%s・%s，特殊職業12格）\n自帶：基礎武器＋防具＋%s\n%s" % [t["name"], t["branch"], t["job"], Data.item_by_id(Data.recruit_accessory(t["branch"]))["name"], t["bg"]], Vector2(140, 180), 24, 980)
+	var jd2: Dictionary = Data.JOBS[t["job"]]
+	var acc2 := Data.item_by_id(Data.recruit_accessory(t["branch"]))
+	# 數值要給加入等級的實際值（含成長與自帶裝備），不要給職業基礎值誤導判斷
+	var preview := Data.make_member(t, true, party)
+	var pst := Data.member_stats(preview)
+	var range2 := "%d" % int(pst["rmin"]) if int(pst["rmin"]) == int(pst["rmax"]) else "%d-%d" % [int(pst["rmin"]), int(pst["rmax"])]
+	var skill_names2: Array = []
+	for sid in preview["skills"]:
+		skill_names2.append(Data.skill_by_id(sid)["name"])
+	var roster_names: Array = []
+	if Flow.valid_deployment(deployed, _party_names()):
+		roster_names = deployed.duplicate()
+	else:
+		roster_names = _party_names().slice(0, mini(6, party.size()))
+	_screen_label("%s（%s・%s，特殊職業12格：技能%d＋道具%d，固定職業不可轉職）加入時 Lv%d\n%s\nHP%d　MP%d　攻%d　防%d　移%d　射程%s（含自帶裝備）\n起始技能：%s\n自帶：基礎武器＋防具＋%s（%s）\n%s\n出戰：%s（目前出戰 6 人＋%s客座）" % [t["name"], t["branch"], t["job"], int(jd2["skill_slots"]), int(jd2["item_slots"]), int(preview["level"]), String(Data.JOB_ROLE.get(t["job"], "")), int(pst["hp"]), int(pst["mp"]), int(pst["atk"]), int(pst["def"]), int(pst["move"]), range2, "／".join(skill_names2), acc2["name"], Data.item_fx_text(acc2), t["bg"], "、".join(roster_names), t["name"]], Vector2(140, 158), 20, 980)
 	if Flow.has_branch_battles(talent_id):
-		# 分支招募戰：扣一次行動，兩場戰鬥（友軍AI→可操作客座）後加入
-		_screen_button("一起處理（行動 -1）", Vector2(140, 460), func() -> void: _begin_branch(talent_id), actions_left <= 0, 480)
+		# 分支招募戰：扣一次行動，兩場戰鬥（友軍AI→可操作客座）後加入；先講清不是跑腿
+		var ai_note := "第一場%s以友軍 AI 幫忙（你不能操作）" % t["name"]
+		if talent_id == "alice":
+			ai_note += "，只治療與祝福、不攻擊；還要保護送貨大哥，他倒地就敗北（可治療他）"
+		elif talent_id == "orlando":
+			ai_note += "，移動比平常少 1"
+		_screen_label("扣 1 行動打兩場：%s。\n第二場由你操作%s（客座，不佔出戰 6 人）；\n每場贏了出場者經驗 +%d（落後者追趕×1.5，%s的經驗加入後保留）＋掉落 8 選 4，兩場打完加入。\n戰敗可原地重打、也可回城鎮整裝訓練後接續同一場（進度保留、不另扣行動、已領掉落不重領），全隊恢復。這次不去之後停留還能再來（決賽前）；拖延加入等級會跟上，但敵人也變強。%s" % [ai_note, t["name"], Data.battle_exp("branch", round_idx), t["name"], "剩餘行動 0 次，要等下次停留。" if actions_left <= 0 else ""], Vector2(140, 390), 17, 980).autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		_screen_button("一起處理（兩場戰鬥・行動 -1）", Vector2(140, 548), func() -> void: _begin_branch(talent_id), actions_left <= 0, 480)
 	else:
 		_screen_button("邀請加入", Vector2(140, 460), func() -> void:
 			_spend_town_action("side")
 			_join_talent(talent_id)
 			_play_dialogue([t["scene_b"]], _show_town), actions_left <= 0, 480)
-	_screen_button("回城鎮", Vector2(680, 460), _show_town, false, 320)
+	_screen_button("回城鎮", Vector2(680, 548), _show_town, false, 320)
 	queue_redraw()
 
 ## 特殊人才正式加入（一般流程與分支戰共用）：guest_member 非空時沿用客座資料（經驗保留）
@@ -4932,7 +5611,38 @@ func _show_deploy() -> void:
 	for m in party:
 		names.append(m["name"])
 	var ok := Flow.valid_deployment(deployed, names)
-	_screen_button("出發", Vector2(140, 560), func() -> void:
+	# 出發會把本次停留剩下的東西作廢，先列出來並按兩次確認，不要第一次玩就浪費
+	var waste: Array = []
+	if actions_left > 0:
+		waste.append("剩餘行動 %d 次" % actions_left)
+	if not recruit_done:
+		for c in Flow.RECRUIT_POOL:
+			if c["name"] not in names:
+				waste.append("本次招募還沒用")
+				break
+	if round_idx >= schedule.size() - 1 and _available_talents().size() > 0:
+		waste.append("地點拜訪的人決賽後就找不到了")
+	# 編成組成一眼看清；決賽湊滿極致編成（6同系／6劍士／6元素法師）時講明通關成就，
+	# 成就條件原本只藏在整裝道具浮窗，湊滿了畫面沒反應玩家不會知道自己觸發了什麼
+	var comp := {"近戰": 0, "遠攻": 0, "輔助": 0}
+	for m in _deployed_members():
+		comp[Data.JOBS[m["job"]]["branch"]] = int(comp[Data.JOBS[m["job"]]["branch"]]) + 1
+	var comp_txt := "目前編成：近戰 %d・遠攻 %d・輔助 %d" % [comp["近戰"], comp["遠攻"], comp["輔助"]]
+	if round_idx >= schedule.size() - 1 and deployed.size() == 6:
+		var ach_names: Array = []
+		for aid in Data.final_composition_achievements(_deployed_members()):
+			if aid not in achievements_owned:
+				ach_names.append("「%s」得%s" % [Data.achievement_def(aid)["achievement"], Data.achievement_def(aid)["name"]])
+		if not ach_names.is_empty():
+			comp_txt += "　決賽極致編成達成中：通關可完成成就%s（跨周回保留）。" % "、".join(ach_names)
+	_screen_label(comp_txt, Vector2(140, 472), 18, 1000)
+	if not waste.is_empty():
+		_screen_label("注意：%s，出發後就沒了（回城鎮可先用完）。" % "、".join(waste), Vector2(140, 512), 18, 1000)
+	_screen_button("再按一次出發（放棄剩餘）" if deploy_armed and not waste.is_empty() else "出發", Vector2(140, 560), func() -> void:
+		if not waste.is_empty() and not deploy_armed:
+			deploy_armed = true
+			_show_deploy()
+			return
 		var depart_round := round_idx
 		var depart_captain := String(schedule[depart_round].get("captain", ""))
 		pre_battle = _state_dict()
@@ -4965,6 +5675,8 @@ func _apply_state(d: Dictionary) -> void:
 		m["level"] = int(m["level"])
 		m["exp"] = int(m["exp"])
 		m["cur_hp"] = int(m["cur_hp"]) * hp_scale if int(m["cur_hp"]) >= 0 else -1
+		if Data.JOBS.has(m["job"]):
+			m["branch"] = Data.JOBS[m["job"]]["branch"] # 舊存檔洛恩跨系後 branch 可能停在舊系
 		Data.ensure_growth(m) # 舊存檔無 growth：以當前職業成長率×(等級-1)回推
 	inventory = {}
 	for k in d.get("inventory", {}).keys():
@@ -5038,6 +5750,8 @@ func _apply_state(d: Dictionary) -> void:
 	town_candidate = {}
 	temple_src = -1
 	temple_tgt = -1
+	temple_armed = false
+	train_selected = []
 	# 舊存檔相容：不合新規定的技能／被動自動卸下並提示，不卡存檔
 	var removed_all: Array = []
 	for m in party:

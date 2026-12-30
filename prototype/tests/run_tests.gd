@@ -424,15 +424,15 @@ func _init() -> void:
 		if d in Data.BASIC_ITEMS:
 			basic_in_drop = true
 	check(not basic_in_drop, "低階基礎裝備不進掉落池")
-	# 優先未持有：只剩鋼劍未持有時，候選第一件必為鋼劍，其餘為持有1件者
+	# 混入已持有：只剩鋼劍未持有時，鋼劍必在候選內，其餘由已持有補齊
 	var nearly := {}
 	for e in Data.ITEMS:
 		if int(e[4]) >= 1 and e[0] != "steel_sword":
 			nearly[e[0]] = 1
 	var prio := Data.draw_drops(rng2, nearly, 0, 8)
-	check(prio.size() == 8 and prio[0] == "steel_sword", "抽選優先未持有種類")
+	check(prio.size() == 8 and "steel_sword" in prio, "抽選未持有不足時已持有補齊、未持有必入候選")
 	# 收集模擬（方案A第三批）：起始已收集16種（基礎7＋原團隊非基礎5＋公會補給4，招募基礎飾品不計）；
-	# 掉落8選4且候選優先未持有，玩家選的4件必為新種類（未持有池夠大時），收集數可精確驗算。
+	# 掉落8選4候選6未持有＋2已持有，想集種類的玩家4件全選新道具（未持有6件夠選），收集數可精確驗算。
 	# 正常路徑每章外出1次：教學＋5章×（外出＋主戰）＝11場×4件＝44件，16＋44＝60，決賽掉落領取當下達成收集60種。
 	var sim_start := {"wind_boots": 1, "magic_spring": 1, "poison_arrow": 1, "mana_stone": 1, "amulet": 1}
 	for k in range(Data.GUILD_SUPPLY_PICKS):
@@ -458,8 +458,9 @@ func _init() -> void:
 		for ev in sim_events:
 			var spec := Data.drop_spec(ev[0])
 			var choices := Data.draw_drops(srng, sim_inv, int(ev[1]), int(spec["choices"]))
-			for k in range(mini(int(spec["picks"]), choices.size())):
-				sim_inv[choices[k]] = int(sim_inv.get(choices[k], 0)) + 1
+			var ordered := choices.filter(func(cid): return int(sim_inv.get(cid, 0)) == 0) + choices.filter(func(cid): return int(sim_inv.get(cid, 0)) > 0)
+			for k in range(mini(int(spec["picks"]), ordered.size())):
+				sim_inv[ordered[k]] = int(sim_inv.get(ordered[k], 0)) + 1
 				picks += 1
 			if collect_at == "" and Data.collection_achieved(sim_inv):
 				collect_at = "%s/round%d" % [ev[0], int(ev[1])]
@@ -525,7 +526,7 @@ func _init() -> void:
 	var before_ch4_train := sim_exp
 	var after_one_train := sim_exp + Data.train_exp(3, 6)
 	sim_exp += Data.train_exp(3, 6) * 2
-	check(before_ch4_train < 36000 and sim_exp >= 36000 and Data.level_from_exp(sim_exp) == 16, "節奏模擬平均6人第四章兩次訓練達16級開七階（%d→一次%d→兩次%d）" % [before_ch4_train, after_one_train, sim_exp])
+	check(before_ch4_train < 36000 and after_one_train >= 36000 and sim_exp >= 36000 and Data.level_from_exp(after_one_train) == 16, "節奏模擬平均6人第四章一次訓練達16級開七階（訓練基準隨輪次加7pct後）（%d→一次%d→兩次%d）" % [before_ch4_train, after_one_train, sim_exp])
 	# 專練3人：第四章前已開七階，之後只吃外出+主戰，決賽前約19級不失控
 	var spec_exp := Data.EXP_TUTORIAL
 	for r in range(3):
@@ -4377,7 +4378,7 @@ func _init() -> void:
 
 
 	# ---- 職業成長系統（2026-12-27 第二批）----
-	var lv16_hp_expect := {"重裝": 790, "狂戰": 655, "劍士": 560, "弓手": 425, "元素法師": 360, "遊俠": 425, "治療師": 350, "祝福者": 350, "詛咒師": 350}
+	var lv16_hp_expect := {"重裝": 790, "狂戰": 655, "劍士": 560, "弓手": 425, "元素法師": 360, "遊俠": 425, "治療師": 380, "祝福者": 380, "詛咒師": 380}
 	var lv16_mp_expect := {"重裝": 360, "狂戰": 375, "劍士": 450, "弓手": 375, "元素法師": 640, "遊俠": 465, "治療師": 610, "祝福者": 540, "詛咒師": 540}
 	for job_name in lv16_hp_expect.keys():
 		var naked := {"job": job_name, "level": 16, "skills": [], "items": [], "growth": Data.growth_for_levels(job_name, 15)}
@@ -4408,7 +4409,7 @@ func _init() -> void:
 	# 舊存檔無growth遷移：以當前職業×(等級-1)回推
 	var old_m := {"name": "舊檔", "branch": "輔助", "job": "治療師", "level": 11, "exp": Data.total_exp_for_level(11), "skills": [], "items": []}
 	Data.ensure_growth(old_m)
-	check(float(old_m["growth"]["hp"]) == 100.0 and float(old_m["growth"]["mp"]) == 140.0, "舊存檔無growth以當前職業回推")
+	check(float(old_m["growth"]["hp"]) == 120.0 and float(old_m["growth"]["mp"]) == 140.0, "舊存檔無growth以當前職業回推")
 	var old_m2 := {"name": "舊檔2", "branch": "近戰", "job": "狂戰", "level": 4, "exp": 0, "skills": [], "items": []}
 	Data.gain_exp(old_m2, Data.total_exp_for_level(5) - int(old_m2["exp"]))
 	check(old_m2["level"] == 5 and float(old_m2["growth"]["hp"]) == 100.0, "舊存檔升級先回推再累積、不漏不重（25×4）")
@@ -4428,13 +4429,139 @@ func _init() -> void:
 	var t_tgt := Data.make_member({"name": "神殿目標", "branch": "輔助", "job": "治療師", "bg": ""})
 	Data.temple_transfer(t_src, t_tgt)
 	check(t_src["level"] == 1 and float(t_src["growth"]["hp"]) == 0.0, "神殿暫行：來源等級回初始、growth歸零")
-	check(float(t_tgt["growth"]["mp"]) == 14.0 * float(int(t_tgt["level"]) - 1) and float(t_tgt["growth"]["hp"]) == 10.0 * float(int(t_tgt["level"]) - 1), "神殿暫行：接收者依當下職業成長累積")
+	check(float(t_tgt["growth"]["mp"]) == 14.0 * float(int(t_tgt["level"]) - 1) and float(t_tgt["growth"]["hp"]) == 12.0 * float(int(t_tgt["level"]) - 1), "神殿暫行：接收者依當下職業成長累積")
 	# 讀檔遷移補growth（party＋分支客座）
 	var mig2_main = MainScript.new()
 	mig2_main._apply_state({"scale_version": 2, "party": [{"name": "舊", "branch": "近戰", "job": "重裝", "skills": [], "level": 6, "exp": 0, "cur_hp": -1, "items": []}], "side_progress": {"orlando": {"stage": 1, "guest": {"name": "客", "branch": "近戰", "job": "劍聖", "skills": [], "items": [], "level": 3, "exp": 0, "cur_hp": -1}}}})
 	check(float(mig2_main.party[0]["growth"]["hp"]) == 150.0, "讀檔遷移：party無growth回推補上")
 	check(float(mig2_main.side_progress["orlando"]["guest"]["growth"]["hp"]) == 50.0, "讀檔遷移：分支客座無growth回推補上")
 	mig2_main.free()
+	# ---- 轉職預覽與 branch 同步（Friday 總檢第6段）----
+	var jpv_m := Data.make_member({"name": "洛恩", "branch": "近戰", "job": "劍士", "bg": ""})
+	Data.gain_exp(jpv_m, Data.EXP_TUTORIAL) # Lv2，成長 HP+20/MP+10/攻+6/防+1
+	jpv_m["items"] = ["iron_sword", "leather", "wind_boots", "first_aid_kit", "power_bracer"]
+	var jpv: Dictionary = Data.job_change_preview(jpv_m, "元素法師")
+	check(jpv_m["job"] == "劍士" and jpv_m["branch"] == "近戰" and jpv_m["items"].size() == 5, "轉職預覽不改本人")
+	check(jpv["removed_items"] == ["鐵劍", "力量護腕"], "預覽列出跨系武器與超格道具卸下")
+	check(int(jpv["stats"]["hp"]) == 290 and int(jpv["stats"]["mp"]) == 410 and int(jpv["stats"]["atk"]) == 126, "預覽轉後數值=新職業基礎+保留成長+還能裝的裝備")
+	var jpv2_m := Data.make_member({"name": "米菈", "branch": "遠攻", "job": "弓手", "bg": ""})
+	jpv2_m["skills"] = ["弓手_3", "弓手_2"]
+	jpv2_m["items"] = ["hunting_bow", "cloth", "poison_arrow", "clear_spring", "trap_tool", "focus_headband", "power_bracer"]
+	var jpv2: Dictionary = Data.job_change_preview(jpv2_m, "遊俠")
+	check(jpv2["removed_skills"] == ["釘足箭"] and jpv2["removed_items"].size() == 4, "預覽列出專精技能與道具格7→3超格卸下")
+	jpv_m["cur_hp"] = 999
+	Data.change_job(jpv_m, "元素法師")
+	check(jpv_m["branch"] == "遠攻" and jpv_m["job"] == "元素法師", "轉職後 branch 跟著新職業")
+	check(float(jpv_m["growth"]["hp"]) == 20.0 and int(jpv_m["level"]) == 2, "change_job 保留等級與累積成長")
+	check(int(jpv_m["cur_hp"]) == int(Data.member_stats(jpv_m)["hp"]), "轉職後目前HP夾到新上限、不顯示超過上限")
+	check(Data.allowed_jobs(jpv_m).size() == 9, "洛恩跨系後仍可轉三系九職業")
+	var stale_m := {"name": "巴爾特", "branch": "遠攻", "job": "重裝", "level": 2, "exp": 0, "skills": [], "items": [], "cur_hp": -1}
+	check(Data.allowed_jobs(stale_m) == ["重裝", "狂戰", "劍士"], "allowed_jobs 以目前職業系別為準、不看舊 branch 欄位")
+	# ---- 訓練／外出／神殿（Friday 總檢第7段）----
+	# 神殿預覽不改本人，損失／等級／數值／成長去向與實際轉移一致
+	var tp_src := Data.make_member({"name": "預覽來源", "branch": "遠攻", "job": "元素法師", "bg": ""})
+	Data.gain_exp(tp_src, 36000) # Lv16，成長 HP+180/MP+240/攻+105
+	tp_src["skills"] = ["元素法師_1", "元素法師_7"]
+	var tp_tgt := Data.make_member({"name": "預覽目標", "branch": "近戰", "job": "劍士", "bg": ""})
+	Data.gain_exp(tp_tgt, Data.EXP_TUTORIAL) # Lv2
+	var tp: Dictionary = Data.temple_preview(tp_src, tp_tgt)
+	check(int(tp_src["exp"]) == 36000 and int(tp_src["level"]) == 16 and int(tp_tgt["exp"]) == Data.EXP_TUTORIAL, "神殿預覽不改本人")
+	check(int(tp["gain"]) == 32000 and int(tp["loss"]) == 4000 and int(tp["src_level"]) == 1 and int(tp["tgt_level"]) == 15 and int(tp["new_tier"]) == 6, "神殿預覽損失上限與目標等級／新開階級")
+	check(float(tp["src_growth_cleared"]["hp"]) == 180.0 and int(tp["src_stats"]["hp"]) == 240, "神殿預覽來源成長歸零後數值（法師基礎180＋布衣60）")
+	check(float(tp["tgt_growth_gain"]["hp"]) == 260.0 and float(tp["tgt_growth_gain"]["atk"]) == 78.0, "神殿預覽目標成長依目前職業（劍士Lv2→15）")
+	# 追趕門檻快照：以結算前平均判定，不因先升級者拉高平均而改變
+	check(Data.catchup_eligible({"level": 2}, 2.5) and not Data.catchup_eligible({"level": 2}, 2.0) and not Data.catchup_eligible({"level": 3}, 2.5), "追趕資格=等級低於快照平均（等於平均不算）")
+	# 訓練分配總量：11人總量高於12人（階梯比例的已知陷阱，待使用者拍板是否平滑）
+	check(Data.train_exp(0, 11) * 11 == 7865 and Data.train_exp(0, 12) * 12 == 7800, "訓練11人合計7865＞12人7800（現行比例記錄）")
+
+	# ---- 一級8項拍板實作（2026-12-30）----
+	# 訓練基準隨輪次 +7%/輪：6人訓練 vs 外出同量級但不勝（79%+無掉落）
+	check(Data.train_pool_exp(4) == 12480 and Data.train_exp(4, 6) == 3994 and Data.outside_exp(4) == 5070, "訓練決賽前基準12480、6人每人3994＜外出5070")
+	check(Data.train_exp(1, 6) == 1669 and Data.train_exp(2, 6) == 2371 and Data.train_exp(3, 6) == 3146, "訓練6人各輪1669/2371/3146隨輪次增加")
+	check(Data.train_exp(4, 6) < Data.outside_exp(4) and Data.train_exp(4, 1) > Data.outside_exp(4), "訓練6人不勝外出、專練1人勝外出")
+	# 支援HP成長12（聖女本來12不動）
+	check(float(Data.GROWTH["治療師"]["hp"]) == 12.0 and float(Data.GROWTH["祝福者"]["hp"]) == 12.0 and float(Data.GROWTH["詛咒師"]["hp"]) == 12.0 and float(Data.GROWTH["聖女"]["hp"]) == 12.0, "支援三職HP成長12")
+	# 神殿來源回Lv1卸下超解鎖技能/被動，1-2階與道具保留；預覽列卸下清單
+	var tu_src := Data.make_member({"name": "轉出法師", "branch": "遠攻", "job": "元素法師", "bg": ""})
+	Data.gain_exp(tu_src, 36000) # Lv16
+	tu_src["skills"] = ["元素法師_1", "元素法師_2", "元素法師_3", "元素法師_7", "passive_atk", "passive_mp", "passive_move"]
+	var tu_items: Array = tu_src["items"].duplicate()
+	var tu_tgt := Data.make_member({"name": "接收者", "branch": "近戰", "job": "劍士", "bg": ""})
+	var tu_pv: Dictionary = Data.temple_preview(tu_src, tu_tgt)
+	check(tu_pv["src_removed_skills"] == ["雷鏈", "隕石", "魔力充盈", "疾行"], "神殿預覽列出會卸下的超解鎖技能/被動")
+	check(tu_src["skills"].size() == 7, "神殿預覽不改本人技能")
+	var tu_removed: Array = []
+	Data.temple_transfer(tu_src, tu_tgt, tu_removed)
+	check(tu_src["level"] == 1 and tu_src["skills"] == ["元素法師_1", "元素法師_2", "passive_atk"], "神殿來源Lv1只留1-2階與Lv1解鎖被動")
+	check(tu_removed == ["雷鏈", "隕石", "魔力充盈", "疾行"] and tu_src["items"] == tu_items, "神殿卸下清單正確、道具不動")
+	# 分支敗北回城鎮接續：進度stage保留、行動0也能接續（不扣行動、已贏場次不重打）
+	var br_main = MainScript.new()
+	br_main._apply_state({"scale_version": 2, "party": [{"name": "洛恩", "branch": "近戰", "job": "劍士", "skills": [], "level": 5, "exp": 0, "cur_hp": -1, "items": []}], "side_progress": {"orlando": {"stage": 2, "guest": {"name": "奧蘭多", "branch": "近戰", "job": "劍聖", "skills": [], "items": [], "level": 3, "exp": 2535, "cur_hp": 1}}}, "actions_left": 0, "round_idx": 1})
+	check(int(br_main.side_progress["orlando"]["stage"]) == 2 and int(br_main.side_progress["orlando"]["guest"]["exp"]) == 2535, "分支接續進度保留第2場與客座經驗（已贏場次不重領）")
+	check(not br_main._side_entry_disabled(), "分支接續行動0也能進地點拜訪（不扣行動）")
+	br_main.free()
+
+	# ---- 二級1-18+21拍板實作（2026-12-30）----
+	# 掉落混入已持有：8選4候選6未持有+2已持有、9選4為7+2（已持有池夠時）
+	var mix_inv := {"steel_sword": 1, "iron_sword": 1, "leather_armor": 1}
+	# iron_sword/leather_armor 若為基礎不進池，改用實際池內道具組已持有
+	mix_inv = {}
+	var pool_ids: Array = []
+	for e in Data.ITEMS:
+		if int(e[4]) >= 1:
+			pool_ids.append(e[0])
+	for k in range(5):
+		mix_inv[pool_ids[k]] = 1
+	var mix_rng := RandomNumberGenerator.new()
+	mix_rng.seed = 99
+	var mix8 := Data.draw_drops(mix_rng, mix_inv, 0, 8)
+	var mix_owned := 0
+	for cid in mix8:
+		if int(mix_inv.get(cid, 0)) == 1:
+			mix_owned += 1
+	check(mix8.size() == 8 and mix_owned == 2, "掉落8選4混入2件已持有（6新+2舊）")
+	var mix9 := Data.draw_drops(mix_rng, mix_inv, 0, 9)
+	var mix9_owned := 0
+	for cid in mix9:
+		if int(mix_inv.get(cid, 0)) == 1:
+			mix9_owned += 1
+	check(mix9.size() == 9 and mix9_owned == 2, "萬寶囊9選4混入2件已持有（7新+2舊）")
+	var mix_none := Data.draw_drops(mix_rng, {}, 0, 8)
+	check(mix_none.size() == 8, "無已持有時候選全未持有補滿8件")
+	# 追趕門檻出戰6人平均：板凳Lv1不拉低
+	var dep_party: Array = []
+	var dep_names: Array = []
+	for i in range(6):
+		var dm := Data.make_member({"name": "出戰%d" % i, "branch": "近戰", "job": "劍士", "bg": ""})
+		dm["level"] = 5
+		dep_party.append(dm)
+		dep_names.append(dm["name"])
+	for i in range(6):
+		var bm := Data.make_member({"name": "板凳%d" % i, "branch": "近戰", "job": "劍士", "bg": ""})
+		dep_party.append(bm)
+	check(Data.deployed_avg_level(dep_party, dep_names) == 5.0 and Data.party_avg_level(dep_party) == 3.0, "追趕門檻出戰平均5.0（全隊平均3.0，板凳不拉低）")
+	check(Data.catchup_amount_avg(dep_party[6], 5.0, 1000) == 1500 and Data.catchup_amount_avg(dep_party[0], 5.0, 1000) == 1000, "板凳Lv1訓練追趕×1.5、出戰Lv5等於平均不追趕")
+	# 成就進度文字：編成差幾人／收集／全外出／無人倒地
+	var ach_main = MainScript.new()
+	ach_main.party = dep_party.slice(0, 6)
+	ach_main.deployed = dep_names
+	ach_main.inventory = {"steel_sword": 1}
+	ach_main.achievements_owned = ["wanbao"]
+	ach_main.run_tracking = {"ally_downed_main": false, "outside_actions": 3, "total_actions": 3, "all_outside_failed": false}
+	check(ach_main._achievement_progress("iron_wall_emblem").contains("6／6"), "成就進度全近戰編成6/6")
+	check(ach_main._achievement_progress("eagle_eye_lens").contains("差 6 人"), "成就進度全遠攻差6人")
+	check(ach_main._achievement_progress("wanbao").contains("已取得"), "成就進度已取得標示")
+	check(ach_main._achievement_progress("hunter_compass").contains("3／3"), "成就進度全外出3/3")
+	check(ach_main._achievement_progress("undefeated_banner").contains("無人倒地"), "成就進度無人倒地進行中")
+	ach_main.run_tracking["all_outside_failed"] = true
+	check(ach_main._achievement_progress("hunter_compass").contains("失去資格"), "成就進度全外出失去資格")
+	# 小酒館傳聞：解鎖前三位線索都在，加入後消失
+	ach_main.party = dep_party.slice(0, 6)
+	var rumors0: Array = ach_main._tavern_rumors()
+	check(rumors0.size() == 5, "小酒館傳聞真線索3+一般2")
+	ach_main.party.append(Data.make_member({"name": "奧蘭多", "branch": "近戰", "job": "劍聖", "bg": ""}))
+	check(ach_main._tavern_rumors().size() == 4, "奧蘭多加入後其傳聞消失")
+	ach_main.free()
 
 	if failures == 0:
 		print("ALL TESTS PASSED")

@@ -28,9 +28,25 @@ const JOBS := {
 	"大魔導": {"branch": "遠攻", "skill_slots": 8, "item_slots": 4, "hp": 200, "atk": 130, "def": 30, "move": 4, "rmin": 1, "rmax": 2, "mp": 460, "healer": false, "color": Color(0.50, 0.40, 0.70)},
 }
 
+# 職業定位一句話（招募卡顯示，第一次玩先知道這職業在隊伍裡做什麼）
+const JOB_ROLE := {
+	"重裝": "站前排擋攻擊，防禦最高、移動較慢",
+	"狂戰": "近身高攻擊，防禦低、怕被集火",
+	"劍士": "攻防均衡的近戰，什麼都能做一點",
+	"弓手": "射程2-3的物理遠攻，貼身打不到人",
+	"元素法師": "範圍魔法攻擊，血少防低、站後排",
+	"遊俠": "移動最快，陷阱與控制為主的遠攻",
+	"治療師": "回復隊友HP，隊伍的續航來源",
+	"祝福者": "給隊友增益（攻擊／移動／防禦）",
+	"詛咒師": "給敵人減益與中毒，削弱對手",
+	"劍聖": "攻防俱佳的特殊近戰",
+	"聖女": "治療與祝福兼備的特殊輔助",
+	"大魔導": "魔法攻擊天花板的特殊遠攻",
+}
+
 # 職業成長率（2026-12-27 使用者定案，設計尺度/級：HP/MP/攻擊/防禦）
 # 升級當下依當前職業累積進 member["growth"]（float）；轉職保留舊累積、之後用新職業成長率。
-# 支援三職 HP+10 脆皮定位（站後排）。敵方不套此表（維持 hp_scale/atk_bonus 與 MP 成長）。
+# 支援三職 HP+12（2026-12-30 使用者拍板由+10提高，仍脆皮站後排、可裝道具補）。敵方不套此表（維持 hp_scale/atk_bonus 與 MP 成長）。
 const GROWTH := {
 	"重裝": {"hp": 30.0, "mp": 8.0, "atk": 4.0, "def": 1.5},
 	"狂戰": {"hp": 25.0, "mp": 9.0, "atk": 7.0, "def": 0.5},
@@ -38,9 +54,9 @@ const GROWTH := {
 	"弓手": {"hp": 15.0, "mp": 9.0, "atk": 6.0, "def": 0.5},
 	"元素法師": {"hp": 12.0, "mp": 16.0, "atk": 7.0, "def": 0.0},
 	"遊俠": {"hp": 15.0, "mp": 11.0, "atk": 5.0, "def": 0.5},
-	"治療師": {"hp": 10.0, "mp": 14.0, "atk": 4.0, "def": 0.5},
-	"祝福者": {"hp": 10.0, "mp": 12.0, "atk": 3.0, "def": 1.0},
-	"詛咒師": {"hp": 10.0, "mp": 12.0, "atk": 5.0, "def": 0.5},
+	"治療師": {"hp": 12.0, "mp": 14.0, "atk": 4.0, "def": 0.5},
+	"祝福者": {"hp": 12.0, "mp": 12.0, "atk": 3.0, "def": 1.0},
+	"詛咒師": {"hp": 12.0, "mp": 12.0, "atk": 5.0, "def": 0.5},
 	"劍聖": {"hp": 25.0, "mp": 11.0, "atk": 7.0, "def": 1.0},
 	"聖女": {"hp": 12.0, "mp": 16.0, "atk": 5.0, "def": 1.0},
 	"大魔導": {"hp": 15.0, "mp": 18.0, "atk": 8.0, "def": 0.5},
@@ -171,7 +187,7 @@ const PASSIVES := [
 	{"id": "passive_move", "name": "疾行", "cat": "數值", "branch": "通用", "unlock": 13, "fx": {"move": 1}, "desc": "移動+1。"},
 	{"id": "passive_allround", "name": "全能修練", "cat": "數值", "branch": "通用", "unlock": 7, "fx": {"atk": 20, "hp": 50, "mp": 50}, "desc": "攻擊+20、HP上限+50、MP上限+50。"},
 	{"id": "passive_burn_resist", "name": "治療餘韻", "cat": "觸發", "branch": "輔助", "unlock": 13, "fx": {}, "desc": "單體治療溢出量50%轉給目標相鄰HP比例最低的隊友。"},
-	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "branch": "通用", "unlock": 13, "fx": {}, "desc": "移動不受地形成本加倍影響。"},
+	{"id": "passive_terrain_free", "name": "地形適應", "cat": "地形", "branch": "通用", "unlock": 13, "fx": {}, "desc": "森林移動成本視為1，泥濘／凍結地面的移動成本+1也不受影響。"},
 	{"id": "passive_first_strike", "name": "首擊鋒芒", "cat": "觸發", "branch": "近戰", "unlock": 13, "fx": {}, "desc": "每場第一次攻擊傷害+40、暴擊率+20%。"},
 	{"id": "passive_regen", "name": "詛咒汲取", "cat": "觸發", "branch": "輔助", "unlock": 7, "fx": {}, "desc": "施放減益每影響1名敵人回復MP上限5%，單次最多10%。"},
 ]
@@ -219,12 +235,12 @@ static func can_equip_passive(member: Dictionary, passive: Dictionary) -> String
 	var pv_branch := String(passive.get("branch", ""))
 	if pv_branch != "通用" and pv_branch != String(JOBS[member["job"]]["branch"]):
 		return "限%s職業" % pv_branch
-	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
-		return "技能格已滿"
-	if passive_count(member) >= passive_cap(member["job"]):
-		return "被動已達上限（%s最多%d個）" % [member["job"], passive_cap(member["job"])]
 	if int(member["level"]) < int(passive["unlock"]):
 		return "需 %d 級解鎖" % int(passive["unlock"])
+	if passive_count(member) >= passive_cap(member["job"]):
+		return "被動已達上限（%s最多%d個）" % [member["job"], passive_cap(member["job"])]
+	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
+		return "技能格已滿"
 	return ""
 
 # 技能一句話說明（依 SKILLS.md，整裝浮窗用）
@@ -276,10 +292,15 @@ static func exp_to_next(member: Dictionary) -> int:
 static func main_exp(round_idx: int) -> int:
 	return 3250 + 1625 * clampi(round_idx, 0, 4)
 
-## 訓練經驗池＝當輪主戰經驗；自選人數分配（人少每人多、總量略增鼓勵多人）
+## 訓練經驗池＝當輪主戰經驗×(1+7%×輪次)（2026-12-30 使用者拍板：後期升級費用增加，
+## 訓練跟著輪次多漲一點，拉近與外出的差距；外出敵人不動）。
+## 對照（訓練6人每人 vs 外出每人）：輪0 1040/1690(62%)、輪1 1669/2535(66%)、
+## 輪2 2371/3380(70%)、輪3 3146/4225(74%)、決賽前3994/5070(79%)——同量級但不勝外出
+## （外出另有掉落8選4；訓練沒掉落、保證拿到、全隊恢復、可練板凳）。
+## 自選人數分配（人少每人多、總量略增鼓勵多人）
 ## 1人100%、2人每人65%、3人50%、4人42%、5人36%、6人32%，7人以上每人再遞減2%（下限20%）
 static func train_pool_exp(round_idx: int) -> int:
-	return main_exp(round_idx)
+	return int(round(float(main_exp(round_idx)) * (1.0 + 0.07 * float(clampi(round_idx, 0, 4)))))
 
 static func train_share(count: int) -> float:
 	match count:
@@ -307,7 +328,8 @@ static func battle_exp(kind: String, round_idx: int = 0) -> int:
 static func should_skip_tutorial(ng_cycle: int, setting_enabled: bool) -> bool:
 	return setting_enabled and ng_cycle >= 1
 
-## 追趕加成：低於隊伍平均等級者，訓練與外出經驗×1.5（神殿轉移另可補一部分）
+## 追趕加成（2026-12-30 使用者拍板）：低於出戰6人平均等級者，訓練／外出／分支經驗×1.5。
+## 門檻只看出戰名單，板凳替補不拉低門檻；訓練練板凳也用同一門檻。
 static func party_avg_level(party: Array) -> float:
 	if party.is_empty():
 		return 1.0
@@ -316,11 +338,28 @@ static func party_avg_level(party: Array) -> float:
 		total += int(m["level"])
 	return float(total) / float(party.size())
 
+static func deployed_avg_level(party: Array, deployed_names: Array) -> float:
+	var total := 0
+	var n := 0
+	for m in party:
+		if m["name"] in deployed_names:
+			total += int(m["level"])
+			n += 1
+	return float(total) / float(n) if n > 0 else party_avg_level(party)
+
+## 追趕門檻以結算當下出戰6人平均為準；戰鬥結算先快照平均再逐人發經驗，
+## 免得先升級的人拉高平均、讓後面的人才突然符合（同場結果不該看名單順序）。
+static func catchup_eligible(member: Dictionary, avg_level: float) -> bool:
+	return float(int(member["level"])) < avg_level
+
 static func has_catchup(member: Dictionary, party: Array) -> bool:
-	return float(int(member["level"])) < party_avg_level(party)
+	return catchup_eligible(member, party_avg_level(party))
 
 static func catchup_amount(member: Dictionary, party: Array, base: int) -> int:
 	return int(round(float(base) * 1.5)) if has_catchup(member, party) else base
+
+static func catchup_amount_avg(member: Dictionary, avg_level: float, base: int) -> int:
+	return int(round(float(base) * 1.5)) if catchup_eligible(member, avg_level) else base
 
 ## 目前等級已解鎖的最高技能階級
 static func unlocked_tier(level: int) -> int:
@@ -350,14 +389,14 @@ static func can_equip_skill(member: Dictionary, skill: Dictionary) -> String:
 		return can_equip_passive(member, skill)
 	if skill["id"] in member["skills"]:
 		return "已裝備"
-	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
-		return "技能格已滿"
 	if int(skill["tier"]) == 2 and String(JOBS[skill["job"]]["branch"]) != String(JOBS[member["job"]]["branch"]):
 		return "2階技能限同系職業（%s）" % String(JOBS[skill["job"]]["branch"])
 	if int(skill["tier"]) >= 3 and skill["job"] not in skill_jobs_for(member["job"]):
 		return "專精技能限本職業"
 	if int(member["level"]) < tier_unlock_level(int(skill["tier"])):
 		return "需 %d 級解鎖" % tier_unlock_level(int(skill["tier"]))
+	if member["skills"].size() >= int(JOBS[member["job"]]["skill_slots"]):
+		return "技能格已滿"
 	return ""
 
 ## 可轉職業：支線內；洛恩三系。特殊人才固定特殊職業（12格），一般人不可轉入特殊職業
@@ -368,7 +407,8 @@ static func allowed_jobs(member: Dictionary) -> Array:
 	for job in JOBS.keys():
 		if is_special_job(job):
 			continue
-		if member["name"] == "洛恩" or JOBS[job]["branch"] == member["branch"]:
+		# 以目前職業的系別為準，不看 member["branch"]（舊存檔洛恩跨系後該欄位可能還停在舊系）
+		if member["name"] == "洛恩" or JOBS[job]["branch"] == JOBS[member["job"]]["branch"]:
 			out.append(job)
 	return out
 
@@ -778,8 +818,6 @@ static func all_outside_achieved(tracking: Dictionary) -> bool:
 static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dictionary, party: Array, achievement_owned: Array = []) -> String:
 	if item["id"] in member["items"]:
 		return "已裝備"
-	if member["items"].size() >= item_slots(member):
-		return "道具格已滿"
 	var job_branch: String = JOBS[member["job"]]["branch"]
 	if item["limit"] != "全" and item["limit"] != job_branch:
 		return "限%s職業" % item["limit"]
@@ -795,6 +833,8 @@ static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dict
 			for iid in member["items"]:
 				if item_by_id(iid)["kind"] == "armor":
 					return "雙武器不裝防具，請先卸下防具"
+		if member["items"].size() >= item_slots(member):
+			return "道具格已滿"
 		return ""
 	var weapon_cap := 2 if "dual_swordsman_proof" in member["items"] else 1
 	var armor_cap := 0 if "dual_swordsman_proof" in member["items"] else (2 if "iron_wall_emblem" in member["items"] else 1)
@@ -818,6 +858,8 @@ static func can_equip_item(member: Dictionary, item: Dictionary, inventory: Dict
 				equipped_count += 1
 		if equipped_count >= owned:
 			return "持有量不足"
+	if member["items"].size() >= item_slots(member):
+		return "道具格已滿"
 	return ""
 
 ## 卸下成就道具／轉職後整理：超格、超武器/防具上限者從尾端卸下（成就道具本身保留）
@@ -889,10 +931,81 @@ static func cleanup_loadout(member: Dictionary) -> Array:
 	normalize_items(member)
 	return removed
 
+## 正式轉職：只換職業基礎，累積成長與等級保留、之後升級用新職業成長率；
+## branch 跟著新職業（整裝／出發／招募組成顯示用），不合技能道具自動卸下。
+## 目前HP不回血；新上限較低時夾到上限（戰鬥本來也會夾，先夾免得畫面顯示超過上限）。
+## 回傳被卸下的技能／被動名稱。
+static func change_job(member: Dictionary, job: String) -> Array:
+	member["job"] = job
+	member["branch"] = JOBS[job]["branch"]
+	var removed := cleanup_loadout(member)
+	if int(member.get("cur_hp", -1)) >= 0:
+		member["cur_hp"] = mini(int(member["cur_hp"]), int(member_stats(member)["hp"]))
+	return removed
+
+## 轉職預覽（不改本人）：複製一份實際轉職清理，算轉後數值與會卸下的技能／道具名稱，
+## 讓玩家確認前先看見代價（超格從尾端卸下、跨系武器卸下、專精技能卸下）。
+static func job_change_preview(member: Dictionary, job: String) -> Dictionary:
+	var copy: Dictionary = member.duplicate(true)
+	var before_items: Array = copy["items"].duplicate()
+	var removed_skills := change_job(copy, job)
+	var kept: Array = copy["items"].duplicate()
+	var removed_items: Array = []
+	for iid in before_items:
+		if iid in kept:
+			kept.erase(iid)
+		else:
+			removed_items.append(item_by_id(iid)["name"])
+	return {"stats": member_stats(copy), "removed_skills": removed_skills,
+		"removed_items": removed_items, "skills": copy["skills"], "items": copy["items"]}
+
+## 卸下超過目前等級解鎖的技能／被動（2026-12-30 使用者拍板：神殿來源回Lv1技能卸下）。
+## 技能照階級解鎖（1-2階Lv1保留、3階起卸下），被動照各自unlock；道具不動。
+## 注意 cleanup_loadout 不查等級（原團隊起始代表技能超階保留是定案），此函式只給神殿來源用。
+## 回傳卸下的技能／被動名稱。
+static func unequip_above_level(member: Dictionary) -> Array:
+	var removed: Array = []
+	var kept: Array = []
+	for sid in member["skills"]:
+		if is_passive(sid):
+			var pv := passive_by_id(sid)
+			if not pv.is_empty() and int(member["level"]) < int(pv["unlock"]):
+				removed.append(pv["name"])
+				continue
+		else:
+			var sk := skill_by_id(sid)
+			if not sk.is_empty() and int(member["level"]) < tier_unlock_level(int(sk["tier"])):
+				removed.append(sk["name"])
+				continue
+		kept.append(sid)
+	member["skills"] = kept
+	return removed
+
+## 神殿轉移預覽（不改本人）：複製一份實際轉移，算損失、雙方等級與數值變化、
+## 目標新開階級、來源歸零的已累積成長、目標依目前職業得到的成長。
+## 讓玩家確認前看見代價全貌，不只經驗數字（成長暫行規則本身待使用者另外討論）。
+static func temple_preview(source: Dictionary, target: Dictionary) -> Dictionary:
+	var src_copy: Dictionary = source.duplicate(true)
+	var tgt_copy: Dictionary = target.duplicate(true)
+	var src_growth: Dictionary = ensure_growth(src_copy).duplicate()
+	var tgt_growth_before: Dictionary = ensure_growth(tgt_copy).duplicate()
+	var src_removed: Array = []
+	var gain := temple_transfer(src_copy, tgt_copy, src_removed)
+	var tgt_growth_gain := zero_growth()
+	for k in GROWTH_KEYS:
+		tgt_growth_gain[k] = float(tgt_copy["growth"][k]) - float(tgt_growth_before[k])
+	var old_tier := unlocked_tier(int(target["level"]))
+	var new_tier := unlocked_tier(int(tgt_copy["level"]))
+	return {"gain": gain, "loss": int(source["exp"]) - gain, "src_removed_skills": src_removed,
+		"src_level": int(src_copy["level"]), "tgt_level": int(tgt_copy["level"]),
+		"tgt_exp": int(tgt_copy["exp"]), "new_tier": new_tier if new_tier > old_tier else 0,
+		"src_stats": member_stats(src_copy), "tgt_stats": member_stats(tgt_copy),
+		"src_growth_cleared": src_growth, "tgt_growth_gain": tgt_growth_gain}
+
 ## 神殿經驗轉移：目標得來源80%、損失上限約一級需求（加在自身經驗上），來源回初始（exp0/1級）
 ## 成長暫行規則（2026-12-27，待使用者另外討論新人/神殿設計）：來源 growth 歸零；
 ## 接收者獲得的等級依其當下職業成長率累積。
-static func temple_transfer(source: Dictionary, target: Dictionary) -> int:
+static func temple_transfer(source: Dictionary, target: Dictionary, removed_out: Array = []) -> int:
 	var gain := temple_gain(int(source["exp"]))
 	var target_before: int = int(target["level"])
 	ensure_growth(target, target_before)
@@ -902,6 +1015,8 @@ static func temple_transfer(source: Dictionary, target: Dictionary) -> int:
 	source["exp"] = 0
 	source["level"] = 1
 	source["growth"] = zero_growth()
+	# 回Lv1後超過解鎖的技能／被動卸下（2026-12-30 定案）；道具不動
+	removed_out.append_array(unequip_above_level(source))
 	return gain
 
 static func gain_exp(member: Dictionary, amount: int) -> bool:
@@ -935,8 +1050,11 @@ static func drop_weight(tier: int, round_idx: int) -> float:
 	var q := pow(ratio, 0.25)  # 每階遞減倍率，q^4 = 最高/最低比
 	return pow(q, float(clampi(tier, 1, 5) - 1))
 
-## 掉落抽選：非基礎、持有未滿2件、不重複；未擁有優先（候選先填未持有者、不足才補持有1件者），
-## 同組內依稀有度權重排序（指數競賽：key=-ln(rand)/weight，越小越優先），優先未持有讓集滿推進最快
+## 掉落抽選（2026-12-30 使用者拍板混入已持有）：非基礎、持有未滿2件、不重複；
+## 8選4候選＝6未持有＋2已持有（萬寶囊9選4＝7＋2），任一組不足由另一組補齊。
+## 想集種類的人仍可4件全選新道具（未持有候選6件≥可選4件），收集節奏不變；
+## 想湊第2件分給第二人的人從開局後就有機會，不必等收集約84種。
+## 組內依稀有度權重排序（指數競賽 key=-ln(rand)/weight），選出後依key混排呈現。
 static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, round_idx: int = 0, count: int = 8) -> Array:
 	var groups: Array = [[], []]  # [未持有, 持有1件]
 	for e in ITEMS:
@@ -948,12 +1066,18 @@ static func draw_drops(rng: RandomNumberGenerator, inventory: Dictionary, round_
 		var w := drop_weight(int(e[4]), round_idx)
 		var key := -log(maxf(rng.randf(), 0.000001)) / w
 		groups[0 if owned == 0 else 1].append([key, e[0]])
-	var ranked: Array = []
 	for g in groups:
 		g.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
-		for entry in g:
-			ranked.append(entry[1])
-	return ranked.slice(0, mini(count, ranked.size()))
+	var owned_quota := mini(2, count)
+	var take_owned := mini(owned_quota, groups[1].size())
+	var take_new := mini(count - take_owned, groups[0].size())
+	take_owned = mini(count - take_new, groups[1].size())  # 未持有不足時已持有補齊
+	var picked: Array = groups[0].slice(0, take_new) + groups[1].slice(0, take_owned)
+	picked.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var out: Array = []
+	for entry in picked:
+		out.append(entry[1])
+	return out
 
 ## 收集成就目標種類數（方案A第三批使用者拍板，補滿方案維持）：99種池中收集60種達成萬寶收藏家。
 ## 可計種類上限91種（99扣低階基礎飾品8種不計）。

@@ -118,6 +118,7 @@ func _process(_delta: float) -> bool:
 			check(scene.screen == "battle" and scene.branch_stage == 1 and scene.actions_left == 3, "保護失敗原地重打不扣行動")
 			check(int(_npc_unit()["hp"]) > 0, "重打保護NPC恢復")
 			scene._on_end_turn()
+			scene._on_end_turn() # 結束回合防誤按：還有人未行動要按兩次
 		16:
 			var gu := _guest_unit()
 			check(bool(gu["acted"]) or scene.turn > 1, "艾莉絲友軍AI自動行動（治療／祝福）")
@@ -160,6 +161,7 @@ func _process(_delta: float) -> bool:
 			check(not gu.is_empty() and bool(gu["ai_controlled"]), "戰1薇爾丹蒂友軍AI")
 			check("lightning_chain" in gu["skills"], "薇爾丹蒂友軍AI帶雷鏈")
 			scene._on_end_turn()
+			scene._on_end_turn() # 結束回合防誤按：還有人未行動要按兩次
 		34:
 			var gu := _guest_unit()
 			check(bool(gu["acted"]) or scene.turn > 1, "薇爾丹蒂友軍AI自動行動")
